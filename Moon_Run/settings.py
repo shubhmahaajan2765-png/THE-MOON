@@ -118,7 +118,11 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 # Database: MongoDB setup (local fallback when MONGODB_URI is not set)
-MONGODB_URI = os.getenv('MONGODB_URI', '').strip() or 'mongodb://localhost:27017'
+MONGODB_URI = (
+    os.getenv('MONGODB_URI', '').strip()
+    or os.getenv('MONGODB_URL', '').strip()
+    or 'mongodb://localhost:27017'
+)
 MONGODB_NAME = os.getenv('MONGODB_NAME', '').strip() or 'the_moon_db'
 
 MONGO_CLIENT_OPTIONS = {
