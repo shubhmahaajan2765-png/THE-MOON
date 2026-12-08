@@ -1,0 +1,186 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>The Moon - Search Menu</title>
+    <link rel="icon" type="image/x-icon" href="{% static 'TMimage1/Moon01.ico' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --moon-green: #2ecc71; --moon-blue: #5FBDFF;
+            --bg-dark: #000000; --moon-pink: #ff1493;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--bg-dark); color: white; min-height: 100vh;
+            display: flex; flex-direction: column; overflow-x: hidden;
+        }
+
+        /* 🌌 Background Elements - Pointer Events None taaki click block na ho */
+        .bg-anim { position: fixed; inset: -20vmax; z-index: -1; pointer-events: none !important; background: radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%), radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%); animation: hue 28s linear infinite; }
+        @keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+        .stars { position: fixed; inset: 0; width: 100%; height: 100%; background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat; z-index: -1; opacity: 0.4; pointer-events: none !important; }
+
+        header { position: relative; height: 90px; width: 100%; background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); background-size: cover; background-position: center; border-bottom: 2px solid rgba(255,255,255,0.1); z-index: 10; }
+        .header-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); }
+        .header-top { position: relative; z-index: 20; padding: 15px; }
+        .back-btn { background: rgba(0, 0, 0, 0.6); border: 1px solid var(--moon-green); color: var(--moon-green); width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(5px); }
+
+        /* 🔍 Search Bar */
+        .search-wrapper { position: relative; margin-top: -25px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 500px; z-index: 50; }
+        .search-input { width: 100%; padding: 16px 25px; border-radius: 50px; border: 2px solid var(--moon-green); background: rgba(15, 12, 41, 0.8); color: white; font-size: 1.1rem; outline: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8); text-align: center; backdrop-filter: blur(10px); transition: 0.3s; }
+
+        /* 🟢 Menu Grid - High Z-Index for clicking */
+        .box-menu-container { position: relative; z-index: 999; display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; padding: 20px; margin-top: 40px; width: 100%; max-width: 500px; align-self: center; padding-bottom: 120px; }
+
+        .menu-box {
+            background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(15px); padding: 35px 15px; border-radius: 28px;
+            text-align: center; cursor: pointer !important; position: relative; overflow: hidden;
+            display: flex; flex-direction: column; align-items: center; gap: 12px;
+            z-index: 100; transition: transform 0.2s ease;
+        }
+
+        .menu-box i, .menu-box span { pointer-events: none; } /* Important for clicks */
+        .menu-box i { font-size: 24px; color: white; }
+        .menu-box span { font-size: 13px; font-weight: 500; color: #eee; }
+
+        /* 🌊 Wave Animation */
+        .menu-box::before {
+            content: ""; position: absolute; left: -50%; bottom: -110%;
+            width: 200%; height: 200%; border-radius: 40%;
+            z-index: -1; transition: bottom 0.8s cubic-bezier(0.4, 0, 0.2, 1); opacity: 0.6; pointer-events: none;
+        }
+        @keyframes wave { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .menu-box.clicked::before { bottom: -20%; }
+
+        /* 🎨 Box Colors */
+        .box-1::before { background:#9b6d77; animation: wave 5s linear infinite; }
+        .box-2::before { background:#6C466E; animation: wave 7s linear infinite; }
+        .box-3::before { background:#7ba37d; animation: wave 6s linear infinite; }
+        .box-4::before { background:#5c5338; animation: wave 8s linear infinite; }
+        .box-5::before { background:#3d6060; animation: wave 5s linear infinite; }
+        .box-6::before { background:#3b4d36; animation: wave 7s linear infinite; }
+        .box-7::before { background:#8c736a; animation: wave 6s linear infinite; }
+        .box-8::before { background:#444444; animation: wave 8s linear infinite; }
+        .box-9::before { background:#991960; animation: wave 5s linear infinite; }
+        .box-10::before { background:#5FBDFF; animation: wave 7s linear infinite; }
+        .box-11::before { background:#3d6060; animation: wave 6s linear infinite; }
+        .box-12::before { background:#2ecc71; animation: wave 8s linear infinite; }
+        .box-13::before { background:#8e739b; animation: wave 5s linear infinite; }
+        .box-15::before { background:#476B6E; animation: wave 5s linear infinite; }
+		.box-14::before { background:#47620E; animation: wave 5s linear infinite; }
+		.box-15::before { background:#ABDFE6; animation: wave 5s linear infinite; }
+		.box-16::before { background:#A1FB8E; animation: wave 5s linear infinite; }
+     
+        #noResults { display: none; flex-direction: column; align-items: center; margin-top: 60px; text-align: center; width: 100%; position: relative; z-index: 100; }
+        .box-hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="bg-anim"></div>
+    <div class="stars"></div>
+      
+    <header>
+        <div class="header-overlay"></div>
+        <div class="header-top">
+            <button onclick="window.history.back()" class="back-btn"><i class="fa-solid fa-chevron-left"></i></button>
+        </div>
+    </header>
+
+    <div class="search-wrapper">
+        <input type="text" class="search-input" placeholder="Search menu..." id="searchInput" onkeyup="filterMenu()">
+    </div>
+
+    <div class="box-menu-container" id="menuGrid">
+        <div class="menu-box box-1" data-name="account center" onclick="handleMenu(this, 'Account Center', '/account_center/')">
+            <i class="fa-solid fa-user-gear"></i><span>Account Center</span>
+        </div>
+        <div class="menu-box box-3" data-name="green or red card" onclick="handleMenu(this, 'ID Card', '/r-g-card/')">
+            <i class="fa-solid fa-id-card"></i><span>Green or Red Card</span>
+        </div>
+        <div class="menu-box box-4" data-name="talk dome privacy" onclick="handleMenu(this, 'Privacy Orbit', '/privacy_orbit/')">
+            <i class="fa-solid fa-user-shield"></i><span>Talk Dome Privacy</span>
+        </div>
+        <div class="menu-box box-6" data-name="rest time" onclick="handleMenu(this, 'Rest Time', '/set_rest_time/')">
+            <i class="fa-solid fa-crown"></i><span>Subscription</span>
+        </div>
+        <div class="menu-box box-7" data-name="dp storage" onclick="handleMenu(this, 'DP Storage', '/dp_storage/')">
+            <i class="fa-solid fa-circle-user"></i><span>DP Storage</span>
+        </div>
+	    <div class="menu-box box-8" data-name="blocked id" onclick="handleMenu(this, 'Blocked Users', '/blocked_users/')">
+            <i class="fa-solid fa-user-slash"></i><span>Blocked id</span>
+        </div>
+        <div class="menu-box box-9" data-name="report id" onclick="handleMenu(this, 'Report', '/report_list_view/')">
+            <i class="fa-solid fa-triangle-exclamation"></i><span>report id</span>
+        </div>
+		<div class="menu-box box-15" data-name="report id" onclick="handleMenu(this, 'Report', '/report_id/')">
+            <i class="fa-solid fa-triangle-exclamation"></i><span>Be Verifyed</span>
+        </div>
+		<div class="menu-box box-16" data-name="report id" onclick="handleMenu(this, 'Report', '/change_account_status/')">
+            <i class="fa-solid fa-triangle-exclamation"></i><span>Change Profile Status</span>
+        </div>
+        <div class="menu-box box-10" data-name="storing your orders" onclick="handleMenu(this, 'Orders', '/order_history/')">
+            <i class="fa-solid fa-box-archive"></i><span>Storing your orders</span>
+        </div>
+        <div class="menu-box box-11" data-name="moon market" onclick="handleMenu(this, 'Market', '/go_to_market/')">
+            <i class="fa-solid fa-shop"></i><span>Moon Market</span>
+        </div>
+        <div class="menu-box box-13" data-name="values" onclick="handleMenu(this, 'Logout', '/reward_view/')">
+            <i class="fa-solid fa-power-off"></i><span>values</span>
+        </div>
+        <div class="menu-box box-14" data-name="go to off" onclick="handleMenu(this, 'Logout', '/go_to_off/')">
+            <i class="fa-solid fa-power-off"></i><span>Go To Off</span>
+        </div> 		
+	 </div> 
+
+    <div id="noResults">
+        <div class="sad-moon" style="font-size:50px;">🌑</div>
+        <h2 style="color: var(--moon-pink); font-size: 1.2rem; margin-top: 10px;">apologize user!</h2>
+    </div>
+
+<script>
+    function handleMenu(element, name, targetUrl) {
+        // Direct Alert to test click
+        console.log("Click caught on: " + name);
+        
+        // Visual feedback
+        element.classList.add('clicked');
+        element.style.transform = "scale(0.95)";
+
+        setTimeout(() => {
+            if(targetUrl && targetUrl !== "") {
+                window.location.href = targetUrl;
+            } else {
+                alert("Orbiting soon... 🌙");
+                element.classList.remove('clicked');
+                element.style.transform = "scale(1)";
+            }
+        }, 450);
+    }
+
+    function filterMenu() {
+        let input = document.getElementById('searchInput').value.toLowerCase();
+        let boxes = document.getElementsByClassName('menu-box');
+        let noResults = document.getElementById('noResults');
+        let found = false;
+
+        for (let box of boxes) {
+            let name = box.getAttribute('data-name');
+            if (name.includes(input)) {
+                box.classList.remove('box-hidden');
+                found = true;
+            } else {
+                box.classList.add('box-hidden');
+            }
+        }
+        noResults.style.display = found ? "none" : "flex";
+    }
+</script>
+</body>
+</html>

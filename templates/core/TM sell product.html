@@ -1,0 +1,69 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>My Market | @{{ me.user_id }}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --moon-green: #2ecc71; --moon-red: #ff4c4c; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #000; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; min-height: 100vh; padding-bottom: 80px; }
+        
+        .market-header { position: sticky; top: 0; height: 75px; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid rgba(255,255,255,0.1); z-index: 1000; backdrop-filter: blur(15px); }
+        .market-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; padding: 20px; }
+        .p-card { background: rgba(255,255,255,0.03); border-radius: 25px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05); }
+        .p-img { width: 100%; height: 180px; object-fit: cover; }
+        .p-info { padding: 12px; }
+        .p-name { font-weight: bold; font-size: 14px; margin-bottom: 8px; }
+        
+        /* Modal Styles */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 4000; align-items: center; justify-content: center; padding: 25px; }
+        .modal-form { background: #080808; border: 2px solid var(--moon-blue); padding: 30px; border-radius: 35px; width: 100%; max-width: 400px; }
+        input, textarea { width: 100%; padding: 14px; margin: 10px 0; background: #111; border: 1px solid #333; color: #fff; border-radius: 15px; }
+        .launch-btn { width: 100%; background: var(--moon-blue); color: #000; padding: 16px; border-radius: 18px; font-weight: bold; border: none; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <header class="market-header">
+        <button onclick="window.location.href='/tm_profile/'" style="background:transparent; color:#fff; border:none; font-size:22px;"><i class="fa-solid fa-arrow-left-long"></i></button>
+        <h2 style="font-size:1.3rem; font-weight:900; color: var(--moon-blue);">MY MARKET</h2>
+        <button class="sell-btn" onclick="toggleSell(true)" style="background:var(--moon-blue); border:none; padding:10px 20px; border-radius:14px; font-weight:bold;">LAUNCH</button>
+    </header>
+
+    <div class="market-grid">
+        {% for p in items %}
+        <div class="p-card">
+            <img src="{{ p.product_image.url }}" class="p-img">
+            <div class="p-info">
+                <div class="p-name">{{ p.product_name }}</div>
+                <p style="color:var(--moon-green);">₹{{ p.price }} MC</p>
+            </div>
+        </div>
+        {% empty %}
+        <div style="grid-column: span 2; text-align: center; padding: 50px; color: #555;">No products launched yet.</div>
+        {% endfor %}
+    </div>
+
+    <div id="sellModal" class="modal-overlay">
+        <div class="modal-form">
+            <h3 style="text-align:center; color:var(--moon-blue); margin-bottom:15px;">Launch New Product</h3>
+            <form method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="text" name="product_name" placeholder="Product Name" required>
+                <input type="text" name="shop_name" placeholder="Shop Name" required>
+                <input type="number" name="price" placeholder="Price (MC)" required>
+                <textarea name="description" placeholder="Description"></textarea>
+                <input type="file" name="product_image" required>
+                <button type="submit" class="launch-btn">POST TO MARKET</button>
+                <button type="button" onclick="toggleSell(false)" style="width:100%; background:transparent; color:red; border:none; margin-top:10px;">CANCEL</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function toggleSell(show) { document.getElementById('sellModal').style.display = show ? 'flex' : 'none'; }
+    </script>
+</body>
+</html>

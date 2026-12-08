@@ -1,0 +1,266 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Privacy Orbit - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --moon-pink: #ff1493; --glass: rgba(255, 255, 255, 0.07); }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Roboto', sans-serif; background: #000; color: #fff; padding: 20px; overflow-x: hidden; }
+        
+        .header { display: flex; align-items: center; gap: 15px; margin-bottom: 30px; position: sticky; top: 0; background: #000; z-index: 100; padding: 10px 0; }
+        .header i { font-size: 20px; color: var(--moon-blue); cursor: pointer; }
+        
+        .section-card { background: var(--glass); border-radius: 25px; padding: 22px; margin-bottom: 25px; border: 1px solid rgba(255,255,255,0.08); }
+        h2 { color: var(--moon-blue); font-size: 15px; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 2px; border-left: 4px solid var(--moon-blue); padding-left: 12px; }
+        h3 { font-size: 13px; color: #aaa; margin: 15px 0 10px; }
+        
+        .radio-group { display: flex; flex-direction: column; gap: 14px; }
+        .option { display: flex; align-items: center; gap: 12px; font-size: 14px; cursor: pointer; }
+        
+        input[type="radio"] { appearance: none; width: 22px; height: 22px; border: 2px solid #333; border-radius: 50%; outline: none; transition: 0.3s; position: relative; }
+        input[type="radio"]:checked { border-color: var(--moon-blue); background: var(--moon-blue); box-shadow: 0 0 10px var(--moon-blue); }
+        input[type="radio"]:checked::after { content: ''; position: absolute; top: 5px; left: 5px; width: 8px; height: 8px; background: #000; border-radius: 50%; }
+        
+        .btn-action { background: #111; color: #fff; border: 1px solid rgba(255,255,255,0.08); padding: 18px; border-radius: 20px; width: 100%; margin-top: 10px; cursor: pointer; text-align: center; }
+        .btn-save { background: linear-gradient(135deg, var(--moon-blue), #2F0D66); color: #fff; border: none; padding: 20px; border-radius: 22px; width: 100%; font-weight: bold; margin-top: 25px; font-size: 16px; box-shadow: 0 8px 25px rgba(95, 189, 255, 0.25); cursor: pointer; }
+        .btn-save:disabled { opacity: 0.65; filter: grayscale(0.7); }
+        
+        #tfa-popup-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 10000; backdrop-filter: blur(10px); align-items: center; justify-content: center; }
+        .popup-card { background: #0a0a0a; border: 1px solid var(--moon-blue); width: 85%; max-width: 320px; border-radius: 30px; padding: 30px; text-align: center; box-shadow: 0 0 30px rgba(95, 189, 255, 0.2); }
+        
+        .helper { font-size: 12px; color: #777; line-height: 1.6; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <i class="fa-solid fa-arrow-left" onclick="history.back()"></i>
+        <h2 style="border:none; margin:0; font-size:22px;">Privacy Orbit</h2>
+    </div>
+
+    <div class="section-card">
+        <h2>Visibility</h2>
+        <div class="radio-group">
+            <label class="option"><input type="radio" name="visibility" value="visible" {% if not user.is_private %}checked{% endif %}> Public Orbit</label>
+            <label class="option"><input type="radio" name="visibility" value="invisible" {% if user.is_private %}checked{% endif %}> Private Orbit</label>
+        </div>
+    </div>
+
+    <div class="section-card">
+        <h2>Security Session</h2>
+        <button class="btn-action" onclick="location.href='/reset_password/'">RESET PASSWORD</button>
+        <div class="radio-group" style="margin-top:28px;">
+            <h3>Two Factor Authentication (2FA)</h3>
+            <label class="option"><input type="radio" name="tfa" value="on" {% if user.two_factor_auth %}checked{% endif %}> Enable Guard</label>
+            <label class="option"><input type="radio" name="tfa" value="off" {% if not user.two_factor_auth %}checked{% endif %}> Disable Guard</label>
+        </div>
+        <p class="helper">Enable Guard protects your orbit with security questions and captcha challenge.</p>
+    </div>
+
+    <div class="section-card">
+        <h2>Conversations</h2>
+
+        <h3>Who can see your story?</h3>
+        <div class="radio-group">
+            <label class="option"><input type="radio" name="story" value="all_over" {% if user.who_can_story == 'all_over' %}checked{% endif %}> Everyone</label>
+            <label class="option"><input type="radio" name="story" value="trackers" {% if user.who_can_story == 'trackers' %}checked{% endif %}> Followers Only</label>
+            <label class="option"><input type="radio" name="story" value="no_one" {% if user.who_can_story == 'no_one' %}checked{% endif %}> Nobody</label>
+        </div>
+
+        <h3>Who can message you?</h3>
+        <div class="radio-group">
+            <label class="option"><input type="radio" name="who_can_message" value="all_over" {% if user.who_can_message == 'all_over' %}checked{% endif %}> Everyone</label>
+            <label class="option"><input type="radio" name="who_can_message" value="trackers" {% if user.who_can_message == 'trackers' %}checked{% endif %}> People in your following list</label>
+            <label class="option"><input type="radio" name="who_can_message" value="no_one" {% if user.who_can_message == 'no_one' %}checked{% endif %}> Nobody</label>
+        </div>
+
+        <h3>Who can comment?</h3>
+        <div class="radio-group">
+            <label class="option"><input type="radio" name="comment" value="all_over" {% if user.who_can_comment == 'all_over' %}checked{% endif %}> Everyone</label>
+            <label class="option"><input type="radio" name="comment" value="trackers" {% if user.who_can_comment == 'trackers' %}checked{% endif %}> Followers Only</label>
+            <label class="option"><input type="radio" name="comment" value="no_one" {% if user.who_can_comment == 'no_one' %}checked{% endif %}> Nobody</label>
+        </div>
+
+        <h3>Who can reply to your story?</h3>
+        <div class="radio-group">
+            <label class="option"><input type="radio" name="who_can_story_comment" value="all_over" {% if user.who_can_story_comment == 'all_over' %}checked{% endif %}> Everyone</label>
+            <label class="option"><input type="radio" name="who_can_story_comment" value="trackers" {% if user.who_can_story_comment == 'trackers' %}checked{% endif %}> Followers Only</label>
+            <label class="option"><input type="radio" name="who_can_story_comment" value="no_one" {% if user.who_can_story_comment == 'no_one' %}checked{% endif %}> Nobody</label>
+        </div>
+
+        <h3>Who can like your posts?</h3>
+        <div class="radio-group">
+            <label class="option"><input type="radio" name="who_can_like" value="all_over" {% if user.who_can_like == 'all_over' %}checked{% endif %}> Everyone</label>
+            <label class="option"><input type="radio" name="who_can_like" value="trackers" {% if user.who_can_like == 'trackers' %}checked{% endif %}> Followers Only</label>
+            <label class="option"><input type="radio" name="who_can_like" value="no_one" {% if user.who_can_like == 'no_one' %}checked{% endif %}> Nobody</label>
+        </div>
+
+        <h3>Who can add you to group?</h3>
+        <div class="radio-group">
+            <label class="option"><input type="radio" name="who_can_add_group" value="all_over" {% if user.who_can_add_group == 'all_over' %}checked{% endif %}> Everyone</label>
+            <label class="option"><input type="radio" name="who_can_add_group" value="trackers" {% if user.who_can_add_group == 'trackers' %}checked{% endif %}> Followers Only</label>
+            <label class="option"><input type="radio" name="who_can_add_group" value="no_one" {% if user.who_can_add_group == 'no_one' %}checked{% endif %}> Nobody</label>
+        </div>
+
+        <h3>Who can see your like count?</h3>
+        <div class="radio-group">
+            <label class="option"><input type="radio" name="who_can_see_like" value="all_over" {% if user.who_can_see_like == 'all_over' %}checked{% endif %}> Everyone</label>
+            <label class="option"><input type="radio" name="who_can_see_like" value="trackers" {% if user.who_can_see_like == 'trackers' %}checked{% endif %}> Followers Only</label>
+            <label class="option"><input type="radio" name="who_can_see_like" value="no_one" {% if user.who_can_see_like == 'no_one' %}checked{% endif %}> Private</label>
+        </div>
+
+        <h3>Who can read your posts?</h3>
+        <div class="radio-group">
+            <label class="option"><input type="radio" name="who_can_read" value="all_over" {% if user.who_can_read == 'all_over' %}checked{% endif %}> Everyone</label>
+            <label class="option"><input type="radio" name="who_can_read" value="trackers" {% if user.who_can_read == 'trackers' %}checked{% endif %}> Followers Only</label>
+            <label class="option"><input type="radio" name="who_can_read" value="no_one" {% if user.who_can_read == 'no_one' %}checked{% endif %}> Nobody</label>
+        </div>
+
+        <h3>Who can share your posts?</h3>
+        <div class="radio-group">
+            <label class="option"><input type="radio" name="who_can_share" value="all_over" {% if user.who_can_share == 'all_over' %}checked{% endif %}> Everyone</label>
+            <label class="option"><input type="radio" name="who_can_share" value="trackers" {% if user.who_can_share == 'trackers' %}checked{% endif %}> Followers Only</label>
+            <label class="option"><input type="radio" name="who_can_share" value="no_one" {% if user.who_can_share == 'no_one' %}checked{% endif %}> Disable Share</label>
+        </div>
+    </div>
+
+    <button class="btn-save" id="save-btn" onclick="saveSettings()">SYNC ORBIT PRIVACY</button>
+
+    <div id="tfa-popup-overlay">
+        <div class="popup-card">
+            <i class="fa-solid fa-shield-halved" style="font-size:50px; color:var(--moon-blue); margin-bottom:20px;"></i>
+            <h3 style="color:#fff; font-size:18px; margin-bottom:15px;">Setup Guard Required</h3>
+            <p style="color:#aaa; font-size:13px; line-height:1.5; margin-bottom:25px;">2FA enable karne ke liye aapko security questions aur captcha set karna hoga.</p>
+            <button class="btn-save" style="margin-top:0; padding:15px;" onclick="location.href='/two_factor_setup/?mode=setup'">GO TO SETUP</button>
+            <button onclick="cancelTFA()" style="background:none; border:none; color:#555; margin-top:15px; font-weight:bold; cursor:pointer;">CANCEL</button>
+        </div>
+    </div>
+
+    <div id="tfa-disable-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.9); z-index:10000; backdrop-filter:blur(10px); align-items:center; justify-content:center;">
+        <div class="popup-card" style="border-color:#ff1493;">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size:50px; color:#ff1493; margin-bottom:20px;"></i>
+            <h3 style="color:#fff; font-size:18px; margin-bottom:15px;">Disable Guard?</h3>
+            <p style="color:#aaa; font-size:13px; line-height:1.5; margin-bottom:25px;">Ye karne se aapka security question, answer aur 2FA settings remove ho jayenge. Aap sure hai?</p>
+            <button class="btn-save" style="margin-top:0; padding:15px; background:linear-gradient(135deg,#ff1493,#2F0D66);" onclick="confirmDisable()">YES, DISABLE</button>
+            <button onclick="cancelDisable()" style="background:none; border:none; color:#555; margin-top:15px; font-weight:bold; cursor:pointer;">CANCEL</button>
+        </div>
+    </div>
+
+    <script>
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        const hasSetup = {% if user.security_question %}true{% else %}false{% endif %};
+
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('2fa_enabled') === '1') {
+            document.querySelector('input[name="tfa"][value="on"]').checked = true;
+            setTimeout(() => saveSettingsWithAction('enable_2fa'), 500);
+        }
+
+        document.querySelectorAll('input[name="tfa"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                if (this.value === 'on') {
+                    window.location.href = '/two_factor_setup/?mode=setup';
+                } else {
+                    if (hasSetup) {
+                        document.getElementById('tfa-disable-overlay').style.display = 'flex';
+                    }
+                }
+            });
+        });
+
+        function confirmDisable() { saveSettingsWithAction('disable_2fa'); }
+
+        function cancelDisable() {
+            document.getElementById('tfa-disable-overlay').style.display = 'none';
+            {% if user.two_factor_auth %}
+            document.querySelector('input[name="tfa"][value="on"]').checked = true;
+            {% else %}
+            document.querySelector('input[name="tfa"][value="off"]').checked = true;
+            {% endif %}
+        }
+
+        function cancelTFA() {
+            document.getElementById('tfa-popup-overlay').style.display = 'none';
+            document.querySelector('input[name="tfa"][value="off"]').checked = true;
+        }
+
+        async function saveSettings() { await saveSettingsWithAction('update_privacy'); }
+
+        async function saveSettingsWithAction(action) {
+            const btn = document.getElementById('save-btn');
+            const csrf = getCookie('csrftoken');
+            btn.disabled = true;
+            btn.innerText = 'SYNCING...';
+
+            // All field values collected here
+			// 🟢 In names ko dhyan se dekho aur change karo
+			const visibility = document.querySelector('input[name="visibility"]:checked')?.value;
+			const tfa = document.querySelector('input[name="tfa"]:checked')?.value;
+			const story = document.querySelector('input[name="story"]:checked')?.value; // HTML name 'story' hai
+			const who_can_message = document.querySelector('input[name="who_can_message"]:checked')?.value;
+			const comment = document.querySelector('input[name="comment"]:checked')?.value; // HTML name 'comment' hai
+			const who_can_add_group = document.querySelector('input[name="who_can_add_group"]:checked')?.value;
+			const who_can_like = document.querySelector('input[name="who_can_like"]:checked')?.value;
+			const who_can_see_like = document.querySelector('input[name="who_can_see_like"]:checked')?.value;
+			const who_can_read = document.querySelector('input[name="who_can_read"]:checked')?.value;
+			const who_can_share = document.querySelector('input[name="who_can_share"]:checked')?.value;
+			const who_can_story_comment = document.querySelector('input[name="who_can_story_comment"]:checked')?.value;
+
+			const formData = new FormData();
+			formData.append('action', action);
+			formData.append('visibility', visibility);
+			formData.append('tfa', tfa);
+
+			// 🔴 YAHAN CHANGE HAI: Backend 'who_can_story' dhoond raha hai, 
+			// par hum 'story' variable bhej rahe hain.
+			formData.append('who_can_story', story); 
+			formData.append('who_can_message', who_can_message);
+			formData.append('who_can_comment', comment);
+
+			formData.append('who_can_add_group', who_can_add_group);
+			formData.append('who_can_like', who_can_like);
+			formData.append('who_can_see_like', who_can_see_like);
+			formData.append('who_can_read', who_can_read);
+			formData.append('who_can_share', who_can_share);
+			formData.append('who_can_story_comment', who_can_story_comment);
+
+            const response = await fetch(window.location.href, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': csrf,
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+
+            const data = await response.json();
+            if (data.status === 'success') {
+                alert('Orbit synchronized successfully! 🌙');
+                window.location.reload();
+            } else {
+                alert(data.message || 'Sync failed.');
+                btn.disabled = false;
+                btn.innerText = 'SYNC ORBIT PRIVACY';
+            }
+        }
+    </script>
+</body>
+</html>

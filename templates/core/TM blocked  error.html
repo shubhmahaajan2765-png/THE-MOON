@@ -1,0 +1,60 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Orbit Restricted - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --moon-red: #ff4c4c; --glass: rgba(255, 255, 255, 0.05); }
+        body { background: #000; color: #fff; font-family: 'Roboto', sans-serif; height: 100vh; display: flex; align-items: center; justify-content: center; margin: 0; }
+        .error-card { background: var(--glass); padding: 40px; border-radius: 30px; border: 1px solid rgba(255, 255, 255, 0.1); text-align: center; width: 85%; max-width: 400px; box-shadow: 0 20px 50px rgba(0,0,0,0.8); }
+        .icon-box { width: 80px; height: 80px; background: rgba(255, 76, 76, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; border: 2px solid var(--moon-red); }
+        .icon-box i { font-size: 35px; color: var(--moon-red); }
+        .btn-back { background: var(--moon-blue); color: #000; padding: 12px 30px; border-radius: 15px; font-weight: bold; text-decoration: none; display: block; margin-top: 20px; }
+        .btn-unblock { background: transparent; border: 1px solid var(--moon-red); color: var(--moon-red); padding: 10px 20px; border-radius: 15px; font-weight: bold; cursor: pointer; margin-top: 15px; width: 100%; transition: 0.3s; }
+        .btn-unblock:hover { background: var(--moon-red); color: #fff; }
+    </style>
+</head>
+<body>
+    {% csrf_token %}
+    <div class="error-card">
+        <div class="icon-box"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <h2>Orbit Restricted</h2>
+        
+        {% if is_blocked_by_me %}
+            <p>You have restricted <b>@{{ target_id }}</b>. You can unblock to view their orbit again.</p>
+            <button class="btn-unblock" onclick="unblockAndRedirect('{{ target_id }}')">
+                <i class="fa-solid fa-unlock"></i> Unblock Connection
+            </button>
+        {% else %}
+            <p>Sorry, Somethings went wroung</p>
+        {% endif %}
+        
+        <a href="{% url 'tm_feed_area' %}" class="btn-back">
+            <i class="fa-solid fa-house" style="margin-right: 8px;"></i> Return to Earth
+        </a>
+    </div>
+
+    <script>
+        function unblockAndRedirect(targetId) {
+            const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+            fetch('/toggle_block_user/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
+                body: JSON.stringify({ 'target_user_id': targetId })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    // Success ke baad wahi profile page khulega
+                    window.location.href = `/tm_profile/${targetId}/`;
+                } else {
+                    alert("Error: " + data.message);
+                }
+            });
+        }
+    </script>
+</body>
+</html>

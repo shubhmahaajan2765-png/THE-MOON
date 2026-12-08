@@ -1,0 +1,79 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>Personal Details</title>
+    <style>
+        :root { color-scheme: dark; --blue: #5FBDFF; --panel: #15151d; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: #08080d; color: #f5f5f8; font-family: Arial, sans-serif; }
+        header { display: flex; align-items: center; gap: 14px; padding: 18px max(18px, calc((100% - 900px) / 2)); border-bottom: 1px solid #252530; }
+        header a { color: var(--blue); text-decoration: none; font-size: 20px; }
+        main { width: min(100% - 28px, 900px); margin: 26px auto 60px; }
+        h1 { margin: 0; font-size: 22px; }
+        .intro { color: #a9a9b5; margin: 10px 0 22px; line-height: 1.5; }
+        .layout { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 16px; align-items: start; }
+        .details-card, .side-card { background: var(--panel); border: 1px solid #292936; border-radius: 16px; padding: 20px; }
+        .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+        .detail { min-width: 0; padding: 12px; border: 1px solid #292936; border-radius: 10px; background: #101018; }
+        .detail-label { color: #9999a8; font-size: 12px; margin-bottom: 6px; }
+        .detail-value { color: #f5f5f8; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
+        .wide { grid-column: 1 / -1; }
+        .side-card { position: sticky; top: 16px; text-align: center; }
+        .side-card img { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; margin-bottom: 10px; }
+        .side-card b { display: block; overflow-wrap: anywhere; }
+        .user-id-display { padding: 11px; border: 1px solid #393946; border-radius: 9px; background: #101018; color: #a9a9b5; overflow-wrap: anywhere; }
+        @media (max-width: 640px) {
+            .layout { grid-template-columns: 1fr; }
+            .side-card { position: static; grid-row: 1; }
+            .fields { grid-template-columns: 1fr; }
+            .wide { grid-column: auto; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <a href="{% url 'account_center' %}" aria-label="Back to account center">&#8592;</a>
+        <h1>Personal Details</h1>
+    </header>
+    <main>
+        <p class="intro">Personal information saved on your account.</p>
+        <div class="layout">
+            <section class="details-card" aria-label="Saved personal details">
+                <div class="fields">
+                    <div class="detail"><div class="detail-label">User ID</div><div class="detail-value user-id-display">@{{ user.user_id }}</div></div>
+                    {% if details.first_name %}<div class="detail"><div class="detail-label">First name</div><div class="detail-value">{{ details.first_name }}</div></div>{% endif %}
+                    {% if details.last_name %}<div class="detail"><div class="detail-label">Last name</div><div class="detail-value">{{ details.last_name }}</div></div>{% endif %}
+                    {% if details.gender %}<div class="detail"><div class="detail-label">Gender</div><div class="detail-value">{{ details.gender }}</div></div>{% endif %}
+                    {% if details.email %}<div class="detail"><div class="detail-label">Email</div><div class="detail-value">{{ details.email }}</div></div>{% endif %}
+                    {% if details.phone %}<div class="detail"><div class="detail-label">Phone</div><div class="detail-value">{{ details.phone }}</div></div>{% endif %}
+                    {% if details.contact_method %}<div class="detail"><div class="detail-label">Preferred contact method</div><div class="detail-value">{{ details.contact_method }}</div></div>{% endif %}
+                    {% if details.dob %}<div class="detail"><div class="detail-label">Date of birth</div><div class="detail-value">{{ details.dob }}</div></div>{% endif %}
+                    {% if details.user_expectation %}<div class="detail wide"><div class="detail-label">About me</div><div class="detail-value">{{ details.user_expectation }}</div></div>{% endif %}
+                    {% if details.address_line_1 %}<div class="detail wide"><div class="detail-label">Address</div><div class="detail-value">{{ details.address_line_1 }}</div></div>{% endif %}
+                    {% if details.city %}<div class="detail"><div class="detail-label">City</div><div class="detail-value">{{ details.city }}</div></div>{% endif %}
+                    {% if details.zip_code %}<div class="detail"><div class="detail-label">ZIP / postal code</div><div class="detail-value">{{ details.zip_code }}</div></div>{% endif %}
+                    {% if details.country %}<div class="detail"><div class="detail-label">Country</div><div class="detail-value">{{ details.country }}</div></div>{% endif %}
+                    {% if details.location %}<div class="detail"><div class="detail-label">Location</div><div class="detail-value">{{ details.location }}</div></div>{% endif %}
+                    {% if details.website_link %}<div class="detail"><div class="detail-label">Website</div><div class="detail-value">{{ details.website_link }}</div></div>{% endif %}
+                    {% if details.social_handle %}<div class="detail"><div class="detail-label">Social handle</div><div class="detail-value">{{ details.social_handle }}</div></div>{% endif %}
+                    {% if details.other_info %}<div class="detail wide"><div class="detail-label">Other information</div><div class="detail-value">{{ details.other_info }}</div></div>{% endif %}
+                </div>
+            </section>
+            <aside class="side-card">
+                {% if user.profile_picture %}
+                    <img src="{{ user.profile_picture.url }}" alt="Profile picture">
+                {% elif user.profile_pic %}
+                    <img src="{{ user.profile_pic.url }}" alt="Profile picture">
+                {% else %}
+                    <img src="{% static 'TMimage1/dd.png' %}" alt="Default profile picture">
+                {% endif %}
+                <b>@{{ user.user_id }}</b>
+            </aside>
+        </div>
+    </main>
+</body>
+</html>

@@ -1,0 +1,209 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+   <link rel="icon" type="image/x-icon" href="{% static 'TMimage1/Moon01.ico' %}">
+<title>The Moon - Success Area</title>
+
+<style>
+  /* 1. Background Design (वही रखा है) */
+  body {
+    margin: 0;
+    background: radial-gradient(ellipse at bottom, #05010f 0%, #000 100%);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .stars {
+    position: fixed;
+    top: 0; left: 0;
+    width: 200%; height: 200%;
+    background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat;
+    background-size: contain;
+    animation: moveStars 100s linear infinite;
+    z-index: 0;
+  }
+  @keyframes moveStars {
+    from { transform: translate(0, 0); }
+    to { transform: translate(-500px, -500px); }
+  }
+
+  /* 2. Text Design (Animation हटा दी गई है - अब सीधा दिखेगा) */
+  h1 {
+    width: 100%;
+    text-align: center;
+    margin-top: 10vh;
+    font-size: 60px;
+    font-weight: bold;
+    color: white;
+    text-shadow: 0 0 20px #fff, 0 0 40px #cce6ff;
+    font-family: 'Algerian', sans-serif;
+    position: relative;
+    z-index: 3;
+    opacity: 1; /* सीधा दिखेगा */
+  }
+
+  .content-wrapper {
+    margin: 30px auto;
+    width: 90%;
+    max-width: 800px;
+    padding: 20px;
+    color: #f5eae7;
+    text-align: center;
+    z-index: 5;
+    position: relative;
+  }
+
+  .speech-container {
+    padding: 40px; 
+    background: rgba(0, 0, 0, 0.6);
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 0 30px rgba(255, 255, 255, 0.1);
+    opacity: 1; /* सीधा दिखेगा */
+  }
+
+  .speech-container h2 { color: #cce6ff; font-size: 1.8rem; margin-bottom: 25px; opacity: 1; }
+  .speech-container p, .speech-container h3, .speech-container li {
+    font-size: 1.1rem; line-height: 1.8; text-align: left; opacity: 1; margin-bottom: 10px;
+  }
+
+  .highlight { color: #7fffd4; font-weight: bold; }
+
+  /* 3. Normal Button (बिना किसी एनिमेशन के) */
+  .cta-button {
+    display: inline-block;
+    padding: 15px 40px;
+    margin-top: 30px;
+    background-color: #cce6ff; /* सॉलिड कलर */
+    color: #000; /* काला टेक्स्ट */
+    text-decoration: none;
+    border-radius: 8px;
+    font-size: 1.2rem;
+    font-weight: bold;
+    border: none;
+    cursor: pointer;
+    position: relative;
+    z-index: 100; /* सबसे ऊपर */
+    transition: background 0.3s;
+  }
+
+  .cta-button:hover {
+    background-color: #7fffd4;
+    box-shadow: 0 0 20px #cce6ff;
+  }
+  
+  .user-id-text{
+	width: 100%;
+    text-align: center;
+    margin-top: 10vh;
+    font-size: 60px;
+    font-weight: bold;
+    color: white;
+    text-shadow: 0 0 20px #fff, 0 0 40px #cce6ff;
+    font-family: 'Algerian', sans-serif;
+    position: relative;
+    z-index: 3;
+    opacity: 1; /* सीधा दिखेगा */
+  }
+  
+  /* ✅ Back Button Styling */
+        .back-container { position: absolute; top: 20px; left: 20px; z-index: 30; }
+        .back-btn {
+            background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #5FBDFF; width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; backdrop-filter: blur(5px); font-size: 18px; transition: 0.3s;
+        }
+        .back-btn:hover { background: #5FBDFF; color: black; box-shadow: 0 0 15px rgba(95, 189, 255, 0.5); transform: scale(1.1); }
+</style>
+</head>
+
+<body>
+<div class="stars"></div>
+   <div class="back-container">
+                <button onclick="goBackWithRefresh()" class="back-btn">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+   </div>
+
+<h1>Welcome, <span class="user-id-text">{{ username }}</span></h1>
+
+<div class="content-wrapper">
+    <div class="speech-container">
+        <h2>We are glad to have you in our world. This is social gathering</h2>
+        
+        <p>Hello <span class="highlight">{{ username }}</span>! 👋</p>
+        
+        <p>Your account has been successfully created. You can now explore The Moon platform.</p>
+
+        <h3>🌟 Your Community</h3>
+        <ul>
+            <li>Share Your Passion</li>
+            <li>Connect with Like-Minded Individuals</li>
+			<li>Meet More Personality Like You</li>
+            <li>Achieve Reward</li>
+			<li>Entertainment</li>
+            <li>Way to Earn Money</li>
+        </ul>
+
+        <h3>🚀 Next Steps</h3>
+        <ol>
+            <li>Complete Your Profile</li>
+            <li>Follow People</li>
+			<li>Before Trusting Anything, Must be Carefull</li>
+            <li>Say 'Hi' To @tmway To get Welcome Reward</li>
+			<li>Get Infomations about security</li>
+            <li>Start Your Moon journey</li>
+        </ol>
+    
+        <h3>🔺Security</h3>
+        <ul>
+            <li>Allowed Chat Lock</li>
+            <li>Allowed Double Secrity With 2Fector Secrity</li>
+			
+        </ul>
+
+        <h3>🫡About Us</h3>
+        <ol>
+            <li>We are feel so proud to have you in our world. Whatever you make trust on The Moon We make sure to stood on that, You had give your trust to The Moon now you and your secrity both are priority of Us </li>
+            <li>We always trying make proud to you. and if you have any quary about The Moon please try to connect us and sent us report via help application</li>
+            <li>By any mismatch your accout has be suspended, please try to connect our we will always there for you</li>
+           <li><b>Please point to be noted</b>Never makes bold content, If against your bold content we receive any report we will take stick action against you</li>
+           <li>Now a very important things we were added here many secrity feature so your safety is our responsibility and we make sure about your Secrity</li>
+  
+        </ol>
+		<h3>📲Upcoming Feature</h3>
+        <ul>
+            <li>Makes you Own club</li>	
+        </ul>
+		
+	   <h3>💎Primium Feature</h3>
+        <ul>
+            <li>Get Master Accout(varified accout)</li>	
+        </ul>
+
+		
+        <a href="/tm_feed_area/" class="cta-button">Go to Dashboard</a>
+    </div>
+</div>
+
+</body>
+<script>
+	
+	function randomShootingStar() {
+      const star = document.querySelector(".shooting-star");
+      star.style.animationDelay = Math.random() * 8 + "s";
+    }
+    randomShootingStar();    // Random Shooting Star Delay
+	
+	   // ✅ Back & Refresh Feed Logic
+        function goBackWithRefresh() {
+            if (document.referrer) { window.location.href = document.referrer; } 
+            else { window.location.href = "/tm_feed_area/"; }
+        }
+</script>
+</html>

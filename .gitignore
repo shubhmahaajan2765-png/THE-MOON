@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.py[cod]
+*$py.class
+staticfiles/
+media/
+the_moon_db
+*.sqlite3
+.DS_Store

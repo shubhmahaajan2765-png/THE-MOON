@@ -1,0 +1,343 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Ⲙ∞Ꮑ Chat Mate</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --bg-dark: #000000; --moon-pink: #ff1493; }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg-dark); color: white; min-height: 100vh; overflow-x: hidden; }
+        .long-press-menu { position: fixed; background: #1a1a1a; border: 1px solid #333; border-radius: 15px; z-index: 9999; display: none; width: 200px; padding: 5px; box-shadow: 0 0 20px rgba(0,0,0,0.8); }
+        .menu-item { padding: 14px; color: white; cursor: pointer; border-bottom: 1px solid #222; font-size: 13px; display: flex; align-items: center; justify-content: space-between; }
+        .menu-item:hover { background: #222; color: var(--moon-blue); }
+        .menu-close-overlay { position: fixed; inset: 0; z-index: 9998; display: none; }
+        #groupModal { position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 9999; display: none; flex-direction: column; padding: 20px; }
+        #hideChatModal { position:fixed; inset:0; z-index:10001; display:none; align-items:center; justify-content:center; padding:20px; background:#000c; backdrop-filter:blur(8px); }
+        .hide-chat-card { width:min(100%,390px); padding:22px; border:1px solid #5fbdff88; border-radius:20px; background:linear-gradient(145deg,#17212d,#090c11 75%); box-shadow:0 20px 70px #000c; }
+        .hide-chat-card h3 { margin:0 0 8px; color:var(--moon-blue); }
+        .hide-chat-card p { margin:0 0 15px; color:#aab8c7; font-size:12px; line-height:1.5; }
+        .hide-chat-card input { width:100%; min-height:46px; margin:6px 0; padding:12px; border:1px solid #ffffff2a; border-radius:11px; outline:none; background:#0b1118; color:#fff; }
+        .hide-chat-buttons { display:flex; gap:9px; margin-top:12px; }
+        .hide-chat-buttons button { flex:1; min-height:42px; border:1px solid #ffffff24; border-radius:999px; background:#ffffff0b; color:#dce7f1; font-weight:700; cursor:pointer; }
+        .hide-chat-buttons .primary { border-color:transparent; background:linear-gradient(100deg,#5fbdff,#6a7dff); color:#07101b; }
+        .scroll-area { flex: 1; overflow-y: auto; margin-bottom: 20px; }
+        .pipe-card { display: flex; align-items: center; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 15px 50px 50px 15px; margin-bottom: 12px; border-left: 5px solid var(--moon-blue); text-decoration: none; color: #fff; transition: 0.3s; cursor: pointer; }
+        .pipe-card.pinned { border-left: 5px solid var(--moon-pink); }
+        .pipe-card.selected { border-left: 5px solid var(--moon-pink); box-shadow: 0 0 15px var(--moon-pink); transform: scale(1.02); }
+        .recent-mate-details { min-width: 0; margin-left: 15px; font-weight: bold; }
+        .recent-mate-name { display: block; }
+        .recent-unread-id {
+            display: block;
+            margin-top: 3px;
+            color: var(--moon-blue);
+            font-size: 12px;
+            animation: unread-id-pulse 1.2s ease-in-out infinite;
+        }
+        @keyframes unread-id-pulse {
+            0%, 100% { opacity: 0.75; text-shadow: 0 0 3px rgba(95,189,255,.35); }
+            50% { opacity: 1; text-shadow: 0 0 12px rgba(95,189,255,.95); transform: scale(1.04); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .recent-unread-id { animation: none; }
+        }
+        .recent-unread-label { display: block; margin-top: 5px; color: #ff6573; font-size: 11px; font-weight: 600; }
+        .recent-hidden-label { display:block; margin-top:5px; color:#8fd7ff; font-size:11px; font-weight:600; }
+        .header { position: relative; height: 160px; width: 100%; background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); background-size: cover; background-position: center; border-bottom: 2px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .owner-name { font-size: 1.5rem; font-weight: bold; color: var(--moon-blue); text-shadow: 0 0 15px var(--moon-blue); animation: pulse 2s infinite alternate; }
+        @keyframes pulse { from { opacity: 0.7; transform: scale(1); } to { opacity: 1; transform: scale(1.05); } }
+        .search-wrapper {margin-bottom:-35px; width: 80%; position: absolute; bottom: -50px; z-index: 100; }
+        .search-input { width: 100%; padding: 8px; border-radius: 50px; border: 2.5px solid var(--moon-blue); background: #0f0c29; color: white; text-align: center; box-shadow: 0 10px 30px #000; }
+        .main-container { padding: 80px 15px 100px; }
+        .tabs {display: flex; justify-content: center; gap: 20px; margin-bottom: 20px; }
+        .tab-btn { background: #222; padding: 8px 20px; border-radius: 20px; cursor: pointer; font-size: 12px; }
+        .tab-btn.active { background: var(--moon-blue); color: black; }
+        .chat-dp { width: 40px; height: 60px; border-radius: 40px; border: 2px solid #fff; background: black; transition: transform 0.3s; }
+        .capsule-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 10px; }
+        .mate-item { display: flex; flex-direction: column; align-items: center; text-decoration: none; color: inherit; }
+        .capsule-dp { width: 50px; height: 70px; border-radius: 40px; border: 2px solid #fff; background: black; transition: transform 0.3s; }
+        .user-id-label { display: block; font-size: 10px; color: #aaa; margin-top: 5px; text-align: center; }
+        .sub-label { font-size: 10px; color: #888; letter-spacing: 1px; margin: 14px 0 6px; font-weight: 700; text-transform: uppercase; }
+        .section-label { font-size: 11px; color: var(--moon-blue); letter-spacing: 2px; margin: 25px 0 12px; font-weight: bold; text-transform: uppercase; }
+    </style>
+</head>
+<body>
+    <div id="menuOverlay" class="menu-close-overlay" onclick="closeMenu()"></div>
+    <div id="longPressMenu" class="long-press-menu">
+        <div class="menu-item" onclick="handleAction('delete')" style="color:var(--moon-pink)">Delete</div>
+        <div class="menu-item" id="pinAction" onclick="handleAction('pin')">Pin Chat</div>
+        <div class="menu-item" id="hideAction" onclick="handleAction('hide')">Hide Chat</div>
+    </div>
+    <div id="groupModal">
+        <h3 style="text-align:center; margin:16px 0 12px;">Create Moon Group</h3>
+        <input type="text" id="gpName" placeholder="Group Name" style="width:100%; padding:12px; margin-bottom:10px; background:#222; color:#fff; border-radius:10px; border:1px solid #333;">
+        <input type="text" id="gpMemberSearch" placeholder="Search users (@id or name)..." onkeyup="filterGroupMembers()" style="width:100%; padding:12px; margin-bottom:15px; background:#141414; color:#fff; border-radius:10px; border:1px solid var(--moon-blue);">
+        <div class="scroll-area" id="groupMemberList">
+            <p class="sub-label gp-sub-label" data-group="following">Following</p>
+            {% for mate in group_following_mates %}
+            <div class="pipe-card gp-member-card" data-group="following" data-search="{{ mate.user_id|lower }} {{ mate.first_name|lower }} {{ mate.last_name|lower }}" onclick="toggleSelect(this)">
+                <input type="checkbox" class="user-check" value="{{ mate.user_id }}" style="display:none;">
+                <i class="fa-solid fa-check" style="display:none; margin-right:10px; color:var(--moon-blue);"></i>
+                <img src="{% if mate.profile_picture %}{{ mate.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; margin-right:12px;">
+                <div>
+                    <div style="font-size:14px; font-weight:bold;">@{{ mate.user_id }}</div>
+                    {% if mate.first_name %}<div style="font-size:11px; color:#aaa;">{{ mate.first_name }}</div>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+
+            <p class="sub-label gp-sub-label" data-group="other">Other Users</p>
+            {% for mate in group_other_mates %}
+            <div class="pipe-card gp-member-card" data-group="other" data-search="{{ mate.user_id|lower }} {{ mate.first_name|lower }} {{ mate.last_name|lower }}" onclick="toggleSelect(this)">
+                <input type="checkbox" class="user-check" value="{{ mate.user_id }}" style="display:none;">
+                <i class="fa-solid fa-check" style="display:none; margin-right:10px; color:var(--moon-blue);"></i>
+                <img src="{% if mate.profile_picture %}{{ mate.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; margin-right:12px;">
+                <div>
+                    <div style="font-size:14px; font-weight:bold;">@{{ mate.user_id }}</div>
+                    {% if mate.first_name %}<div style="font-size:11px; color:#aaa;">{{ mate.first_name }}</div>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+
+            {% if not group_following_mates and not group_other_mates %}
+            <div style="text-align:center; padding:30px 15px; color:#888; font-size:13px;">
+                Koi user nahi mila.
+            </div>
+            {% endif %}
+        </div>
+        <button id="doneBtn" disabled onclick="createGroup()" style="width:100%; padding:15px; background:var(--moon-blue); color:#000; font-weight:bold; border:none; border-radius:10px; cursor:pointer;">Done</button>
+        <button onclick="toggleModal(false)" style="width:100%; padding:10px; margin-top:6px; background:transparent; border:none; color:red; cursor:pointer;">Close</button>
+    </div>
+    <div id="hideChatModal" onclick="if(event.target === this) closeHideChatModal()">
+        <form id="hideChatForm" class="hide-chat-card">
+            {% csrf_token %}
+            <h3>Hide this chat</h3>
+            <p>This hides the conversation for both people. Set a custom passcode; either person can enter it to reveal the chat for both accounts. Only you can remove the hide.</p>
+            <input id="hideChatCode" name="hide_code" type="password" minlength="6" maxlength="64" autocomplete="new-password" placeholder="Create passcode (6–64 characters)" required>
+            <input id="hideChatCodeConfirm" type="password" minlength="6" maxlength="64" autocomplete="new-password" placeholder="Confirm passcode" required>
+            <div class="hide-chat-buttons">
+                <button type="button" onclick="closeHideChatModal()">Cancel</button>
+                <button type="submit" class="primary">Hide Chat</button>
+            </div>
+        </form>
+    </div>
+    <header class="header">
+        <i class="fa-solid fa-chevron-left" style="position:absolute; top:15px; left:15px;" onclick="location.href='/tm_feed_area/'"></i>
+        <i class="fa-solid fa-comments" style="position:absolute; top:15px; right:45px;" onclick="location.href='/open_chat/'"></i>
+        <i class="fa-solid fa-users" style="position:absolute; top:15px; right:15px;" onclick="toggleModal(true)"></i>
+        <div class="owner-name">@{{ my_id }}</div>
+        <div class="search-wrapper">
+            <input type="text" id="mSearch" class="search-input" placeholder="Search..." onkeyup="filterMates()">
+            <div class="tabs" style="margin-top:15px;">
+                <div class="tab-btn active" onclick="filterTab('all', this)">All</div>
+                <div class="tab-btn" onclick="filterTab('personal', this)">Personal</div>
+                <div class="tab-btn" onclick="filterTab('group', this)">Groups</div>
+            </div>
+        </div>
+    </header>
+    <div class="main-container">
+        <p class="section-label">Your Conversations</p>
+        <div id="recentList">
+        {% for mate in recent_mates %}
+        <a href="{% if mate.type == 'group' %}/group_chat/{{ mate.profile.id }}/{% else %}/personal_chat/{{ mate.profile.user_id }}/{% endif %}" 
+           class="pipe-card recent-item {{ mate.type }}" data-id="{{ mate.profile.user_id }}" data-can-hide="{% if mate.type == 'personal' and mate.can_hide_chat %}true{% else %}false{% endif %}">
+            
+            <img src="{% if mate.type == 'group' %}{% if mate.profile.dp %}{{ mate.profile.dp.url }}{% else %}{% static 'TMimage1/gpdef.png' %}{% endif %}{% elif mate.profile.profile_picture %}{{ mate.profile.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" class="chat-dp">
+            
+            <div class="recent-mate-details">
+                <span class="recent-mate-name">{{ mate.first_name }}</span>
+                {% if mate.chat_locked %}
+                <span class="recent-hidden-label"><i class="fa-solid fa-lock" aria-hidden="true"></i> Hidden chat · Enter code to view</span>
+                {% endif %}
+                {% if mate.type == 'personal' and mate.unread_count %}
+                <span class="recent-unread-id">@{{ mate.profile.user_id }}</span>
+                {% endif %}
+                {% if mate.unread_count %}
+                <span class="recent-unread-label">{{ mate.unread_count }} unread · Open to see</span>
+                {% endif %}
+            </div>
+        </a>
+        {% endfor %}
+        </div>
+
+        <p class="section-label">Explore Moon Users</p>
+
+        <p class="sub-label explore-sub-label" data-group="following">Following</p>
+        <div class="capsule-grid" id="followingGrid">
+            {% for mate in following_mates %}
+            <a href="/personal_chat/{{ mate.user_id }}/" class="mate-item" data-group="following">
+                <img src="{% if mate.profile_picture %}{{ mate.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" class="capsule-dp">
+                <span class="user-id-label">@{{ mate.user_id }}</span>
+            </a>
+            {% endfor %}
+        </div>
+
+        <p class="sub-label explore-sub-label" data-group="other">Other Users</p>
+        <div class="capsule-grid" id="otherGrid">
+            {% for mate in other_mates %}
+            <a href="/personal_chat/{{ mate.user_id }}/" class="mate-item" data-group="other">
+                <img src="{% if mate.profile_picture %}{{ mate.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" class="capsule-dp">
+                <span class="user-id-label">@{{ mate.user_id }}</span>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+    <script>
+        let activeUser = null, activeCanHide = false;
+        let pinnedUsers = JSON.parse(localStorage.getItem('pinnedUsers') || '[]');
+        function toggleModal(show) {
+            const modal = document.getElementById('groupModal');
+            modal.style.display = show ? 'flex' : 'none';
+            document.body.style.overflow = show ? 'hidden' : 'auto';
+            if (show) {
+                const gpSearch = document.getElementById('gpMemberSearch');
+                if (gpSearch) {
+                    gpSearch.value = '';
+                    filterGroupMembers();
+                }
+            }
+        }
+        function checkVal() { const checked = document.querySelectorAll('.user-check:checked'); document.getElementById('doneBtn').disabled = (checked.length === 0 || !document.getElementById('gpName').value); }
+        function toggleSelect(el) {
+            const cb = el.querySelector('.user-check');
+            if (!cb) return;
+            cb.checked = !cb.checked;
+            el.classList.toggle('selected', cb.checked);
+            const checkIcon = el.querySelector('.fa-check');
+            if (checkIcon) checkIcon.style.display = cb.checked ? 'inline' : 'none';
+            checkVal();
+        }
+        function filterGroupMembers() {
+            const val = document.getElementById('gpMemberSearch').value.trim().toLowerCase();
+            const counts = { following: 0, other: 0 };
+            document.querySelectorAll('#groupMemberList .gp-member-card').forEach(card => {
+                const hay = (card.dataset.search || card.innerText).toLowerCase();
+                const match = hay.includes(val);
+                card.style.display = match ? 'flex' : 'none';
+                if (match) {
+                    const grp = card.dataset.group;
+                    if (grp in counts) counts[grp] += 1;
+                }
+            });
+            document.querySelectorAll('#groupMemberList .gp-sub-label').forEach(label => {
+                const grp = label.dataset.group;
+                label.style.display = counts[grp] > 0 ? 'block' : 'none';
+            });
+        }
+        function closeMenu() { document.getElementById('longPressMenu').style.display = 'none'; document.getElementById('menuOverlay').style.display = 'none'; }
+        function closeHideChatModal() { document.getElementById('hideChatModal').style.display = 'none'; }
+        function filterTab(type, btn) { document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); document.querySelectorAll('.recent-item').forEach(el => { el.style.display = (type === 'all' || el.classList.contains(type)) ? "flex" : "none"; }); }
+        document.getElementById('gpName').addEventListener('input', checkVal);
+        window.onload = () => { const list = document.getElementById('recentList'); const items = Array.from(list.querySelectorAll('.recent-item')); items.sort((a,b) => pinnedUsers.includes(b.dataset.id) - pinnedUsers.includes(a.dataset.id)); items.forEach(el => { if(pinnedUsers.includes(el.dataset.id)) el.classList.add('pinned'); list.appendChild(el); }); };
+        function filterMates() {
+            let val = document.getElementById('mSearch').value.toLowerCase();
+            document.querySelectorAll('.recent-item').forEach(el => {
+                el.style.display = el.innerText.toLowerCase().includes(val) ? "flex" : "none";
+            });
+            const counts = { following: 0, other: 0 };
+            document.querySelectorAll('.mate-item').forEach(el => {
+                const match = el.innerText.toLowerCase().includes(val);
+                el.style.display = match ? "flex" : "none";
+                if (match) {
+                    const grp = el.dataset.group;
+                    if (grp in counts) counts[grp] += 1;
+                }
+            });
+            document.querySelectorAll('.explore-sub-label').forEach(label => {
+                const grp = label.dataset.group;
+                label.style.display = counts[grp] > 0 ? 'block' : 'none';
+            });
+        }
+        let menuPressTimer;
+        document.querySelectorAll('.recent-item').forEach(el => {
+            let didLongPress = false;
+            el.addEventListener('touchstart', event => {
+                if (el.classList.contains('group')) return;
+                const touch = event.touches[0];
+                menuPressTimer = setTimeout(() => {
+                    didLongPress = true;
+                    activeUser = el.dataset.id;
+                    activeCanHide = el.dataset.canHide === 'true';
+                    document.getElementById('hideAction').style.display = activeCanHide ? 'flex' : 'none';
+                    document.getElementById('pinAction').innerText = pinnedUsers.includes(activeUser) ? "Unpin Chat" : "Pin Chat";
+                    const menu = document.getElementById('longPressMenu');
+                    menu.style.display = 'block';
+                    menu.style.top = Math.max(8, Math.min(touch.clientY, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+                    menu.style.left = Math.max(8, Math.min(touch.clientX, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+                    document.getElementById('menuOverlay').style.display = 'block';
+                    window.setTimeout(() => { didLongPress = false; }, 700);
+                }, 800);
+            });
+            el.addEventListener('touchend', () => clearTimeout(menuPressTimer));
+            el.addEventListener('touchmove', () => clearTimeout(menuPressTimer));
+            el.addEventListener('click', event => {
+                if (!didLongPress) return;
+                event.preventDefault();
+                event.stopPropagation();
+                didLongPress = false;
+            });
+            el.addEventListener('contextmenu', event => {
+                if (el.classList.contains('group')) return;
+                event.preventDefault();
+                activeUser = el.dataset.id;
+                activeCanHide = el.dataset.canHide === 'true';
+                document.getElementById('hideAction').style.display = activeCanHide ? 'flex' : 'none';
+                document.getElementById('pinAction').innerText = pinnedUsers.includes(activeUser) ? "Unpin Chat" : "Pin Chat";
+                const menu = document.getElementById('longPressMenu');
+                menu.style.display = 'block';
+                menu.style.top = Math.max(8, Math.min(event.clientY, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+                menu.style.left = Math.max(8, Math.min(event.clientX, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+                document.getElementById('menuOverlay').style.display = 'block';
+            });
+        });
+        document.getElementById('hideChatForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            if (!activeUser) return;
+            const code = document.getElementById('hideChatCode').value.trim();
+            const confirmation = document.getElementById('hideChatCodeConfirm').value.trim();
+            if (code.length < 6 || code.length > 64) {
+                alert('Passcode must be between 6 and 64 characters.');
+                return;
+            }
+            if (code !== confirmation) {
+                alert('Passcodes do not match.');
+                return;
+            }
+            const formData = new FormData(event.currentTarget);
+            try {
+                const response = await fetch(`/hide_chat/${encodeURIComponent(activeUser)}/`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                if (!response.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not hide this chat.');
+                }
+                location.reload();
+            } catch (error) {
+                alert(error.message || 'Could not hide this chat.');
+            }
+        });
+        async function createGroup() {
+            const users = Array.from(document.querySelectorAll('.user-check:checked')).map(cb => cb.value);
+            try {
+                const response = await fetch('/create_group/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: document.getElementById('gpName').value, users })
+                });
+                const data = await response.json();
+                if (!response.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not create group.');
+                }
+                window.location.href = `/group_chat/${data.group_id}/`;
+            } catch (error) {
+                alert(error.message || 'Could not create group.');
+            }
+        }
+        async function handleAction(type) { closeMenu(); if(type === 'hide') { if (!activeCanHide) { alert('This chat is already hidden.'); return; } document.getElementById('hideChatForm').reset(); document.getElementById('hideChatModal').style.display = 'flex'; return; } if(type === 'pin') { const isPinned = pinnedUsers.includes(activeUser); if (!isPinned && pinnedUsers.length >= 3) alert("Max 3 pins only!"); else { pinnedUsers = isPinned ? pinnedUsers.filter(id => id !== activeUser) : [...pinnedUsers, activeUser]; localStorage.setItem('pinnedUsers', JSON.stringify(pinnedUsers)); location.reload(); } } else if(type === 'delete') { if(confirm("Delete?")) { await fetch(`/chat_actions/${activeUser}/?action=delete`); location.reload(); } } }
+    </script>
+</body>
+</html>

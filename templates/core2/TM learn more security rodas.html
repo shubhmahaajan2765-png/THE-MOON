@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moon Security | Privacy & Protection Redefined</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --bg-dark: #000; }
+        body { background: var(--bg-dark); color: white; font-family: 'Plus Jakarta Sans', sans-serif; margin: 0; overflow-x: hidden; }
+        
+        /* Premium Header */
+        header { 
+            padding: 20px; display: flex; align-items: center; justify-content: space-between; 
+            position: sticky; top: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); z-index: 100;
+        }
+        .close-btn { cursor: pointer; font-size: 1.5rem; color: var(--moon-blue); }
+
+        .container { padding: 40px 20px; max-width: 800px; margin: auto; }
+        h1 { font-size: 2.5rem; color: var(--moon-blue); margin-bottom: 30px; animation: fadeInUp 0.8s; }
+        
+        .point { 
+            margin-bottom: 40px; padding: 20px; border-left: 3px solid var(--moon-blue);
+            background: #111; border-radius: 0 15px 15px 0; animation: slideIn 0.8s ease-out;
+        }
+        h3 { color: var(--moon-blue); margin-top: 0; }
+        
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-50px); } to { opacity: 1; transform: translateX(0); } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div style="font-weight:bold; font-size: 1.2rem;">Moon Security</div>
+        <i class="fa-solid fa-xmark close-btn" onclick="location.href='/tm_feed_area/'"></i>
+    </header>
+
+    <div class="container">
+        <h1>Securing Your Universe.</h1>
+
+        <div class="point">
+            <h3>End-to-End Privacy</h3>
+            <p>Your personal conversations, chats, and shared media are guarded with robust multi-layered encryption, ensuring that only you and your intended recipient have access.</p>
+        </div>
+
+        <div class="point">
+            <h3>Safe Multi-Account Sessions</h3>
+            <p>Switch seamlessly between your multiple accounts without re-entering credentials, protected by secure token and session management architectures designed to prevent unauthorized access.</p>
+        </div>
+
+        <div class="point">
+            <h3>Data Integrity & Control</h3>
+            <p>With features like direct message deletion, secure comment filtering, and strict database query validations using modern ObjectIds, your digital footprint remains clean and entirely under your command.</p>
+        </div>
+
+        <div class="point">
+            <h3>Protected Ecosystem</h3>
+            <p>Moon is built from the ground up to prioritize user safety, blocking malicious injections and safeguarding your personal identity within a trusted community space.</p>
+        </div>
+    </div>
+
+    <script>
+        // Simple scroll reveal effect
+        const points = document.querySelectorAll('.point');
+        window.addEventListener('scroll', () => {
+            points.forEach(p => {
+                const rect = p.getBoundingClientRect();
+                if(rect.top < window.innerHeight - 100) p.style.opacity = "1";
+            });
+        });
+    </script>
+</body>
+</html>

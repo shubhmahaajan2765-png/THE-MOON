@@ -1,0 +1,160 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>My Orders</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue:#5FBDFF; }
+        * { box-sizing:border-box; }
+        body { background:#000; color:#fff; font-family:'Plus Jakarta Sans',sans-serif; padding:20px; margin:0; }
+        .order-card { background:#111; padding:15px; border-radius:15px; border:1px solid #333; margin-bottom:15px; }
+        .order-card summary { display:flex; gap:15px; align-items:center; cursor:pointer; list-style:none; }
+        .order-card summary::-webkit-details-marker { display:none; }
+        .order-img { width:80px; height:80px; object-fit:cover; border-radius:10px; flex:none; }
+        .order-info { flex:1; min-width:0; }
+        .status-pill { padding:4px 10px; border-radius:20px; font-size:11px; background:#222; display:inline-block; white-space:nowrap; }
+        .section-title { margin:28px 0 14px; color:var(--moon-blue); }
+        .delivery-info, .order-actions { margin-top:12px; padding:12px; border-radius:12px; background:#090d13; color:#c2ccda; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+        .delivery-info strong { color:#fff; }
+        .tracking-list { padding-left:20px; color:#c2ccda; font-size:12px; line-height:1.7; }
+        .tracking-list li { margin:5px 0; }
+        .action-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; }
+        .action-box { padding:12px; border:1px solid #26384a; border-radius:12px; background:#111923; }
+        .action-box h4 { margin:0 0 9px; color:var(--moon-blue); }
+        input, select, textarea { width:100%; margin:6px 0; padding:10px; border:1px solid #333; border-radius:9px; background:#090d13; color:#fff; }
+        button, .support-link { display:inline-block; border:0; border-radius:9px; padding:10px 13px; background:var(--moon-blue); color:#00101a; font-weight:bold; text-decoration:none; cursor:pointer; }
+        .support-link { background:#202a35; color:#fff; }
+        .notice { margin:12px 0; padding:12px; border-radius:10px; background:#111923; color:var(--moon-blue); }
+        .seller-update { border-top:1px solid #29313a; margin-top:12px; padding-top:10px; }
+    </style>
+</head>
+<body>
+    <header style="display:flex; align-items:center; margin-bottom:20px;">
+        <i class="fa-solid fa-arrow-left" onclick="history.back()" style="font-size:20px; cursor:pointer;"></i>
+        <h2 style="margin-left:15px;">My Orders</h2>
+    </header>
+
+    {% if messages %}{% for message in messages %}<p class="notice">{{ message }}</p>{% endfor %}{% endif %}
+    <div class="orders-list">
+        {% for o in orders %}
+        <details class="order-card">
+            <summary>
+                <img src="{% if o.product.image %}{{ o.product.image.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" class="order-img" alt="">
+                <div class="order-info">
+                    <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
+                        <h3 style="margin:0; font-size:16px;">{{ o.product.name }}</h3>
+                        <span class="status-pill">{{ o.status }}</span>
+                    </div>
+                    <p style="color:#888; font-size:12px; margin:5px 0;">Ordered: {{ o.ordered_at|date:"d M, Y" }} · ₹{{ o.product.price }}</p>
+                    <small style="color:#8c9aaa;">Tap to track, report an issue, or rate your experience</small>
+                </div>
+            </summary>
+            <div class="delivery-info">
+                <strong>Receiver:</strong> {{ o.receiver_name }} · {{ o.receiver_phone }}<br>
+                <strong>Delivery to:</strong> {{ o.delivery_address }}, {{ o.city }}, {{ o.state }} {{ o.postal_code }}
+                {% if o.landmark %}<br><strong>Landmark:</strong> {{ o.landmark }}{% endif %}
+                {% if o.alternate_receiver_name %}<br><strong>Authorized collector:</strong> {{ o.alternate_receiver_name }}{% if o.alternate_receiver_relationship %} ({{ o.alternate_receiver_relationship }}){% endif %} · {{ o.alternate_receiver_phone }}{% endif %}
+                {% if o.delivery_instructions %}<br><strong>Handover instructions:</strong> {{ o.delivery_instructions }}{% endif %}
+            </div>
+
+            <h4 style="color:var(--moon-blue); margin-bottom:6px;">Where is my order? When will it arrive?</h4>
+            <ul class="tracking-list">
+                {% for update in o.updates.all %}
+                    {% if update.update_type == 'tracking' %}
+                    <li><strong>{{ update.status }}</strong> · {{ update.created_at|date:"d M, Y H:i" }}{% if update.location %} · {{ update.location }}{% endif %}{% if update.expected_delivery %} · Expected {{ update.expected_delivery|date:"d M, Y" }}{% endif %}{% if update.message %} — {{ update.message }}{% endif %}</li>
+                    {% endif %}
+                {% empty %}
+                    <li>Tracking updates will appear here when the seller shares them.</li>
+                {% endfor %}
+            </ul>
+
+            {% for update in o.updates.all %}
+                {% if update.update_type == 'complaint' %}
+                <p class="notice">Issue sent ({{ update.category }}) · {{ update.created_at|date:"d M, Y H:i" }}: {{ update.message }}</p>
+                {% elif update.update_type == 'feedback' %}
+                <p class="notice">Your experience rating: {{ update.rating }}/5 · {{ update.created_at|date:"d M, Y H:i" }}{% if update.message %} — {{ update.message }}{% endif %}</p>
+                {% endif %}
+            {% endfor %}
+
+            <div class="order-actions">
+                <div class="action-grid">
+                    <form class="action-box" method="post" action="{% url 'market_order_action' o.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="complaint">
+                        <h4>Didn't receive it or something went wrong?</h4>
+                        <select name="category" required>
+                            <option value="">Choose an issue</option>
+                            <option>Order not received</option>
+                            <option>Damaged or missing item</option>
+                            <option>Other</option>
+                        </select>
+                        <textarea name="message" rows="3" maxlength="1000" placeholder="Describe the issue" required></textarea>
+                        <button type="submit">Send complaint</button>
+                    </form>
+                    <form class="action-box" method="post" action="{% url 'market_order_action' o.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="feedback">
+                        <h4>How was your experience?</h4>
+                        <select name="rating" required>
+                            <option value="">Rate this order</option>
+                            <option value="5">Great experience · 5/5</option>
+                            <option value="4">Good · 4/5</option>
+                            <option value="3">Okay · 3/5</option>
+                            <option value="2">Not good · 2/5</option>
+                            <option value="1">Bad · 1/5</option>
+                        </select>
+                        <textarea name="message" rows="3" maxlength="1000" placeholder="Optional feedback"></textarea>
+                        <button type="submit">Save feedback</button>
+                    </form>
+                </div>
+                <p style="margin:12px 0 0;">Need help from customer care? <a class="support-link" href="{% url 'help' %}"><i class="fa-solid fa-headset"></i> Contact customer care</a></p>
+            </div>
+        </details>
+        {% empty %}
+        <p style="text-align:center; margin-top:50px; color:#555;">No orders placed yet.</p>
+        {% endfor %}
+    </div>
+
+    <h2 class="section-title">Orders to fulfill</h2>
+    <div class="orders-list">
+        {% for o in incoming_orders %}
+        <details class="order-card">
+            <summary>
+                <img src="{% if o.product.image %}{{ o.product.image.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" class="order-img" alt="">
+                <div class="order-info">
+                    <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
+                        <h3 style="margin:0; font-size:16px;">{{ o.product.name }}</h3>
+                        <span class="status-pill">{{ o.status }}</span>
+                    </div>
+                    <p style="color:#888; font-size:12px; margin:5px 0;">Ordered by @{{ o.buyer.user_id }} · {{ o.ordered_at|date:"d M, Y" }}</p>
+                    <small style="color:#8c9aaa;">Tap to view order details and tracking history</small>
+                </div>
+            </summary>
+            <p style="color:var(--moon-blue); font-weight:bold;">₹{{ o.product.price }}</p>
+            <div class="delivery-info">
+                <strong>Receiver:</strong> {{ o.receiver_name }} · {{ o.receiver_phone }}<br>
+                <strong>Deliver to:</strong> {{ o.delivery_address }}, {{ o.city }}, {{ o.state }} {{ o.postal_code }}
+                {% if o.landmark %}<br><strong>Landmark:</strong> {{ o.landmark }}{% endif %}
+                {% if o.alternate_receiver_name %}<br><strong>Authorized collector:</strong> {{ o.alternate_receiver_name }}{% if o.alternate_receiver_relationship %} ({{ o.alternate_receiver_relationship }}){% endif %} · {{ o.alternate_receiver_phone }}{% endif %}
+                {% if o.delivery_instructions %}<br><strong>Handover:</strong> {{ o.delivery_instructions }}{% endif %}
+            </div>
+            <ul class="tracking-list">
+                {% for update in o.updates.all %}
+                    {% if update.update_type == 'tracking' %}
+                    <li><strong>{{ update.status }}</strong> · {{ update.created_at|date:"d M, Y H:i" }}{% if update.location %} · {{ update.location }}{% endif %}{% if update.expected_delivery %} · ETA {{ update.expected_delivery|date:"d M, Y" }}{% endif %}{% if update.message %} — {{ update.message }}{% endif %}</li>
+                    {% endif %}
+                {% empty %}
+                    <li>No tracking updates yet.</li>
+                {% endfor %}
+            </ul>
+        </details>
+        {% empty %}
+        <p style="text-align:center; color:#555;">No orders to fulfill yet.</p>
+        {% endfor %}
+    </div>
+</body>
+</html>

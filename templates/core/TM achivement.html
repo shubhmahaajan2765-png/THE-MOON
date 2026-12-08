@@ -1,0 +1,255 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>The Moon - Progress Report</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { 
+            --moon-pink: #ff1493; 
+            --moon-blue: #5FBDFF; 
+            --moon-purple: #2F0D66; 
+            --moon-green: #2ecc71; 
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+			/* Black hata kar ye colourful gradient daalein */
+			background: radial-gradient:((55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%), radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%); animation: hue 28s linear infinite;  !important;)
+			min-height: 100vh;
+			height: auto !important;
+			overflow-y: auto !important;
+			display: block !important; /* Flex hata dein scrolling ke liye */
+		}
+
+        /* 🌌 Fixed Background Layers */
+       .bg-anim {
+			position: fixed;
+			inset: -50vmax;
+			z-index: -2;
+			/* Black hata kar ye 4 rang mix karein */
+			background: 
+				radial-gradient(circle at 20% 30%, #2F0D66 0%, transparent 50%), 
+				radial-gradient(circle at 80% 20%, #142F45 0%, transparent 50%),
+				radial-gradient(circle at 40% 80%, #4A114F 0%, transparent 50%),
+				radial-gradient(circle at 70% 70%, #123030 0%, transparent 50%);
+			background-size: 200% 200%;
+			filter: blur(65px) saturate(1.8); /* Mast blurry look ke liye */
+			animation: flow 20s ease-in-out infinite alternate, hue 30s linear infinite;
+			pointer-events: none;
+		}
+		
+	   @keyframes flow { 0% { background-position: 0% 0%; } 100% { background-position: 100% 100%; } }
+        @keyframes hue { 0% { filter: hue-rotate(0deg) blur(65px); } 100% { filter: hue-rotate(360deg) blur(65px); } }
+
+        .stars { 
+            position: fixed; inset: 0; width: 100%; height: 100%; 
+            background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat; 
+            z-index: -1; opacity: 0.5; pointer-events: none;
+        }
+
+        /* 🌙 Header with Fixed Text */
+        header { 
+            position: relative; height: 80px; width: 100%; 
+            background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); 
+            background-size: cover; background-position: center; 
+            border-bottom: 2px solid rgba(255,255,255,0.1); z-index: 10; 
+        }
+        .header-top { padding: 15px; position: relative; z-index: 20; }
+        .back-btn { 
+            background: rgba(0, 0, 0, 0.5); border: 1px solid var(--moon-blue); 
+            color: var(--moon-blue); width: 40px; height: 40px; border-radius: 12px; 
+            display: flex; align-items: center; justify-content: center; backdrop-filter: blur(5px); 
+        }
+
+        /* 🟢 Text Fixed inside Header */
+        .header-content {
+            position: absolute; top: 15px; width: 90%; text-align:right;
+        }
+        .header-content h1 { 
+            font-size: 1.5rem; color: var(--moon-blue); 
+            text-transform: uppercase; letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(95, 189, 255, 0.8);
+        }
+        .header-content p { font-size: 11px; color: #eee; margin-top: 4px; opacity: 0.8; }
+
+        /* Stat Grid & Cards */
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 25px 0; padding: 0 15px; }
+        .stat-card { 
+            background: rgba(255,255,255,0.08); padding: 18px; border-radius: 20px; 
+            text-align: center; border: 1px solid rgba(255, 255, 255, 0.15); 
+            backdrop-filter: blur(15px); 
+        }
+        .stat-card h3 { font-size: 22px; color: var(--moon-pink); font-weight: bold; }
+        .stat-card p { font-size: 9px; color: #ddd; margin-top: 4px; }
+
+        .chart-container { 
+            background: rgba(0, 0, 0, 0.45); border-radius: 25px; 
+            padding: 20px; margin: 0 15px 25px 15px; 
+            border: 1px solid rgba(255, 255, 255, 0.12); 
+            backdrop-filter: blur(20px); 
+        }
+        .chart-title { font-size: 13px; margin-bottom: 15px; color: var(--moon-blue); display: flex; align-items: center; gap: 10px; }
+   
+/* 🔄 Pull to Refresh Moon Styling */
+#pull-to-refresh {
+    position: fixed;
+    top: -80px; /* Screen ke upar chupa rahega */
+    left: 50%;
+    transform: translateX(-50%);
+    width: 50px;
+    height: 50px;
+    background: rgba(15, 12, 41, 0.9);
+    border: 2px solid var(--moon-blue);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    box-shadow: 0 0 20px var(--moon-blue);
+    transition: top 0.2s ease, transform 0.1s linear; /* Smooth movement */
+}
+
+#pull-to-refresh i {
+    color: var(--moon-blue);
+    font-size: 22px;
+    filter: drop-shadow(0 0 5px var(--moon-blue));
+}
+
+/* 🟢 Refreshing Spin Animation */
+.refreshing-spin {
+    animation: moon-spin 0.8s linear infinite;
+}
+
+@keyframes moon-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+   </style>
+</head>
+<body>
+<div id="pull-to-refresh" style="position: fixed; top: -60px; left: 50%; transform: translateX(-50%); z-index: 9999; transition: transform 0.1s ease;">
+    <i class="fa-solid fa-moon" style="font-size: 30px; color: #5FBDFF; filter: drop-shadow(0 0 10px #5FBDFF);"></i>
+</div>
+<div class="bg-anim"></div>
+<div class="stars"></div>
+
+<header>
+    <div class="header-top">
+        <button onclick="window.history.back()" class="back-btn"><i class="fa-solid fa-chevron-left"></i></button>
+    </div>
+    <div class="header-content">
+        <h1><i class="fa-solid fa-chart-line"></i> Progress Report</h1>
+        <p>Analytics for @{{ user.user_id }}</p>
+    </div>
+</header>
+
+<div class="stat-grid">
+    <div class="stat-card"><h3>{{ reach_count }}+</h3><p>TOTAL REACH</p></div>
+    <div class="stat-card"><h3>{{ follower_count }}</h3><p>FOLLOWERS</p></div>
+</div>
+
+<div class="chart-container">
+    <div class="chart-title"><i class="fa-solid fa-users"></i> Post Views (Last 7 Posts)</div>
+    <canvas id="visitChart"></canvas>
+</div>
+
+<div class="chart-container">
+    <div class="chart-title"><i class="fa-solid fa-heart"></i> Likes Record</div>
+    <canvas id="likeChart"></canvas>
+</div>
+
+<div class="chart-container">
+    <div class="chart-title"><i class="fa-solid fa-user-plus"></i> Current Audience</div>
+    <canvas id="followChart"></canvas>
+</div>
+
+<div class="chart-container" style="margin-bottom: 60px;">
+    <div class="chart-title"><i class="fa-solid fa-circle-notch"></i> Story Opens (Last 7 Stories)</div>
+    <canvas id="storyGrowthChart"></canvas>
+</div>
+
+{{ post_labels|json_script:"post-labels-data" }}
+{{ like_data|json_script:"post-likes-data" }}
+{{ view_data|json_script:"post-views-data" }}
+{{ follower_count|json_script:"follower-count-data" }}
+{{ story_labels|json_script:"story-labels-data" }}
+{{ story_view_data|json_script:"story-views-data" }}
+
+<script>
+let startY = 0;
+const refreshElement = document.getElementById('pull-to-refresh');
+const pullThreshold = 150; // Kitna niche khinchna hai (pixels)
+
+window.addEventListener('touchstart', (e) => {
+    // Sirf tab shuru karein jab user page ke ekdum top par ho
+    if (window.scrollY === 0) startY = e.touches[0].pageY;
+});
+
+window.addEventListener('touchmove', (e) => {
+    const currentY = e.touches[0].pageY;
+    const diff = currentY - startY;
+
+    if (diff > 0 && window.scrollY === 0) {
+        // Slide down animation logic
+        let moveY = Math.min(diff * 0.5, pullThreshold); 
+        refreshElement.style.top = `${moveY - 60}px`;
+        refreshElement.style.transform = `translateX(-50%) rotate(${diff * 2}deg)`;
+    }
+});
+
+window.addEventListener('touchend', (e) => {
+    const diff = e.changedTouches[0].pageY - startY;
+
+    if (diff > pullThreshold && window.scrollY === 0) {
+        // Refresh action
+        refreshElement.style.top = '20px';
+        location.reload(); 
+    } else {
+        // Cancel refresh, wapas upar bhej do
+        refreshElement.style.top = '-60px';
+    }
+});
+    const commonOptions = { 
+        responsive: true, maintainAspectRatio: true, 
+        plugins: { legend: { display: false } }, 
+        scales: { 
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#aaa' } }, 
+            x: { grid: { display: false }, ticks: { color: '#aaa' } } 
+        } 
+    };
+
+    const chartData = id => JSON.parse(document.getElementById(id).textContent);
+    const postLabels = chartData('post-labels-data');
+
+    new Chart(document.getElementById('visitChart'), {
+        type: 'bar',
+        data: { labels: postLabels, datasets: [{ data: chartData('post-views-data'), backgroundColor: '#5FBDFF', borderRadius: 8 }] },
+        options: commonOptions
+    });
+
+    new Chart(document.getElementById('likeChart'), {
+        type: 'line',
+        data: { labels: postLabels, datasets: [{ data: chartData('post-likes-data'), borderColor: '#ff1493', fill: true, backgroundColor: 'rgba(255, 20, 147, 0.15)', tension: 0.4 }] },
+        options: commonOptions
+    });
+
+    new Chart(document.getElementById('followChart'), {
+        type: 'bar',
+        data: { labels: ['Current'], datasets: [{ data: [chartData('follower-count-data')], backgroundColor: '#2ecc71', borderRadius: 8 }] },
+        options: commonOptions
+    });
+
+    new Chart(document.getElementById('storyGrowthChart'), {
+        type: 'line',
+        data: { labels: chartData('story-labels-data'), datasets: [{ data: chartData('story-views-data'), borderColor: '#f1c40f', tension: 0.5 }] },
+        options: commonOptions
+    });
+</script>
+</body>
+</html>

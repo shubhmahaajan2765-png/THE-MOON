@@ -1,0 +1,112 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+     <title>Send Profile To - The Moon</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --bg-dark: #000; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Roboto', sans-serif; }
+        body { background: var(--bg-dark); color: white; min-height: 100vh; overflow-x: hidden; }
+
+        /* Header Fix */
+        header {
+            position: sticky; top: 0; height: 80px; background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(10px); display: flex; align-items: center;
+            justify-content: space-between; padding: 0 20px; z-index: 100;
+            border-bottom: 1px solid #222;
+        }
+        .back-btn { font-size: 20px; color: var(--moon-blue); cursor: pointer; background:none; border:none; }
+        .moon-ext { 
+            width: 50px; height: 50px; border-radius: 50%; 
+            border: 1.5px solid var(--moon-blue);
+            background: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif') center/cover;
+        }
+
+        /* Search Section */
+        .search-container { padding: 20px; position: sticky; top: 80px; background: var(--bg-dark); z-index: 90; }
+        .search-box {
+            width: 100%; padding: 14px 20px; border-radius: 30px;
+            background: #111; border: 1px solid #333; color: white; outline: none;
+        }
+
+        /* User List */
+        .user-list { padding: 0 20px 100px; }
+        .user-card {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 15px 0; border-bottom: 1px solid #111;
+        }
+        .user-info { display: flex; align-items: center; gap: 15px; }
+        .user-dp { width: 45px; height: 45px; border-radius: 50%; border: 1px solid var(--moon-blue); object-fit: cover; }
+        .user-ids b { display: block; font-size: 15px; color: #fff; }
+        .user-ids span { font-size: 12px; color: #666; }
+
+        .send-btn {
+            background: var(--moon-blue); color: black; border: none;
+            padding: 8px 18px; border-radius: 20px; font-weight: bold; cursor: pointer;
+        }
+        .send-btn.sent { background: #222; color: #555; cursor: default; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <button class="back-btn" onclick="window.history.back()"><i class="fa-solid fa-chevron-left"></i></button>
+        <div class="moon-ext"></div>
+        <div style="width: 25px;"></div>
+    </header>
+
+    <div class="search-container">
+        <form action="" method="GET">
+            <input type="hidden" name="target_url" value="{{ target_url }}">
+            <input type="text" name="q" class="search-box" placeholder="Search Moon ID..." value="{{ request.GET.q }}">
+        </form>
+    </div>
+
+    <div class="user-list">
+        <h4 style="color: #444; margin-bottom: 15px; font-size: 12px; letter-spacing: 1px;">SUGGESTIONS</h4>
+        {% for u in users %}
+        <div class="user-card">
+            <div class="user-info">
+<img src="{% if u.profile_picture %}{{ u.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" 
+     class="user-dp" 
+     onerror="this.src='{% static 'TMimage1/dd.png' %}'">              
+			  <div class="user-ids">
+                    <b>@{{ u.user_id }}</b>
+                    <span>{{ u.first_name }} {{ u.last_name }}</span>
+                </div>
+            </div>
+            <button class="send-btn" onclick="sendNow(this, '{{ u.user_id }}')">Send</button>
+        </div>
+        {% empty %}
+        <p style="text-align: center; color: #555; margin-top: 50px;">No users found in this orbit.</p>
+        {% endfor %}
+    </div>
+
+    <script>
+        function sendNow(btn, receiverId) {
+            const targetLink = "{{ target_url }}";
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+
+            fetch('/api/send_link/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                body: JSON.stringify({ 
+                    'receiver_id': receiverId, 
+                    'link': targetLink 
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    btn.innerText = 'Sent';
+                    btn.classList.add('sent');
+                    btn.onclick = null;
+                }
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+Vi<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <style>
+        body { background: #000; color: #fff; font-family: 'Roboto', sans-serif; padding: 20px; }
+        .report-card { background: #111; padding: 15px; border-radius: 15px; margin-bottom: 10px; border: 1px solid #333; }
+        .header { margin-bottom: 20px; color: var(--moon-blue); }
+    </style>
+</head>
+<body>
+    <h3 class="header"><i class="fa-solid fa-flag"></i> Reported Orbits</h3>
+    {% for r in reports %}
+    <div class="report-card">
+        <b>@{{ r.reported_user.user_id }}</b>
+        <p style="font-size: 12px; color: #888;">Reason: {{ r.reason }}</p>
+        <span style="font-size: 10px; color: #555;">{{ r.created_at|date:"d M, H:i" }}</span>
+    </div>
+    {% empty %}
+    <p style="color:#555; text-align:center;">No reports made.</p>
+    {% endfor %}
+</body>
+</html>

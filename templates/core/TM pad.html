@@ -1,0 +1,175 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Ⲙ∞Ꮑ Feed</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { 
+            --moon-blue: #5FBDFF; 
+            --moon-purple: #2F0D66;
+            --moon-green: #2ecc71;
+            --moon-pink: #ff007f;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Roboto', sans-serif; background: black; color: #fff; min-height: 100vh; overflow-x: hidden; }
+
+        /* 🟢 Backgrounds */
+        .bg-anim { position: fixed; inset: -20vmax; z-index: -2; background: radial-gradient(55vmax 45vmax at 20% 30%, var(--moon-purple) 0%, transparent 60%); animation: hue 28s linear infinite; }
+        @keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+        .stars { position: fixed; inset: 0; z-index: -1; opacity: 0.5; background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat; }
+
+        header { height: 60px; width: 100%; background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); background-size: cover; display: flex; align-items: center; justify-content: center; position: relative; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .header-bg { position: absolute; inset: 0; background: rgba(0,0,0,0.4); }
+        .header-center-id { position: relative; z-index: 2; font-size: 1.5rem; font-weight: bold; text-shadow: 0 0 10px var(--moon-blue); }
+
+        /* 🎞️ Pad Cards */
+        .feed-wrapper { padding: 15px; display: flex; flex-direction: column; gap: 15px; }
+        .pad-card { border-radius: 20px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); background: #111; }
+
+        .strip-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; cursor: pointer; position: relative; min-height: 65px; background-size: cover !important; }
+        .strip-header::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,0.4); z-index: 1; }
+        .strip-info { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; flex: 1; overflow: hidden; }
+        .author-name { font-weight: 900; font-size: 13px; color: var(--moon-blue); }
+        .short-text { font-size: 15px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* 🔴 Expanded Body with Actions */
+        .pad-body { max-height: 0; overflow: hidden; transition: max-height 0.6s ease; background-size: cover !important; position: relative; }
+        .pad-body::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,0.7); z-index: 1; }
+        .is-expanded { max-height: 1200px; border-top: 1px solid rgba(255,255,255,0.1); }
+
+        .full-text { position: relative; z-index: 2; padding: 30px 25px 15px; font-size: 18px; text-align: center; color: #fff; }
+
+        /* ❤️ Interaction Row */
+        .pad-actions { position: relative; z-index: 2; display: flex; justify-content: space-around; padding: 15px; border-top: 1px solid rgba(255,255,255,0.05); }
+        .action-btn { background: transparent; border: none; color: #aaa; font-size: 20px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+        .action-btn span { font-size: 14px; color: #fff; font-weight: bold; }
+        .action-btn.is-liked i { color: var(--moon-pink); filter: drop-shadow(0 0 8px var(--moon-pink)); }
+
+        /* 💬 Comment Drawer */
+        .comment-drawer { position: relative; z-index: 2; background: rgba(0,0,0,0.4); max-height: 0; overflow: hidden; transition: 0.4s; }
+        .comment-drawer.show { max-height: 350px; padding-bottom: 15px; }
+        .comment-list { padding: 15px; max-height: 200px; overflow-y: auto; font-size: 13px; }
+        .comment-item { margin-bottom: 8px; }
+        .comment-item b { color: var(--moon-blue); }
+
+        .comment-input-row { display: flex; padding: 10px 15px; gap: 10px; }
+        .comment-input-row input { flex: 1; background: #222; border: 1px solid #333; border-radius: 20px; padding: 8px 15px; color: #fff; font-size: 13px; }
+        .send-mini-btn { background: var(--moon-blue); border: none; width: 35px; height: 35px; border-radius: 50%; color: #000; }
+
+        #pull-to-refresh { position: fixed; top: -100px; left: 50%; transform: translateX(-50%); width: 60px; height: 60px; background: rgba(15, 12, 41, 0.95); border: 2px solid var(--moon-blue); border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 9999; transition: top 0.1s linear; }
+    </style>
+</head>
+<body>
+
+    <div id="pull-to-refresh"><i class="fa-solid fa-moon"></i></div>
+    <div class="bg-anim"></div><div class="stars"></div>
+
+    <div class="main-content">
+        <header>
+            <div class="header-bg"></div>
+            <div class="header-center-id">Ⲙ∞Ꮑ PADS</div>
+        </header>
+
+        {% csrf_token %}
+
+        <div class="feed-wrapper">
+            {% for pad in all_pads %}
+                <div class="pad-card">
+                    <div class="strip-header" style="background: {{ pad.background_url }};" onclick="toggleSinglePad(this)">
+                        <div class="strip-info">
+                            <span class="author-name">@{{ pad.author.user_id }}</span>
+                            <p class="short-text">{{ pad.summary }}</p>
+                        </div>
+                        <div class="arrow-btn"><i class="fa-solid fa-chevron-down"></i></div>
+                    </div>
+
+                    <div class="pad-body" style="background: {{ pad.background_url }};">
+                        <div class="full-text">{{ pad.thought }}</div>
+
+                        <div class="pad-actions">
+                          <button class="action-btn {% if user in pad.likes.all %}is-liked{% endif %}" 
+        id="btn-like-{{ pad.id }}" 
+        onclick="handleLike('{{ pad.id }}')">
+    <i class="fa-solid fa-heart"></i>
+    <span id="count-{{ pad.id }}">{{ pad.total_likes }}</span>
+</button>
+                            <button class="action-btn" onclick="toggleComments('{{ pad.id }}')">
+                                <i class="fa-solid fa-comment-dots"></i><span>{{ pad.comments.count }}</span>
+                            </button>
+                            <button class="action-btn"><i class="fa-solid fa-paper-plane"></i></button>
+                        </div>
+
+                        <div class="comment-drawer" id="drawer-{{ pad.id }}">
+                            <div class="comment-list" id="list-{{ pad.id }}">
+                                {% for c in pad.comments.all %}
+                                <div class="comment-item"><b>@{{ c.author.user_id }}</b> {{ c.text }}</div>
+                                {% empty %}
+                                <p style="text-align:center; font-size:11px; color:#555;">No orbits yet.</p>
+                                {% endfor %}
+                            </div>
+                            <div class="comment-input-row">
+                                <input type="text" id="input-{{ pad.id }}" placeholder="Add a thought...">
+                                <button class="send-mini-btn" onclick="postComment('{{ pad.id }}')"><i class="fa-solid fa-arrow-up"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script>
+        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        function toggleSinglePad(element) {
+            const parent = element.parentElement;
+            const content = parent.querySelector('.pad-body');
+            const icon = parent.querySelector('.fa-chevron-down');
+            content.classList.toggle('is-expanded');
+            icon.classList.toggle('rotate-icon');
+        }
+
+        function toggleComments(id) {
+            document.getElementById('drawer-' + id).classList.toggle('show');
+        }
+
+        function handleLike(id) {
+            fetch('/toggle_pad_like/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
+                body: JSON.stringify({ 'pad_id': id })
+            })
+            .then(res => res.json())
+            .then(data => {
+                const btn = document.getElementById('btn-like-' + id);
+                const count = document.getElementById('count-' + id);
+                data.liked ? btn.classList.add('is-liked') : btn.classList.remove('is-liked');
+                count.innerText = data.likes_count;
+            });
+        }
+
+        function postComment(id) {
+            const inp = document.getElementById('input-' + id);
+            if(!inp.value.trim()) return;
+
+            fetch('/add_pad_comment/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
+                body: JSON.stringify({ 'pad_id': id, 'text': inp.value })
+            })
+            .then(res => res.json())
+            .then(data => {
+                const list = document.getElementById('list-' + id);
+                list.insertAdjacentHTML('afterbegin', `<div class="comment-item"><b>@${data.user_id}</b> ${data.text}</div>`);
+                inp.value = "";
+            });
+        }
+
+        // Pull to refresh logic... (aapka wala same rahega)
+    </script>
+</body>
+</html>

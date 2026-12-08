@@ -1,0 +1,252 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Ⲙ∞Ꮑ - New Creation</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --m-blue: #5FBDFF; --m-dark: #000; --m-gray: #111; }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        
+        body { 
+            background: var(--m-dark); color: #fff; 
+            height: 100vh; overflow: hidden; display: flex; flex-direction: column; 
+        }
+
+        /* 🟢 Header (Fixed) */
+        .post-header {
+            height: 60px; display: flex; justify-content: space-between; align-items: center;
+            padding: 0 18px; background: #000; z-index: 100; border-bottom: 1px solid #111;
+        }
+        .post-header i { font-size: 22px; cursor: pointer; }
+        .post-header b { font-size: 16px; letter-spacing: 1px; }
+        .next-btn { color: var(--m-blue); font-weight: 700; cursor: pointer; font-size: 16px; }
+
+        /* 📸 Rectangle Preview (Top 50%) */
+        .preview-box {
+            width: 100%; height: 45vh; background: #050505;
+            display: flex; align-items: center; justify-content: center;
+            position: relative; overflow: hidden;
+            border-bottom: 1px solid #222;
+        }
+        #p-img, #p-vid { width: 100%; height: 100%; object-fit: cover; display: none; }
+        .empty-msg { color: #333; font-weight: 900; letter-spacing: 3px; font-size: 12px; }
+
+        /* 📂 Instagram Style Gallery Sheet (Bottom 50%) */
+        .gallery-sheet {
+            flex: 1; background: #000; display: flex; flex-direction: column;
+            border-radius: 25px 25px 0 0; position: relative; margin-top: -20px;
+            box-shadow: 0 -10px 30px rgba(0,0,0,0.8); z-index: 10;
+        }
+
+        .sheet-handle { 
+            width: 35px; height: 4px; background: #333; border-radius: 10px; 
+            margin: 10px auto; 
+        }
+
+        .gallery-nav {
+            padding: 10px 20px 15px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .folder-name { font-size: 15px; font-weight: bold; display: flex; align-items: center; gap: 6px; }
+
+        /* 🖼️ Grid Logic */
+        .grid-scroll { flex: 1; overflow-y: auto; padding-bottom: 100px; }
+        .grid-container { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+        
+        .grid-tile { aspect-ratio: 1/1; background: #111; cursor: pointer; position: relative; overflow: hidden; }
+        .grid-tile img, .grid-tile video { width: 100%; height: 100%; object-fit: cover; opacity: 0.6; transition: 0.2s; }
+        .grid-tile.active img, .grid-tile.active video { opacity: 1; border: 2px solid var(--m-blue); }
+
+        /* Plus Box to trigger system picker */
+        .trigger-box { background: #0a0a0a; display: flex; align-items: center; justify-content: center; }
+        .trigger-box i { font-size: 22px; color: #444; }
+
+        /* 🎬 Footer Modes */
+        .mode-footer {
+            position: fixed; bottom: 0; width: 100%; background: rgba(0,0,0,0.95);
+            padding: 20px 0; display: flex; justify-content: center; gap: 40px;
+            backdrop-filter: blur(15px); border-top: 1px solid #111; z-index: 100;
+        }
+        .m-item { font-size: 12px; font-weight: 800; color: #555; cursor: pointer; letter-spacing: 1px; }
+        .m-item.active { color: #fff; border-bottom: 2px solid var(--m-blue); padding-bottom: 4px; }
+
+        /* Hide default input */
+        #hidden-input { display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="post-header">
+        <i class="fa-solid fa-xmark" onclick="history.back()"></i>
+        <b>NEW POST</b>
+        <span class="next-btn" onclick="goNext()">Next</span>
+    </div>
+
+    <div class="preview-box">
+        <div class="empty-msg" id="msg">ORBIT PREVIEW</div>
+        <img id="p-img">
+        <video id="p-vid" muted loop autoplay playsinline></video>
+    </div>
+
+    <div class="gallery-sheet">
+        <div class="sheet-handle"></div>
+        <div class="gallery-nav">
+            <div class="folder-name">Recents <i class="fa-solid fa-chevron-down" style="font-size:10px;"></i></div>
+            <div style="display: flex; gap: 20px;">
+                <i class="fa-solid fa-camera" onclick="openCam()" style="color:var(--m-blue); font-size:20px;"></i>
+            </div>
+        </div>
+        <input type="file" id="hidden-input" accept="image/*,video/*" multiple onchange="processGallery(this)">
+
+        <div class="grid-scroll">
+            <div class="grid-container" id="gridDisplay">
+                <label for="hidden-input" class="grid-tile trigger-box">
+                    <i class="fa-solid fa-plus"></i>
+                </label>
+            </div>
+        </div>
+    </div>
+    <div class="mode-footer">
+        <div class="m-item active">POST</div>
+        <div class="m-item" onclick="location.href='/upload_story_url/'">STORY</div>
+        <div class="m-item" onclick="location.href='/qa_post_logic/'">PAD</div>
+		 <div class="m-item" onclick="location.href='/make_reel/'">re</div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+
+        function openCam() {
+            // Trigger native camera
+            const input = document.getElementById('hidden-input');
+            input.setAttribute('capture', 'environment');
+            input.click();
+        }
+
+        function processGallery(input) {
+            const files = Array.from(input.files);
+            if (files.length === 0) return;
+
+            document.getElementById('msg').style.display = 'none';
+            const grid = document.getElementById('gridDisplay');
+
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const tile = document.createElement('div');
+                    tile.className = 'grid-tile';
+                    
+                    if (file.type.startsWith('video')) {
+                        tile.innerHTML = `<video src="${e.target.result}"></video><i class="fa-solid fa-play" style="position:absolute; top:8px; right:8px; font-size:10px;"></i>`;
+                    } else {
+                        tile.innerHTML = `<img src="${e.target.result}">`;
+                    }
+
+                    tile.onclick = () => {
+                        // UI Update
+                        document.querySelectorAll('.grid-tile').forEach(t => t.classList.remove('active'));
+                        tile.classList.add('active');
+                        
+                        // Preview Update
+                        const pImg = document.getElementById('p-img');
+                        const pVid = document.getElementById('p-vid');
+                        
+                        if (file.type.startsWith('video')) {
+                            pImg.style.display = 'none';
+                            pVid.style.display = 'block';
+                            pVid.src = e.target.result;
+                        } else {
+                            pVid.style.display = 'none';
+                            pImg.style.display = 'block';
+                            pImg.src = e.target.result;
+                        }
+                        selectedFile = file;
+                    };
+
+                    grid.appendChild(tile);
+                    
+                    // Auto select first file
+                    if(files.indexOf(file) === 0) tile.click();
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function setMode(el) {
+            document.querySelectorAll('.m-item').forEach(m => m.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+      function goNext() {
+            if(!selectedFile) {
+                alert("Gallery se kuch toh select karo bhai! 🌙");
+                return;
+            }
+            const pImg = document.getElementById('p-img');
+            const pVid = document.getElementById('p-vid');
+
+            if (selectedFile.type.startsWith('video')) {
+                uploadVideoPost(selectedFile);
+                return;
+            }
+
+            // Image flow continues to the editor
+            let mediaData = "";
+            if (pImg.style.display === 'block') {
+                mediaData = pImg.src;
+                localStorage.setItem("selectedMediaType", "image");
+            } else {
+                mediaData = pVid.src;
+                localStorage.setItem("selectedMediaType", "video");
+            }
+
+            localStorage.setItem("tm_selected_media", mediaData);
+            window.location.href = "/tm_next/";
+        }
+
+        function uploadVideoPost(file) {
+            const formData = new FormData();
+                formData.append('media', file);
+            formData.append('type', 'POST');
+
+            const uploadMessage = document.createElement('div');
+            uploadMessage.style.position = 'fixed';
+            uploadMessage.style.bottom = '20px';
+            uploadMessage.style.left = '50%';
+            uploadMessage.style.transform = 'translateX(-50%)';
+            uploadMessage.style.background = 'rgba(0,0,0,0.85)';
+            uploadMessage.style.color = '#fff';
+            uploadMessage.style.padding = '12px 18px';
+            uploadMessage.style.borderRadius = '16px';
+            uploadMessage.style.zIndex = '9999';
+            uploadMessage.innerText = 'Uploading video... Please wait';
+            document.body.appendChild(uploadMessage);
+
+                fetch('/go_to_editor/', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    }
+                })
+            .then(res => res.json())
+            .then(data => {
+                document.body.removeChild(uploadMessage);
+                if (data.status === 'success') {
+                        window.location.href = '/tm_go_ahead/';
+                } else {
+                    alert('Upload failed: ' + (data.message || 'Try again'));
+                }
+            })
+            .catch(err => {
+                document.body.removeChild(uploadMessage);
+                console.error(err);
+                alert('Upload failed. Server issue.');
+            });
+        }
+    </script>
+</body>
+</html>

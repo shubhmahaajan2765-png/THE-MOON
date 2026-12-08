@@ -1,0 +1,415 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>{{ group.name }} - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { 
+            --moon-blue: #5FBDFF; 
+            --bg-dark: #000;
+            --panel-bg: #111;
+            --border-color: #222;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg-dark); color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; display: flex; flex-direction: column; height: 100vh; margin: 0; overflow: hidden; }
+        
+        /* Premium Header */
+        header { 
+            padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; 
+            background: rgba(17, 17, 17, 0.95); backdrop-filter: blur(12px); 
+            border-bottom: 1px solid var(--border-color); z-index: 10;
+        }
+        .header-left { display: flex; align-items: center; gap: 12px; }
+        .header-left i { font-size: 18px; cursor: pointer; color: #aaa; }
+		.group-dp { 
+			margin-left:15px; width: 50px; height: 70px; border-radius: 40px; border: 2px solid #fff; background: black; transition: transform 0.3s;  
+		}
+        .header-info h2 { font-size: 1rem; margin: 0; font-weight: 600; letter-spacing: 0.5px; }
+        .header-info span { font-size: 0.75rem; color: #666; }
+
+        /* Chat Container */
+        .chat-container { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: radial-gradient(circle at center, #0a0a0a 0%, #000 100%); }
+        .msg { padding: 10px 14px; background: #161616; border-radius: 16px; max-width: 75%; animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275); border: 1px solid rgba(255,255,255,0.05); }
+        .msg.sent { align-self: flex-end; background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); border: none; }
+        .msg img, .msg video { width: 100%; border-radius: 12px; margin-top: 6px; object-fit: cover; max-height: 220px; }
+        
+        @keyframes popIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        /* Modern Footer & Input Area */
+        .footer-area { background: var(--panel-bg); border-top: 1px solid var(--border-color); padding: 10px 14px; position: relative; z-index: 1000; }
+        .footer-form { display: flex; align-items: center; gap: 8px; width: 100%; }
+        
+        .icon-btn { background: none; border: none; color: #888; font-size: 20px; cursor: pointer; transition: 0.2s; padding: 4px; }
+        .icon-btn:hover { color: var(--moon-blue); }
+
+        .input-container { flex: 1; background: #1a1a1a; border: 1px solid #333; border-radius: 24px; display: flex; align-items: center; padding: 6px 14px; gap: 8px; position: relative; }
+        .msg-input { flex: 1; background: none; border: none; color: white; outline: none; font-size: 0.95rem; padding: 4px 0; }
+        
+        .send-btn { background: var(--moon-blue); border: none; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #000; font-weight: bold; cursor: pointer; transition: transform 0.2s; flex-shrink: 0; }
+        .send-btn:active { transform: scale(0.9); }
+
+        /* Panel Drawer for Emojis, Seens, GIFs */
+        .panel { 
+            display: none; position: absolute; bottom: 70px; left: 10px; right: 10px; 
+            background: rgba(18, 18, 18, 0.98); backdrop-filter: blur(15px);
+            border: 1px solid var(--moon-blue); border-radius: 20px; padding: 15px; 
+            z-index: 9999; height: 220px; box-shadow: 0 10px 30px rgba(0,0,0,0.9);
+        }
+        .panel.active { display: block; }
+        
+        .tabs { display: flex; gap: 15px; margin-bottom: 10px; border-bottom: 1px solid #333; }
+        .tab { color: #888; cursor: pointer; padding: 5px; font-weight: 600; font-size: 0.85rem; }
+        .tab.active { color: var(--moon-blue); border-bottom: 2px solid var(--moon-blue); }
+        
+        .grid-content { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; overflow-y: auto; height: 140px; padding: 5px; }
+        .grid-content img { width: 50px; height: 50px; cursor: pointer; object-fit: contain; border-radius: 8px; transition: transform 0.2s; border: 1px solid #333; }
+        .grid-content img:hover { transform: scale(1.05); border-color: var(--moon-blue); opacity: 0.8; }
+        
+        .close-btn { position: absolute; top: 10px; right: 15px; cursor: pointer; color: var(--moon-blue); font-size: 20px; z-index: 10000; }
+
+        .member-trigger { border: 1px solid #303944; background: #151b22; color: #dce7f2; border-radius: 999px; padding: 7px 11px; display:flex; align-items:center; gap:7px; cursor:pointer; }
+        .member-trigger span { font-size: 12px; }
+        .chat-container.wallpaper { background-size: cover; background-position: center; }
+        .msg.system { align-self:center; max-width:92%; padding:7px 12px; border:1px solid rgba(95,189,255,.2); background:rgba(16,25,34,.86); color:#b8c8d8; border-radius:999px; text-align:center; font-size:12px; animation:popIn .35s ease both; }
+        .member-overlay, .leave-overlay { position:fixed; inset:0; z-index:30; display:none; background:rgba(0,0,0,.64); backdrop-filter:blur(7px); }
+        .member-overlay.active, .leave-overlay.active { display:flex; }
+        .member-drawer { margin-left:auto; width:min(410px,92vw); height:100%; overflow:auto; padding:22px 18px; background:linear-gradient(155deg,#121a22,#080a0d 72%); border-left:1px solid #263747; box-shadow:-24px 0 70px #000a; animation:drawerIn .28s ease-out both; }
+        @keyframes drawerIn { from { transform:translateX(30px); opacity:.5; } to { transform:translateX(0); opacity:1; } }
+        .drawer-heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+        .drawer-heading h3 { margin:0; font-size:19px; }
+        .drawer-heading small { display:block; color:#8291a0; margin-top:4px; }
+        .drawer-close { border:0; background:#1b232d; color:#dbe7f2; width:36px; height:36px; border-radius:50%; font-size:18px; }
+        .member-row { display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid #202832; }
+        .member-avatar { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; overflow:hidden; background:linear-gradient(145deg,#225d73,#263044); color:#d6f2ff; font-weight:700; flex:none; border:1px solid #3b6178; }
+        .member-avatar img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
+        .member-meta { min-width:0; flex:1; }
+        .member-meta strong { display:block; font-size:13px; overflow-wrap:anywhere; }
+        .member-meta small { color:#8291a0; }
+        .role-tag { color:#83d5ff; font-size:10px; border:1px solid #28526b; border-radius:999px; padding:3px 7px; margin-left:4px; }
+        .mini-action { border:1px solid #35414d; background:#141b22; color:#cbd7e2; border-radius:9px; padding:7px 9px; font-size:11px; cursor:pointer; }
+        .mini-action.danger { color:#ff9a9a; border-color:#583838; }
+        .request-admin-menu { position:relative; margin-left:auto; }
+        .request-admin-menu summary { list-style:none; cursor:pointer; width:34px; height:34px; display:grid; place-items:center; border:1px solid #35414d; border-radius:10px; color:#cbd7e2; background:#141b22; }
+        .request-admin-menu summary::-webkit-details-marker { display:none; }
+        .request-admin-form { position:absolute; right:0; top:40px; z-index:5; width:min(290px,78vw); padding:13px; border:1px solid #354653; border-radius:13px; background:#10171e; box-shadow:0 16px 40px #000c; }
+        .request-admin-form select, .request-admin-form textarea { width:100%; padding:9px; border:1px solid #2b3742; border-radius:8px; background:#090e13; color:#e7eef5; font:inherit; font-size:12px; margin-bottom:8px; }
+        .request-admin-form textarea { resize:vertical; min-height:68px; }
+        .drawer-section { margin:22px 0 10px; color:#82cfff; font-size:11px; font-weight:700; text-transform:uppercase; }
+        .drawer-form { display:flex; gap:8px; margin:10px 0; }
+        .drawer-form select { min-width:0; flex:1; border:1px solid #2b3742; border-radius:10px; background:#0c1116; color:#e7eef5; padding:10px; }
+        .primary-action { border:0; border-radius:10px; background:#8bd8ff; color:#071018; padding:10px 13px; font-weight:700; cursor:pointer; }
+        .leave-overlay { z-index:40; align-items:center; justify-content:center; padding:18px; }
+        .leave-card { width:min(420px,100%); padding:23px; border-radius:18px; background:linear-gradient(155deg,#18212a,#090c10); border:1px solid #354450; box-shadow:0 25px 90px #000c; animation:popIn .22s ease both; }
+        .leave-card h3 { margin:0 0 7px; }
+        .leave-card p { margin:0 0 17px; color:#95a2af; font-size:13px; }
+        .leave-card select, .leave-card textarea { width:100%; margin:7px 0 12px; padding:11px; color:#edf3f8; background:#0c1116; border:1px solid #303b46; border-radius:10px; font:inherit; }
+        .leave-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:12px; }
+        .leave-cancel { padding:10px 13px; border:1px solid #39434d; border-radius:10px; background:transparent; color:#d1dae2; }
+        @media (max-width:480px) { .member-drawer { width:100%; } .member-trigger { padding:7px 9px; } }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header>
+        <div class="header-left">
+            <i class="fa-solid fa-chevron-left" onclick="location.href='/tm_feed_area/'"></i>
+            <img src="{% if group.dp %}{{ group.dp.url }}{% else %}{% static 'TMimage1/gpdef.png' %}{% endif %}" class="group-dp">
+            <div class="header-info" onclick="toggleMembers(true)" style="cursor:pointer">
+                <h2>{{ group.name }}</h2>
+                <span>{{ members|length }} members · Tap for group info</span>
+            </div>
+        </div>
+        <button class="member-trigger" onclick="toggleMembers(true)" aria-label="Open group members"><i class="fa-solid fa-users"></i><span>{{ members|length }}</span></button>
+        {% if is_admin %}
+        <i class="fa-solid fa-ellipsis-vertical" onclick="location.href='/group_chat_settings/{{ group.id }}/'" style="cursor:pointer; color:var(--moon-blue); font-size: 18px; padding: 5px;"></i>
+        {% endif %}
+    </header>
+
+    <!-- Chat Messages Flow -->
+    <div class="chat-container{% if group.wallpaper %} wallpaper{% endif %}" id="chatBox"{% if group.wallpaper %} style="background-image:linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.8)),url('{{ group.wallpaper.url }}')"{% endif %}>
+        {% for msg in messages %}
+            {% if msg.is_system %}
+            <div class="msg system">{{ msg.body }}</div>
+            {% else %}
+            <div class="msg {% if msg.sender.user_id == request.session.user_id %}sent{% endif %}">
+                {% if msg.sender.user_id != request.session.user_id %}
+                    <div style="color:var(--moon-blue); font-size: 0.7rem; font-weight: bold; margin-bottom: 3px;">@{{ msg.sender.user_id }}</div>
+                {% endif %}
+                
+                {% if msg.body %}
+                    <div style="font-size: 0.95rem; word-break: break-word;">{{ msg.body }}</div>
+                {% endif %}
+                
+                {% if msg.image %}
+                    <img src="{{ msg.image.url }}" alt="media" style="width: 100%; border-radius: 12px; margin-top: 6px;">
+                {% endif %}
+                
+                <div style="font-size: 0.6rem; color: #aaa; text-align: right; margin-top: 4px;">{{ msg.timestamp|date:"H:i" }}</div>
+            </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <div class="member-overlay" id="memberOverlay" onclick="toggleMembers(false)">
+        <aside class="member-drawer" onclick="event.stopPropagation()">
+            <div class="drawer-heading"><div><h3>{{ group.name }}</h3><small>{{ members|length }} members · {{ admin_ids|length }} admins</small></div><button class="drawer-close" onclick="toggleMembers(false)">×</button></div>
+            {% if is_admin %}
+            <div class="drawer-section">Add member</div>
+            <div class="drawer-form"><select id="newMemberSelect"><option value="">Choose a person</option>{% for person in available_users %}<option value="{{ person.user_id }}">{{ person.user_id }}</option>{% endfor %}</select><button class="primary-action" id="addMemberButton">Add</button></div>
+            {% endif %}
+            <div class="drawer-section">People in this group</div>
+            {% for member in members %}
+            <div class="member-row">
+                <div class="member-avatar">
+                    {% if member.profile_picture %}<img src="{{ member.profile_picture.url }}" alt="@{{ member.user_id }} profile picture">
+                    {% else %}<img src="{% static 'TMimage1/dd.png' %}" alt="Default profile picture">{% endif %}
+                </div>
+                <div class="member-meta"><strong>@{{ member.user_id }}{% if member.user_id in admin_ids or member.user_id == group.created_by.user_id %}<span class="role-tag">ADMIN</span>{% endif %}</strong><small>{% if member.user_id == current_user.user_id %}You{% else %}Group member{% endif %}</small></div>
+                {% if member.user_id == current_user.user_id and not is_admin %}
+                <details class="request-admin-menu">
+                    <summary aria-label="Request admin role" title="Request admin">⋮</summary>
+                    <div class="request-admin-form">
+                        <div class="drawer-section" style="margin-top:0">Request admin</div>
+                        <select class="request-admin-target"><option value="">Choose an admin</option>{% for person in members %}{% if person.user_id in admin_ids or person.user_id == group.created_by.user_id %}<option value="{{ person.user_id }}">@{{ person.user_id }}</option>{% endif %}{% endfor %}</select>
+                        <textarea class="request-admin-text" maxlength="300" placeholder="Why should you be made an admin?"></textarea>
+                        <button class="primary-action" type="button" data-group-action="request_admin">Send request</button>
+                    </div>
+                </details>
+                {% endif %}
+                {% if member.user_id != current_user.user_id %}
+                {% if is_admin %}
+                {% if member.user_id not in admin_ids and member.user_id != group.created_by.user_id %}<button class="mini-action" data-group-action="promote_admin" data-user-id="{{ member.user_id }}"><i class="fa-solid fa-shield-halved"></i> Make admin</button>{% endif %}
+                <button class="mini-action danger" data-group-action="remove_member" data-user-id="{{ member.user_id }}" title="Remove member"><i class="fa-solid fa-user-minus"></i></button>
+                {% endif %}
+                {% endif %}
+            </div>
+            {% endfor %}
+            <div style="padding-top:20px"><button class="mini-action danger" style="width:100%;padding:12px" onclick="openLeaveDialog()"><i class="fa-solid fa-arrow-right-from-bracket"></i> Leave group</button></div>
+        </aside>
+    </div>
+
+    <div class="leave-overlay" id="leaveOverlay" onclick="closeLeaveDialog()">
+        <section class="leave-card" onclick="event.stopPropagation()">
+            <h3>Leaving {{ group.name }}?</h3><p>Your reason will be shared with the remaining group members.</p>
+            <select id="leaveReason" onchange="document.getElementById('otherReason').hidden = this.value !== 'Other'">
+                <option value="">Choose a reason</option><option>Taking a break</option><option>Too many notifications</option><option>Group is no longer relevant</option><option>Privacy concerns</option><option>Other</option>
+            </select>
+            <textarea id="otherReason" rows="3" maxlength="240" placeholder="Tell the group why you are leaving" hidden></textarea>
+            <div class="leave-actions"><button class="leave-cancel" onclick="closeLeaveDialog()">Stay</button><button class="primary-action" onclick="leaveGroup()">Leave group</button></div>
+        </section>
+    </div>
+
+    <!-- Footer Area -->
+    <div class="footer-area">
+        <div class="footer-form">
+            <i class="fa-solid fa-plus icon-btn" onclick="document.getElementById('galleryInput').click()"></i>
+            <input type="file" id="galleryInput" accept="image/*" hidden onchange="handleFileSelected(this)">
+            
+            <i class="fa-solid fa-camera icon-btn" onclick="document.getElementById('cameraInput').click()"></i>
+            <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden onchange="handleFileSelected(this)">
+            
+            <div class="input-container">
+                <input type="text" id="msgInput" class="msg-input" placeholder="Message..." autocomplete="off">
+                <button type="button" class="send-btn" id="sendBtn"><i class="fa-solid fa-paper-plane"></i></button>
+            </div>
+            
+            <i class="fa-solid fa-gift icon-btn" onclick="togglePanel('mediaPanel')"></i>
+        </div>
+    </div>
+
+    <!-- Media / Sticker / Emoji Panel Drawer -->
+    <div id="mediaPanel" class="panel">
+        <span class="close-btn" onclick="document.getElementById('mediaPanel').style.display='none'"><i class="fa-solid fa-xmark"></i></span>
+        <div class="tabs">
+            <div class="tab active" onclick="loadMedia('emoji', this)">Emojis</div>
+            <div class="tab" onclick="loadMedia('seens', this)">Seens</div>
+            <div class="tab" onclick="loadMedia('gif', this)">GIFs</div>
+        </div>
+        <div class="grid-content" id="mediaContent"></div>
+    </div>
+
+    <script>
+        const chatBox = document.getElementById('chatBox');
+        window.addEventListener('load', () => {
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }));
+        }, { once: true });
+
+        function togglePanel(id) {
+            const p = document.getElementById(id);
+            if(p) {
+                p.style.display = p.style.display === 'block' ? 'none' : 'block';
+                if(p.style.display === 'block') {
+                    loadMedia('emoji');
+                }
+            }
+        }
+
+        function loadMedia(type, element) {
+            if(element) {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                element.classList.add('active');
+            }
+            fetch(`/get-media-assets/?type=${type}`)
+            .then(r => r.json())
+            .then(data => {
+                const container = document.getElementById('mediaContent');
+                if(data.assets && data.assets.length > 0) {
+                    container.innerHTML = data.assets.map(f => 
+                        `<img src="/static/stickers/${type}/${f}" onclick="sendAutoMedia('/static/stickers/${type}/${f}')">`
+                    ).join('');
+                } else {
+                    container.innerHTML = `<p style="grid-column: span 6; text-align: center; color: #888; font-size: 0.85rem; margin-top: 40px;">No ${type} found.</p>`;
+                }
+            });
+        }
+
+        // Auto Open & Send on Click of Emoji/GIF
+        async function sendAutoMedia(mediaUrl) {
+            try {
+                // Visual feedback: close panel instantly so it feels snappy
+                document.getElementById('mediaPanel').style.display = 'none';
+
+                const response = await fetch(mediaUrl);
+                const blob = await response.blob();
+                const filename = mediaUrl.split('/').pop();
+                const file = new File([blob], filename, { type: blob.type });
+
+                const formData = new FormData();
+                formData.append('media', file);
+                formData.append('body', '');
+
+                let res = await fetch('/send_group_msg/{{ group.id }}/', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+                    body: formData
+                });
+                
+                let data = await res.json();
+                if(data.status === 'success') {
+                    location.reload();
+                } else {
+                    alert("Failed to send: " + (data.message || "Unknown error"));
+                }
+            } catch(err) {
+                console.error("Error sending media:", err);
+                alert("Network or server error while sending sticker.");
+            }
+        }
+
+        function handleFileSelected(input) {
+            if (input.files && input.files[0]) {
+                const file = input.files[0];
+                let formData = new FormData();
+                formData.append('media', file);
+                formData.append('body', '');
+                
+                fetch('/send_group_msg/{{ group.id }}/', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+                    body: formData
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if(data.status === 'success') { location.reload(); }
+                    else { alert("Failed to send: " + data.message); }
+                })
+                .catch(err => console.error("Error:", err));
+            }
+        }
+
+        // Send Text Message Logic
+        document.getElementById('sendBtn').onclick = async () => {
+            const bodyInput = document.getElementById('msgInput');
+            const body = bodyInput.value.trim();
+            if(!body) return;
+
+            try {
+                let response = await fetch('/send_group_msg/{{ group.id }}/', {
+                    method: 'POST',
+                    headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
+                    body: JSON.stringify({ body })
+                });
+                if(response.ok) {
+                    location.reload();
+                }
+            } catch(err) {
+                console.error("Error sending message:", err);
+            }
+        };
+
+        // Enter key support
+        document.getElementById('msgInput').onkeypress = (e) => {
+            if(e.key === 'Enter') {
+                document.getElementById('sendBtn').click();
+            }
+        };
+
+        const groupManageUrl = '/group_manage/{{ group.id }}/';
+        function toggleMembers(show) {
+            document.getElementById('memberOverlay').classList.toggle('active', show);
+        }
+        async function postGroupAction(action, userId, extra = {}) {
+            const response = await fetch(groupManageUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                body: JSON.stringify({ action, user_id: userId, ...extra })
+            });
+            const data = await response.json();
+            if (!response.ok || data.status !== 'success') throw new Error(data.message || 'Group action failed.');
+            return data;
+        }
+        document.querySelector('.member-drawer').addEventListener('click', async (event) => {
+            const button = event.target.closest('[data-group-action]');
+            if (!button) return;
+            const action = button.dataset.groupAction;
+            const userId = button.dataset.userId;
+            if (action === 'request_admin') {
+                const requestMenu = button.closest('.request-admin-menu');
+                const targetAdminId = requestMenu.querySelector('.request-admin-target').value;
+                const requestText = requestMenu.querySelector('.request-admin-text').value.trim();
+                if (!targetAdminId) return alert('Choose an admin to send the request to.');
+                if (!requestText) return alert('Write a short message for the admin.');
+                try {
+                    await postGroupAction(action, '', { target_admin_id: targetAdminId, request_text: requestText });
+                    alert('Your admin request was posted in the group.');
+                    location.reload();
+                } catch (error) { alert(error.message); }
+                return;
+            }
+            if (action === 'remove_member' && !confirm(`Remove @${userId} from this group?`)) return;
+            if (action === 'promote_admin' && !confirm(`Make @${userId} an admin?`)) return;
+            try {
+                await postGroupAction(action, userId);
+                location.reload();
+            } catch (error) { alert(error.message); }
+        });
+        const addMemberButton = document.getElementById('addMemberButton');
+        if (addMemberButton) addMemberButton.addEventListener('click', async () => {
+            const userId = document.getElementById('newMemberSelect').value;
+            if (!userId) return alert('Choose a person first.');
+            try { await postGroupAction('add_member', userId); location.reload(); }
+            catch (error) { alert(error.message); }
+        });
+        function openLeaveDialog() {
+            toggleMembers(false);
+            document.getElementById('leaveOverlay').classList.add('active');
+        }
+        function closeLeaveDialog() { document.getElementById('leaveOverlay').classList.remove('active'); }
+        async function leaveGroup() {
+            const reason = document.getElementById('leaveReason').value;
+            const otherReason = document.getElementById('otherReason').value.trim();
+            if (!reason || (reason === 'Other' && !otherReason)) return alert('Choose or enter a reason.');
+            try {
+                const data = await postGroupAction('leave', '', { reason, other_reason: otherReason });
+                window.location.href = data.redirect_url || '/chat_mate/';
+            } catch (error) { alert(error.message); }
+        }
+    </script>
+</body>
+</html>

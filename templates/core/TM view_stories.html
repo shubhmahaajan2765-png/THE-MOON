@@ -1,0 +1,591 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>Ⲙ∞Ꮑ - Story</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        :root { --moon-blue: #5FBDFF; --bg: #000; --pink: #ff1493; }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        input, textarea {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        body { background: var(--bg); color: #fff; height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+
+        .progress-container { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 4px; z-index: 2000; width: calc(100% - 20px); }
+        .progress-bar { height: 2px; flex: 1; background: rgba(255,255,255,0.3); border-radius: 1px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--moon-blue); width: 0%; transition: width 0.1s linear; box-shadow: 0 0 5px var(--moon-blue); }
+
+        .story-header { position: absolute; top: 35px; left: 15px; right: 15px; display: flex; align-items: center; justify-content: space-between; z-index: 2000; }
+        .user-info { display: flex; align-items: center; gap: 10px; cursor: pointer; transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease; }
+        .user-info:active { transform: scale(0.95); opacity: 0.85; }
+        .user-info img { width: 32px; height: 48px; border-radius: 22px; border: 1.5px solid var(--moon-blue); object-fit: cover; flex-shrink: 0; }
+
+        .add-story-btn {
+            display: none;
+            padding: 9px 13px;
+            border: 1px solid rgba(95,189,255,0.65);
+            border-radius: 20px;
+            background: rgba(0,0,0,0.55);
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, box-shadow 0.2s ease;
+        }
+        .add-story-btn:hover { background: rgba(95,189,255,0.18); box-shadow: 0 0 12px rgba(95,189,255,0.3); }
+        .add-story-btn:active { transform: scale(0.92); background: rgba(95,189,255,0.32); }
+
+        .close-story-btn {
+            font-size: 28px;
+            line-height: 1;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+        }
+        .close-story-btn:active { transform: scale(0.84) rotate(90deg); background: rgba(255,255,255,0.12); }
+
+        .story-wrapper { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; background: #000; display: flex; align-items: center; justify-content: center; }
+        .story-item { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+        .story-item.active { display: block; animation: storyFadeIn 0.25s ease; }
+        @keyframes storyFadeIn { from { opacity: 0.65; } to { opacity: 1; } }
+        .story-item img, .story-item video { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
+        .story-mentions { position: absolute; bottom: 100px; left: 15px; right: 15px; padding: 12px 16px; background: rgba(0, 0, 0, 0.55); border-radius: 18px; display: flex; flex-wrap: wrap; gap: 8px; color: #fff; font-size: 14px; line-height: 1.3; z-index: 2200; }
+        .story-mentions span { color: #5FBDFF; font-weight: 700; }
+
+        .controls-area { position: absolute; bottom: 20px; left: 10px; right: 10px; z-index: 3000; display: flex; gap: 10px; }
+        .msg-input { flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 30px; padding: 12px 20px; color: #fff; outline: none; backdrop-filter: blur(10px); transition: border-color 0.2s ease, background 0.2s ease; }
+        .msg-input:focus { border-color: var(--moon-blue); background: rgba(255,255,255,0.15); }
+        .send-btn {
+            background: var(--moon-blue);
+            border: none;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            color: #000;
+            cursor: pointer;
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+        }
+        .send-btn:active { transform: scale(0.86); box-shadow: 0 0 14px rgba(95,189,255,0.65); }
+
+        .bottom-nav { position: absolute; bottom: 30px; display: flex; gap: 20px; z-index: 2500; width: 100%; justify-content: center; }
+        .icon-btn {
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            background: rgba(95,189,255,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 2px solid rgba(95,189,255,0.4);
+            backdrop-filter: blur(10px);
+            font-size: 24px;
+            color: var(--moon-blue);
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .icon-btn:hover { background: rgba(95,189,255,0.3); border-color: var(--moon-blue); transform: scale(1.06); }
+        .icon-btn:active {
+            transform: scale(0.85);
+            background: rgba(95,189,255,0.42);
+            box-shadow: 0 0 18px rgba(95,189,255,0.55);
+        }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(10px); display: none; align-items: center; justify-content: center; z-index: 9999; }
+        .modal-box { background: #1a1a1a; width: 85%; max-width: 400px; padding: 25px; border-radius: 30px; border: 1px solid rgba(255,255,255,0.1); text-align: center; animation: modalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+        @keyframes modalPop { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
+        .viewer-modal-box { max-height: 75vh; display: flex; flex-direction: column; padding: 20px; }
+        .viewer-list { overflow-y: auto; margin: 12px 0; text-align: left; }
+        .viewer-row { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid #333; }
+        .viewer-row img { width: 38px; height: 56px; border-radius: 24px; object-fit: cover; flex-shrink: 0; }
+        .viewer-details { min-width: 0; flex: 1; }
+        .viewer-name { font-weight: 700; overflow-wrap: anywhere; }
+        .viewer-count { color: #aaa; font-size: 12px; margin-top: 3px; }
+
+        .modal-btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 15px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, box-shadow 0.2s ease;
+            color: white;
+        }
+        .modal-btn:active { transform: scale(0.95); filter: brightness(1.12); }
+        .btn-main { background: var(--moon-blue); color: #000; }
+        .btn-main:active { box-shadow: 0 0 16px rgba(95,189,255,0.5); }
+        .btn-delete { background: var(--pink); }
+        .btn-delete:active { box-shadow: 0 0 16px rgba(255,20,147,0.55); }
+        .btn-sub { background: #333; }
+
+        .nav-tap { position: absolute; top: 0; height: 100%; width: 50%; z-index: 100; }
+        .nav-next { right: 0; }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="progress-container">
+        {% for story in stories %}<div class="progress-bar"><div class="progress-fill"></div></div>{% endfor %}
+    </div>
+
+    <div class="story-header">
+        <div class="user-info" onclick="location.href='/tm_profile/{{ story_user.user_id }}/'">
+            <img src="{% if story_user.profile_picture %}{{ story_user.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}">
+            <span>@{{ story_user.user_id }}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:14px; z-index:2001;">
+            {% if logged_in_user_id and logged_in_user_id != story_user.user_id %}
+                <button class="add-story-btn" id="addToYoursButton" onclick="addMentionedStoryToYours()">Add to yours</button>
+            {% endif %}
+            <div class="close-story-btn" onclick="location.href='/tm_feed_area/'">&times;</div>
+        </div>
+    </div>
+
+    <div class="story-wrapper">
+        {% for story in stories %}
+            <div class="story-item {% if forloop.first %}active{% endif %}" data-id="{{ story.id }}" data-story-owner="{{ story_user.user_id }}" data-can-add="{% if logged_in_user_id in story.mentions %}true{% else %}false{% endif %}" data-allow-save="true" data-music="{{ story.music_url }}" data-music-title="{{ story.music_title }}" data-music-artist="{{ story.music_artist }}" data-music-start="{{ story.music_start_seconds }}" data-music-duration="{{ story.music_duration_seconds }}" data-music-embedded="{{ story.music_embedded|yesno:'true,false' }}">
+                {% if story.media_type == 'video' or story.story_media.url|slice:"-4:" == '.gif' %}
+                    <video src="{% url 'protected_story_media' story.id %}" playsinline autoplay loop {% if story.music_embedded %}controls{% else %}muted{% endif %}></video>
+                {% else %}
+                    <img src="{% url 'protected_story_media' story.id %}">
+                {% endif %}
+                {% if story.mentions %}
+                    <div class="story-mentions">
+                        {% for mention in story.mentions %}
+                            <span>@{{ mention }}</span>{% if not forloop.last %}, {% endif %}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        {% endfor %}
+        <div class="nav-tap" onclick="changeStory(-1)"></div>
+        <div class="nav-tap nav-next" onclick="changeStory(1)"></div>
+    </div>
+
+    <audio id="storyAudio" autoplay loop></audio>
+
+    <div class="bottom-nav">
+        <div class="icon-btn" onclick="openOptionsMenu()" aria-label="Story options"><i class="fa-solid fa-ellipsis"></i></div>
+        {% if logged_in_user_id == story_user.user_id %}
+            <div class="icon-btn" onclick="openStoryViewers()" title="Story viewers" aria-label="Story viewers"><i class="fa-solid fa-eye"></i></div>
+            <div class="icon-btn" onclick="location.href='/upload_story_url/'"><i class="fa-solid fa-plus"></i></div>
+        {% endif %}
+    </div>
+    {% if logged_in_user_id != story_user.user_id and can_reply_to_story %}
+        <div class="controls-area">
+            <input type="text" id="storyMsg" class="msg-input" placeholder="Send message...">
+            <button class="send-btn" onclick="sendStoryMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+    {% endif %}
+
+    <div class="modal-overlay" id="optionModal">
+        <div class="modal-box">
+            <h3 style="margin-bottom:20px;">Ⲙ∞Ꮑ Options</h3>
+            {% if logged_in_user_id == story_user.user_id %}
+                <button class="modal-btn btn-main" onclick="quickSaveMemory()">Always Memories</button>
+            {% endif %}
+            <button class="modal-btn btn-main" id="saveGalleryOption" onclick="saveStoryToPhoneGallery()">Save to Gallery</button>
+            {% if logged_in_user_id == story_user.user_id %}<button class="modal-btn btn-delete" onclick="directDelete()">🗑 Delete Story</button>{% endif %}
+            <button class="modal-btn btn-sub" onclick="closeOptionModal()">Cancel</button>
+        </div>
+    </div>
+
+    <script src="{% static 'js/moon_gallery.js' %}"></script>
+    {% if logged_in_user_id == story_user.user_id %}
+        <div class="modal-overlay" id="viewerModal" onclick="if (event.target === this) closeStoryViewers()">
+            <div class="modal-box viewer-modal-box">
+                <h3>Story viewers</h3>
+                <div id="viewerSummary" style="color:#aaa; margin-top:6px;">Loading viewers…</div>
+                <div class="viewer-list" id="viewerList"></div>
+                <button class="modal-btn btn-sub" onclick="closeStoryViewers()">Close</button>
+            </div>
+        </div>
+    {% endif %}
+
+    <script>
+        let currentIndex = 0;
+        let timer;
+        const stories = document.querySelectorAll('.story-item');
+        const progressFills = document.querySelectorAll('.progress-fill');
+        const audioPlayer = document.getElementById('storyAudio');
+        const requestedStoryId = '{{ start_story_id|escapejs }}';
+        const requestedStoryIndex = Array.from(stories).findIndex(story => story.dataset.id === requestedStoryId);
+        if (requestedStoryIndex > 0) {
+            stories[0].classList.remove('active');
+            currentIndex = requestedStoryIndex;
+            stories[currentIndex].classList.add('active');
+        }
+
+        function storyDurationMs(index) {
+            const duration = Number(stories[index]?.dataset.musicDuration);
+            return (duration > 0 ? duration : 15) * 1000;
+        }
+
+        function playMusic(index) {
+            audioPlayer.pause();
+            audioPlayer.ontimeupdate = null;
+            audioPlayer.onloadedmetadata = null;
+            if (stories[index].dataset.musicEmbedded === 'true') return;
+            const musicUrl = stories[index].getAttribute('data-music');
+            if (musicUrl && musicUrl !== "None" && musicUrl.trim() !== "") {
+                const start = Math.max(0, Number(stories[index].dataset.musicStart) || 0);
+                const duration = storyDurationMs(index) / 1000;
+                audioPlayer.src = musicUrl;
+                audioPlayer.loop = false;
+                audioPlayer.onloadedmetadata = () => {
+                    audioPlayer.currentTime = Math.min(start, Math.max(0, audioPlayer.duration - 0.1));
+                    audioPlayer.play().catch(e => console.log("Music autoplay blocked: " + e));
+                };
+                audioPlayer.ontimeupdate = () => {
+                    if (audioPlayer.currentTime >= start + duration) {
+                        audioPlayer.pause();
+                        audioPlayer.ontimeupdate = null;
+                    }
+                };
+                audioPlayer.load();
+            } else {
+                audioPlayer.pause();
+            }
+        }
+
+        async function recordStoryView(storyId) {
+            if (!storyId) return;
+            try {
+                await fetch(`/record_story_view/${storyId}/`, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content }
+                });
+            } catch (e) {
+                console.log('Story view record failed:', e);
+            }
+        }
+
+        function changeStory(dir) {
+            clearTimeout(timer);
+            const previousVideo = stories[currentIndex].querySelector('video');
+            if (previousVideo) previousVideo.pause();
+            stories[currentIndex].classList.remove('active');
+            progressFills[currentIndex].style.transition = 'none';
+            progressFills[currentIndex].style.width = '0%';
+            
+            currentIndex += dir;
+            if (currentIndex >= stories.length) { location.href = '/tm_feed_area/'; return; }
+            if (currentIndex < 0) currentIndex = 0;
+            
+            stories[currentIndex].classList.add('active');
+            updateAddToYoursButton();
+            playMusic(currentIndex);
+            
+            const video = stories[currentIndex].querySelector('video');
+            if (video) video.play().catch(error => console.log('Story video autoplay blocked:', error));
+            
+            const storyId = stories[currentIndex].getAttribute('data-id');
+            recordStoryView(storyId);
+            startTimer(storyDurationMs(currentIndex));
+        }
+
+        function updateAddToYoursButton() {
+            const button = document.getElementById('addToYoursButton');
+            if (button && stories[currentIndex]) {
+                button.style.display = stories[currentIndex].dataset.canAdd === 'true' ? 'inline-block' : 'none';
+            }
+        }
+
+        async function addMentionedStoryToYours() {
+            const currentStory = stories[currentIndex];
+            if (!currentStory || currentStory.dataset.canAdd !== 'true') return;
+
+            const button = document.getElementById('addToYoursButton');
+            button.disabled = true;
+            try {
+                const response = await fetch(`/add_story_to_yours/${currentStory.dataset.id}/`, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content }
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== 'success') {
+                    throw new Error(result.message || 'Could not add this story.');
+                }
+                location.href = `/view_stories/${encodeURIComponent(result.user_id)}/?start_id=${encodeURIComponent(result.story_id)}`;
+            } catch (error) {
+                alert(error.message || 'Could not add this story.');
+                button.disabled = false;
+            }
+        }
+
+        function startTimer(duration = 15000) {
+            if (!progressFills[currentIndex]) return;
+            progressFills[currentIndex].style.transition = 'none';
+            progressFills[currentIndex].style.width = '0%';
+            void progressFills[currentIndex].offsetWidth;
+            progressFills[currentIndex].style.transition = `width ${duration}ms linear`;
+            progressFills[currentIndex].style.width = '100%';
+            timer = setTimeout(() => changeStory(1), duration);
+        }
+
+        function openOptionsMenu() {
+            clearTimeout(timer);
+            audioPlayer.pause();
+            const video = stories[currentIndex]?.querySelector('video');
+            if (video) video.pause();
+            const saveOption = document.getElementById('saveGalleryOption');
+            if (saveOption) {
+                saveOption.style.display = stories[currentIndex].dataset.allowSave === 'true'
+                    ? 'block'
+                    : 'none';
+            }
+            document.getElementById('optionModal').style.display = 'flex';
+        }
+
+        function closeOptionModal() {
+            document.getElementById('optionModal').style.display = 'none';
+            if (stories[currentIndex]?.dataset.musicEmbedded !== 'true') {
+                audioPlayer.play().catch(e => console.log("Music resume blocked: " + e));
+            }
+            const video = stories[currentIndex]?.querySelector('video');
+            if (video) video.play().catch(error => console.log('Story video resume blocked:', error));
+            startTimer(storyDurationMs(currentIndex));
+        }
+
+        async function saveStoryToPhoneGallery() {
+            const currentStory = stories[currentIndex];
+            if (!currentStory || currentStory.dataset.allowSave !== 'true') return;
+
+            const formData = new FormData();
+            formData.append('story_id', currentStory.dataset.id);
+            try {
+                const response = await fetch('/save_story_to_gallery/', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content },
+                    body: formData,
+                    credentials: 'same-origin'
+                });
+                const data = await response.json();
+                if (!response.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not save this story.');
+                }
+                const result = await window.saveMediaToPhoneGallery(data.media_url, data.file_name);
+                let message = result.message || 'Story saved to your phone gallery.';
+                if (data.music_url && data.music_embedded !== true) {
+                    try {
+                        const musicResult = await window.saveMediaToPhoneGallery(
+                            data.music_url,
+                            `moon_story_music_${currentStory.dataset.id}.mp3`
+                        );
+                        message += ` ${musicResult.message || 'Story music saved too.'}`;
+                    } catch (musicError) {
+                        message += ' The story media was saved, but its music preview could not be saved separately.';
+                    }
+                } else if (data.music_embedded) {
+                    message += ' The selected song is part of the story video.';
+                }
+                alert(message);
+                closeOptionModal();
+            } catch (error) {
+                alert(error.message || 'Could not save this story to your phone gallery.');
+            }
+        }
+
+        async function openStoryViewers() {
+            const currentStory = stories[currentIndex];
+            if (!currentStory) return;
+
+            clearTimeout(timer);
+            audioPlayer.pause();
+            const video = currentStory.querySelector('video');
+            if (video) video.pause();
+
+            const modal = document.getElementById('viewerModal');
+            const summary = document.getElementById('viewerSummary');
+            const list = document.getElementById('viewerList');
+            modal.style.display = 'flex';
+            summary.textContent = 'Loading viewers…';
+            list.replaceChildren();
+
+            try {
+                const storyId = currentStory.dataset.id;
+                const response = await fetch(`/get_story_viewers/${encodeURIComponent(storyId)}/`);
+                const result = await response.json();
+                if (!response.ok || result.status !== 'success') {
+                    throw new Error(result.message || 'Could not load story viewers.');
+                }
+
+                summary.textContent = `${result.count} viewer${result.count === 1 ? '' : 's'} · ${result.total_views} total opens`;
+                if (!result.viewers.length) {
+                    list.textContent = 'No one has viewed this story yet.';
+                    return;
+                }
+
+                result.viewers.forEach(viewer => {
+                    const row = document.createElement('div');
+                    row.className = 'viewer-row';
+                    const image = document.createElement('img');
+                    image.src = viewer.profile_pic;
+                    image.alt = '';
+                    const details = document.createElement('div');
+                    details.className = 'viewer-details';
+                    const name = document.createElement('div');
+                    name.className = 'viewer-name';
+                    name.textContent = `${viewer.first_name} (@${viewer.user_id})`;
+                    const count = document.createElement('div');
+                    count.className = 'viewer-count';
+                    count.textContent = `Opened ${viewer.view_count} time${viewer.view_count === 1 ? '' : 's'}`;
+                    details.append(name, count);
+                    row.append(image, details);
+                    list.appendChild(row);
+                });
+            } catch (error) {
+                summary.textContent = error.message || 'Could not load story viewers.';
+            }
+        }
+
+        function closeStoryViewers() {
+            const modal = document.getElementById('viewerModal');
+            if (!modal) return;
+            modal.style.display = 'none';
+            playMusic(currentIndex);
+            const video = stories[currentIndex]?.querySelector('video');
+            if (video) video.play().catch(error => console.log('Story video resume blocked:', error));
+            startTimer(storyDurationMs(currentIndex));
+        }
+
+        async function directDelete() {
+            closeOptionModal();
+            const currentStory = stories[currentIndex];
+            if (!currentStory) return;
+            
+            const storyId = currentStory.getAttribute('data-id');
+            if (!storyId) {
+                alert("Story ID not found!");
+                return;
+            }
+
+            try {
+                const res = await fetch(`/delete_story/${storyId}/`, {
+                    method: 'POST',
+                    headers: { 
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const data = await res.json();
+                if (data.status === 'success') {
+                    Swal.fire({ icon: 'success', title: 'Story Deleted!', timer: 1200 }).then(() => {
+                        location.href = '/tm_feed_area/';
+                    });
+                } else {
+                    alert("Error: " + (data.message || "Could not delete"));
+                }
+            } catch (err) {
+                console.error("Delete request failed:", err);
+                alert("Network error while deleting story.");
+            }
+        }
+
+        async function quickSaveMemory() {
+            const currentStory = stories[currentIndex];
+            if (!currentStory || currentStory.dataset.allowSave !== 'true') return;
+            const storyId = currentStory.getAttribute('data-id');
+            
+            const formData = new FormData();
+            formData.append('story_id', storyId);
+            formData.append('memory_name', 'Memories');
+
+            try {
+                const res = await fetch('/save_to_memories/', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content },
+                    body: formData
+                });
+                
+                const data = await res.json();
+                if (data.status === 'success') {
+                    Swal.fire({ icon: 'success', title: 'Saved to Always Memories!', timer: 1500 });
+                    closeOptionModal();
+                } else {
+                    alert("Error: " + (data.message || "Could not save memory"));
+                }
+            } catch (err) {
+                console.error("Save Memory Error:", err);
+                alert("Failed to save memory.");
+            }
+        }
+
+        async function sendStoryMessage() {
+            const input = document.getElementById('storyMsg');
+            const msg = input.value.trim();
+            if (!msg) return;
+            const currentStory = stories[currentIndex];
+            const storyId = currentStory?.getAttribute('data-id');
+            if (!storyId) {
+                alert('Could not find the current story. Please try again.');
+                return;
+            }
+
+            try {
+                const response = await fetch('/send_story_message/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content
+                    },
+                    body: JSON.stringify({ story_id: storyId, message: msg })
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== 'success') {
+                    throw new Error(result.message || 'Could not send your story reply.');
+                }
+
+                input.value = '';
+                Swal.fire({ icon: 'success', title: 'Message Sent! 💬', timer: 1500 });
+            } catch (err) {
+                console.error('Story reply failed:', err);
+                alert(err.message || 'Failed to send your story reply. Please try again.');
+            }
+        }
+
+        window.onload = () => {
+            setTimeout(() => {
+                playMusic(currentIndex);
+                const initialVideo = stories[currentIndex]?.querySelector('video');
+                if (initialVideo) {
+                    initialVideo.play().catch(error => console.log('Story video autoplay blocked:', error));
+                }
+                updateAddToYoursButton();
+                const currentStoryId = stories[currentIndex] ? stories[currentIndex].getAttribute('data-id') : null;
+                recordStoryView(currentStoryId);
+                startTimer(storyDurationMs(currentIndex));
+            }, 300);
+        };
+    </script>
+</body>
+</html>

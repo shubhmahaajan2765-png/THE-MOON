@@ -1,0 +1,515 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Group Settings - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { 
+            --moon-blue: #5FBDFF; 
+            --bg-dark: #000;
+            --panel-bg: #111;
+            --border-color: #222;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { 
+            background: var(--bg-dark); 
+            color: #fff; 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            margin: 0; 
+            min-height: 100vh; 
+            display: flex; 
+            flex-direction: column; 
+            overflow-x: hidden;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        /* Background Multi-Color Glowing Blow Animation */
+        .bg-glow-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .glow-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(70px);
+            opacity: 0.18;
+            animation: blowFloat 12s infinite alternate ease-in-out;
+        }
+
+        /* Orb 1: Moon Blue */
+        .glow-orb:nth-child(1) {
+            width: 280px;
+            height: 280px;
+            background: #5FBDFF;
+            top: 10%;
+            left: 5%;
+            animation-duration: 9s;
+            animation-name: orbMove1;
+        }
+
+        /* Orb 2: Deep Purple / Violet */
+        .glow-orb:nth-child(2) {
+            width: 320px;
+            height: 320px;
+            background: #8338ec;
+            bottom: 5%;
+            right: 10%;
+            animation-duration: 14s;
+            animation-name: orbMove2;
+        }
+
+        /* Orb 3: Cyan / Teal */
+        .glow-orb:nth-child(3) {
+            width: 240px;
+            height: 240px;
+            background: #3a86ff;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            animation-duration: 11s;
+            animation-name: orbMove3;
+        }
+
+        /* Orb 4: Pinkish Magenta Accent */
+        .glow-orb:nth-child(4) {
+            width: 220px;
+            height: 220px;
+            background: #ff007f;
+            top: 20%;
+            right: 15%;
+            animation-duration: 10s;
+            animation-name: orbMove4;
+        }
+
+        @keyframes orbMove1 {
+            0% { transform: translate(0px, 0px) scale(1); opacity: 0.12; }
+            50% { transform: translate(40px, 60px) scale(1.25); opacity: 0.25; }
+            100% { transform: translate(-20px, 30px) scale(0.9); opacity: 0.15; }
+        }
+
+        @keyframes orbMove2 {
+            0% { transform: translate(0px, 0px) scale(0.9); opacity: 0.15; }
+            50% { transform: translate(-50px, -40px) scale(1.3); opacity: 0.22; }
+            100% { transform: translate(30px, -20px) scale(1); opacity: 0.12; }
+        }
+
+        @keyframes orbMove3 {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 0.15; }
+            50% { transform: translate(-40%, -60%) scale(1.2); opacity: 0.28; }
+            100% { transform: translate(-60%, -40%) scale(0.85); opacity: 0.14; }
+        }
+
+        @keyframes orbMove4 {
+            0% { transform: translate(0px, 0px) scale(1); opacity: 0.1; }
+            50% { transform: translate(-40px, 50px) scale(1.25); opacity: 0.2; }
+            100% { transform: translate(20px, -30px) scale(0.95); opacity: 0.12; }
+        }
+
+        /* Moon Animated Header Background */
+        header { 
+			height:80px;
+            padding: 16px; 
+            display: flex; 
+            align-items: center; 
+            gap: 16px; 
+            background: linear-gradient(135deg, #0d1b2a 0%, #000000 70%);
+            backdrop-filter: blur(12px); 
+            position: relative;
+            border-bottom: 1px solid var(--border-color); 
+            overflow: hidden;
+            z-index: 10;
+        }
+
+        /* Moving Moon Glow & Aura Background Effect */
+        header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20px;
+            width: 140px;
+            height: 140px;
+            background: radial-gradient(circle, rgba(95, 189, 255, 0.25) 0%, rgba(15, 32, 67, 0.1) 60%, transparent 100%);
+            border-radius: 50%;
+            animation: moonFloat 6s infinite ease-in-out alternate;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        @keyframes moonFloat {
+            0% { transform: translateY(-5px) scale(0.9); opacity: 0.6; }
+            100% { transform: translateY(5px) scale(1.1); opacity: 1; }
+        }
+        
+        /* Neon Light Bottom Border Animation */
+        header::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--moon-blue), transparent);
+            animation: lightGlow 3s infinite linear;
+            z-index: 2;
+        }
+
+        @keyframes lightGlow {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        header i, header h2 {
+            position: relative;
+            z-index: 3;
+        }
+
+        header i { font-size: 18px; cursor: pointer; color: #aaa; transition: color 0.2s, transform 0.2s; }
+        header i:hover { color: var(--moon-blue); transform: scale(1.1); }
+        header h2 { font-size: 1rem; margin: 0; font-weight: 600; letter-spacing: 0.5px; background: linear-gradient(135deg, #fff, var(--moon-blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        /* Main Content Container (Centered) */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 24px;
+            max-width: 620px;
+            width: 100%;
+            margin: 0 auto;
+            gap: 22px;
+            animation: fadeIn 0.5s ease-out;
+            position: relative;
+            z-index: 5;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Capsule DP Container with Pulse */
+        .dp-wrapper {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .group-dp { 
+            width: 55px; 
+            height: 90px; 
+            border-radius: 30px; 
+            object-fit: cover; 
+            border: 2px solid var(--moon-blue); 
+            box-shadow: 0 0 15px rgba(95, 189, 255, 0.3);
+            animation: dpPulse 2.5s infinite ease-in-out;
+        }
+
+        @keyframes dpPulse {
+            0%, 100% { box-shadow: 0 0 10px rgba(95, 189, 255, 0.2); }
+            50% { box-shadow: 0 0 25px rgba(95, 189, 255, 0.6); }
+        }
+
+        .edit-badge { 
+            position: absolute; 
+            bottom: -6px; 
+            right: -6px; 
+            background: var(--moon-blue); 
+            color: #000; 
+            width: 30px; 
+            height: 30px; 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            cursor: pointer; 
+            font-size: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            transition: transform 0.2s;
+            z-index: 5;
+        }
+        .edit-badge:active { transform: scale(0.85); }
+
+        /* Toggle Popup Menu for Camera / Gallery */
+        .camera-menu {
+            display: none;
+            position: absolute;
+            bottom: -75px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(20, 20, 20, 0.95);
+            backdrop-filter: blur(15px);
+            border: 1px solid var(--moon-blue);
+            border-radius: 14px;
+            width: 160px;
+            z-index: 100;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.8);
+            overflow: hidden;
+            animation: popUp 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popUp {
+            from { transform: translateX(-50%) scale(0.8); opacity: 0; }
+            to { transform: translateX(-50%) scale(1); opacity: 1; }
+        }
+
+        .camera-menu-item {
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: #fff;
+            cursor: pointer;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .camera-menu-item:last-child {
+            border-bottom: none;
+        }
+
+        .camera-menu-item:hover {
+            background: rgba(95, 189, 255, 0.15);
+            color: var(--moon-blue);
+        }
+
+        .camera-menu-item i {
+            color: var(--moon-blue);
+            font-size: 14px;
+        }
+
+        /* Form Styling */
+        form {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .input-group label {
+            font-size: 0.8rem;
+            color: #888;
+            font-weight: 500;
+            padding-left: 4px;
+        }
+
+        input[type="text"] { 
+            width: 100%; 
+            padding: 14px 18px; 
+            background: rgba(22, 22, 22, 0.8); 
+            backdrop-filter: blur(5px);
+            border: 1px solid #333; 
+            border-radius: 16px; 
+            color: #fff; 
+            font-size: 0.95rem; 
+            outline: none; 
+            transition: all 0.3s;
+        }
+        input[type="text"]:focus { 
+            border-color: var(--moon-blue); 
+            box-shadow: 0 0 10px rgba(95, 189, 255, 0.2);
+        }
+
+        .save-btn { 
+            width: 100%; 
+            padding: 14px; 
+            background: var(--moon-blue); 
+            color: #000; 
+            border: none; 
+            border-radius: 16px; 
+            font-size: 0.95rem; 
+            font-weight: 700; 
+            cursor: pointer; 
+            margin-top: 10px;
+            transition: transform 0.2s, opacity 0.2s;
+            box-shadow: 0 4px 15px rgba(95, 189, 255, 0.3);
+        }
+        .save-btn:active { transform: scale(0.98); opacity: 0.9; }
+        .wallpaper-preview { height: 120px; border: 1px solid #2b485b; border-radius: 14px; margin: 8px 0 12px; display:grid; place-items:center; overflow:hidden; color:#9eacb9; background:linear-gradient(135deg,#10212d,#11151a 55%,#28152a); background-position:center; background-size:cover; }
+        .wallpaper-preview img { width:100%; height:100%; object-fit:cover; }
+        .wallpaper-input { width:100%; color:#aab8c5; font-size:12px; }
+        .member-management { width:100%; padding:18px; border:1px solid #253644; border-radius:18px; background:rgba(10,15,20,.88); backdrop-filter:blur(12px); box-shadow:0 14px 36px #0008; }
+        .member-management h3 { margin:0; font-size:16px; color:#e9f5ff; }
+        .member-management > p { margin:6px 0 14px; color:#8998a6; font-size:12px; }
+        .member-admin-row { display:flex; align-items:center; gap:10px; padding:11px 0; border-top:1px solid #202a33; }
+        .member-admin-dp { width:40px; height:40px; border-radius:50%; border:1px solid #3b6178; object-fit:cover; flex:none; }
+        .member-admin-info { flex:1; min-width:0; color:#eef5fb; font-size:13px; overflow-wrap:anywhere; }
+        .member-admin-info small { display:block; color:#8b9aa7; margin-top:3px; }
+        .admin-role { color:#83d5ff !important; }
+        .member-admin-actions { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+        .member-admin-actions button { border:1px solid #354653; border-radius:9px; padding:7px 9px; background:#111922; color:#c9d8e3; font-size:11px; cursor:pointer; }
+        .member-admin-actions .remove-member { color:#ffb0b0; border-color:#583d40; }
+        @media (max-width:480px) { .main-content { padding:18px 14px; } .member-management { padding:14px; } .member-admin-row { align-items:flex-start; flex-wrap:wrap; } .member-admin-actions { width:100%; padding-left:50px; justify-content:flex-start; } }
+    </style>
+</head>
+<body>
+
+    <!-- Background Multi-Color Glowing Blow Animation Container -->
+    <div class="bg-glow-container">
+        <div class="glow-orb"></div>
+        <div class="glow-orb"></div>
+        <div class="glow-orb"></div>
+        <div class="glow-orb"></div>
+    </div>
+
+    <!-- Header with Moon Background Glow Animation -->
+    <header>
+        <i class="fa-solid fa-chevron-left" onclick="location.href='/group_chat/{{ group.id }}/'"></i>
+        <h2>Group Settings</h2>
+    </header>
+
+    <!-- Center Content Area -->
+    <div class="main-content">
+        <!-- Capsule DP Preview with Camera Icon & Toggle Menu -->
+        <div class="dp-wrapper">
+            <img src="{% if group.dp %}{{ group.dp.url }}{% else %}{% static 'TMimage1/gpdef.png' %}{% endif %}" class="group-dp" id="dpPreview">
+            
+            <!-- Camera Edit Badge Trigger -->
+            <div class="edit-badge" onclick="toggleCameraMenu(event)"><i class="fa-solid fa-camera"></i></div>
+
+            <!-- Toggle Options Popup (Gallery / Live Pic) -->
+            <div class="camera-menu" id="cameraMenu">
+                <div class="camera-menu-item" onclick="document.getElementById('galleryInput').click(); closeMenu();">
+                    <i class="fa-solid fa-image"></i> Gallery
+                </div>
+                <div class="camera-menu-item" onclick="document.getElementById('liveCamInput').click(); closeMenu();">
+                    <i class="fa-solid fa-camera-retro"></i> Live Pic
+                </div>
+            </div>
+        </div>
+
+        <!-- Update Form -->
+        <form id="settingsForm" enctype="multipart/form-data">
+            {% csrf_token %}
+            <!-- Hidden inputs for file selections -->
+            <input type="file" id="galleryInput" name="dp" accept="image/*" hidden onchange="previewDP(event)">
+            <input type="file" id="liveCamInput" name="dp" accept="image/*" capture="environment" hidden onchange="previewDP(event)">
+            
+            <div class="input-group">
+                <label>Group Name / ID</label>
+                <input type="text" name="name" value="{{ group.name }}" autocomplete="off">
+            </div>
+
+            <div class="input-group">
+                <label>Group chat wallpaper</label>
+                <div class="wallpaper-preview" id="wallpaperPreview">
+                    {% if group.wallpaper %}<img src="{{ group.wallpaper.url }}" alt="Current group wallpaper">{% else %}<span>Choose a wallpaper image</span>{% endif %}
+                </div>
+                <input class="wallpaper-input" type="file" name="wallpaper" id="wallpaperInput" accept="image/*">
+            </div>
+
+            <button type="submit" class="save-btn">Save Changes</button>
+        </form>
+
+        <section class="member-management" aria-label="Group member administration">
+            <h3>Members & admins</h3>
+            <p>Promote a member to admin or remove a member from this group.</p>
+            {% for member in members %}
+            <div class="member-admin-row">
+                <img class="member-admin-dp" src="{% if member.profile_picture %}{{ member.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" alt="@{{ member.user_id }}">
+                <div class="member-admin-info">@{{ member.user_id }}<small class="{% if member.user_id in admin_ids or member.user_id == group.created_by.user_id %}admin-role{% endif %}">{% if member.user_id in admin_ids or member.user_id == group.created_by.user_id %}ADMIN{% else %}Member{% endif %}{% if member.user_id == current_user_id %} · You{% endif %}</small></div>
+                <div class="member-admin-actions">
+                    {% if member.user_id != current_user_id %}
+                    <button type="button" data-admin-action="toggle_block" data-user-id="{{ member.user_id }}">{% if member.user_id in blocked_ids %}Unblock{% else %}Block{% endif %}</button>
+                    {% if member.user_id not in admin_ids and member.user_id != group.created_by.user_id %}<button type="button" data-admin-action="promote_admin" data-user-id="{{ member.user_id }}">Make admin</button>{% endif %}
+                    <button type="button" class="remove-member" data-admin-action="remove_member" data-user-id="{{ member.user_id }}">Remove</button>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </section>
+    </div>
+
+    <script>
+        // Toggle Menu for Camera Options
+        function toggleCameraMenu(event) {
+            event.stopPropagation();
+            const menu = document.getElementById('cameraMenu');
+            menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+        }
+
+        function closeMenu() {
+            document.getElementById('cameraMenu').style.display = 'none';
+        }
+
+        // Close menu when clicking anywhere outside
+        window.onclick = function() {
+            document.getElementById('cameraMenu').style.display = 'none';
+        }
+
+        function previewDP(e) { 
+            if(e.target.files && e.target.files[0]) {
+                document.getElementById('dpPreview').src = URL.createObjectURL(e.target.files[0]); 
+            }
+        }
+
+        document.getElementById('wallpaperInput').addEventListener('change', (event) => {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const preview = document.getElementById('wallpaperPreview');
+            preview.innerHTML = '';
+            const image = document.createElement('img');
+            image.src = URL.createObjectURL(file);
+            image.alt = 'Wallpaper preview';
+            preview.appendChild(image);
+        });
+
+        document.querySelector('.member-management').addEventListener('click', async (event) => {
+            const button = event.target.closest('[data-admin-action]');
+            if (!button) return;
+            const action = button.dataset.adminAction;
+            const userId = button.dataset.userId;
+            if (action === 'promote_admin' && !confirm(`Make @${userId} an admin?`)) return;
+            if (action === 'remove_member' && !confirm(`Remove @${userId} from this group?`)) return;
+            try {
+                const response = await fetch('/group_manage/{{ group.id }}/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                    body: JSON.stringify({ action, user_id: userId })
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Group action failed.');
+                location.reload();
+            } catch (error) { alert(error.message); }
+        });
+        
+        document.getElementById('settingsForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            try {
+                let res = await fetch('/group_chat_settings/{{ group.id }}/', { 
+                    method: 'POST', 
+                    body: formData 
+                });
+                if(res.ok) {
+                    location.href = '/group_chat/{{ group.id }}/';
+                } else {
+                    alert("Failed to update settings.");
+                }
+            } catch(err) {
+                console.error("Error:", err);
+            }
+        };
+    </script>
+</body>
+</html>

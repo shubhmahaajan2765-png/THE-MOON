@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>About Moon | Connectivity Redefined</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --moon-pink: #ff1493; --bg-dark: #000; }
+        body { background: var(--bg-dark); color: white; font-family: 'Plus Jakarta Sans', sans-serif; margin: 0; overflow-x: hidden; }
+        
+        /* Premium Header */
+        header { 
+            padding: 20px; display: flex; align-items: center; justify-content: space-between; 
+            position: sticky; top: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); z-index: 100;
+        }
+        .close-btn { cursor: pointer; font-size: 1.5rem; color: var(--moon-blue); transition: transform 0.2s; }
+        .close-btn:hover { transform: scale(1.1); }
+
+        .container { padding: 40px 20px; max-width: 800px; margin: auto; }
+        h1 { font-size: 2.5rem; color: var(--moon-blue); margin-bottom: 30px; animation: fadeInUp 0.8s; }
+        
+        .point { 
+            margin-bottom: 30px; padding: 22px; border-left: 3px solid var(--moon-blue);
+            background: rgba(255, 255, 255, 0.03); border-radius: 0 15px 15px 0; 
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter: blur(5px);
+            transition: border-color 0.3s;
+        }
+        .point:hover { border-color: var(--moon-pink); }
+        h3 { color: var(--moon-blue); margin-top: 0; display: flex; align-items: center; gap: 10px; }
+        p { line-height: 1.6; color: #ddd; font-size: 0.95rem; margin-bottom: 12px; }
+
+        /* Benefit List Style */
+        .benefit-list {
+            list-style: none; padding: 0; margin: 10px 0 0 0;
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .benefit-list li {
+            font-size: 0.88rem; color: var(--moon-blue); display: flex; align-items: center; gap: 8px;
+        }
+        .benefit-list li i { font-size: 0.75rem; color: var(--moon-pink); }
+        
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div style="font-weight:bold; font-size: 1.2rem; letter-spacing: 0.5px;">About Moon</div>
+        <i class="fa-solid fa-xmark close-btn" onclick="location.href='/tm_feed_area/'"></i>
+    </header>
+
+    <div class="container">
+        <h1>Connecting Worlds.</h1>
+
+        <div class="point">
+            <h3><i class="fa-solid fa-users-gear"></i> Multi-Account Management</h3>
+            <p>Moon empowers you to seamlessly manage multiple social identities and accounts on a single device. With our smart Snapchat and Instagram-style device integration, you can instantly switch between different profiles with a single tap, eliminating the need to enter passwords repeatedly.</p>
+            <ul class="benefit-list">
+                <li><i class="fa-solid fa-circle"></i> Benefit: Instant profile switching without logging out or re-entering passwords.</li>
+                <li><i class="fa-solid fa-circle"></i> Benefit: Effortlessly handle personal and professional accounts side-by-side.</li>
+            </ul>
+        </div>
+
+        <div class="point">
+            <h3><i class="fa-solid fa-clapperboard"></i> Immersive Storytelling</h3>
+            <p>Go beyond traditional posts with Moon's dynamic reel layouts, high-performance media players, and interactive comment orbits designed to keep your audience deeply engaged.</p>
+            <ul class="benefit-list">
+                <li><i class="fa-solid fa-circle"></i> Benefit: Auto-playing video feeds powered by smart intersection observers.</li>
+                <li><i class="fa-solid fa-circle"></i> Benefit: Real-time interactive feedback like custom reactions and live comment sheets.</li>
+            </ul>
+        </div>
+
+        <div class="point">
+            <h3><i class="fa-solid fa-comments"></i> Real-Time Orbit Chat</h3>
+            <p>Stay connected instantly with low-latency messaging, voice note sharing, and media broadcasts built to make direct communications smooth and interactive.</p>
+            <ul class="benefit-list">
+                <li><i class="fa-solid fa-circle"></i> Benefit: Share voice notes, media, and orbit post links effortlessly in direct messages.</li>
+                <li><i class="fa-solid fa-circle"></i> Benefit: Instant read statuses and real-time delivery notifications for active chats.</li>
+            </ul>
+        </div>
+
+        <div class="point">
+            <h3><i class="fa-solid fa-wand-magic-sparkles"></i> Adaptive Aesthetic Interface</h3>
+            <p>Featuring an ultra-modern Dark Mode aesthetic highlighted by vibrant Moon-Blue and Pink accents, fluid CSS keyframe animations, and intuitive sheet modal navigation.</p>
+            <ul class="benefit-list">
+                <li><i class="fa-solid fa-circle"></i> Benefit: Reduces eye strain during night sessions while delivering a futuristic visual feel.</li>
+                <li><i class="fa-solid fa-circle"></i> Benefit: Smooth modal sheet overlays keep you immersed in your feed without full page reloads.</li>
+            </ul>
+        </div>
+
+        <div class="point">
+            <h3><i class="fa-solid fa-user-shield"></i> Privacy & Account Recovery</h3>
+            <p>Control your identity access with enhanced session persistence, device-local data storage, and integrated 2FA security pathways supported by a dedicated Help Center.</p>
+            <ul class="benefit-list">
+                <li><i class="fa-solid fa-circle"></i> Benefit: Quick account recovery and identity verification whenever security questions or 2FA are triggered.</li>
+                <li><i class="fa-solid fa-circle"></i> Benefit: Complete control over stored device profiles with one-tap removal options.</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        const points = document.querySelectorAll('.point');
+        window.addEventListener('scroll', () => {
+            points.forEach(p => {
+                const rect = p.getBoundingClientRect();
+                if(rect.top < window.innerHeight - 50) p.style.opacity = "1";
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Moon Voice Notes</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --blue: #5FBDFF; --purple: #2F0D66; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: #050509; color: #fff; font-family: Arial, sans-serif; }
+        .background { position: fixed; inset: 0; z-index: -1; background: radial-gradient(circle at 20% 20%, #2F0D66 0, transparent 38%), #050509; }
+        header { position: sticky; top: 0; display: flex; align-items: center; gap: 16px; padding: 16px; background: rgba(5,5,9,.92); border-bottom: 1px solid #222; }
+        header button { width: 42px; height: 42px; border: 1px solid #333; border-radius: 50%; background: #17171d; color: #fff; font-size: 17px; }
+        header h1 { margin: 0; font-size: 18px; letter-spacing: 1px; color: var(--blue); }
+        main { width: min(100% - 28px, 620px); margin: 22px auto 50px; }
+        .intro { color: #aaa; font-size: 14px; margin: 0 0 18px; }
+        .voice-card { padding: 16px; margin-bottom: 14px; border: 1px solid #292936; border-radius: 18px; background: rgba(18,18,27,.92); }
+        .voice-owner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+        .voice-owner b { color: var(--blue); }
+        .voice-owner time { color: #777; font-size: 12px; }
+        audio { display: block; width: 100%; height: 42px; }
+        .empty { text-align: center; padding: 42px 18px; border: 1px dashed #343443; border-radius: 18px; color: #aaa; }
+        .empty i { display: block; color: var(--blue); font-size: 32px; margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+    <div class="background"></div>
+    <header>
+        <button type="button" aria-label="Back" onclick="history.back()"><i class="fa-solid fa-arrow-left"></i></button>
+        <h1>VOICE NOTES</h1>
+    </header>
+    <main>
+        <p class="intro">Voice recordings shared by Moon users</p>
+        {% for voice in voices %}
+        <article class="voice-card">
+            <div class="voice-owner">
+                <b>@{{ voice.user.user_id }}</b>
+                <time>{{ voice.created_at|date:"M j, Y · g:i A" }}</time>
+            </div>
+            <audio controls preload="none">
+                <source src="{{ voice.audio_file.url }}">
+                Your browser does not support audio playback.
+            </audio>
+        </article>
+        {% empty %}
+        <div class="empty">
+            <i class="fa-solid fa-record-vinyl"></i>
+            No voice notes yet. Record one from the blue mic option in Feed.
+        </div>
+        {% endfor %}
+    </main>
+    <script>
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) window.location.reload();
+        });
+    </script>
+</body>
+</html>

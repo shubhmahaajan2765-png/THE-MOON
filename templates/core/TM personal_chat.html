@@ -1,0 +1,897 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Ⲙ∞Ꮑ Chat</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; }
+        * { margin:0; padding:0; box-sizing:border-box; font-family:'serif'; -webkit-tap-highlight-color:transparent; }
+        body { background:#000; color:#fff; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+        
+        header { height:85px; padding:0 15px; display:flex; align-items:center; border-bottom:1px solid #111; z-index:100; justify-content:space-between; }
+        .dp-capsule { width:45px; height:60px; border-radius:22px; border:2.5px solid var(--moon-blue); object-fit:cover; cursor:pointer; }
+        
+        .chat-box { flex:1 1 0; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:20px; display:flex; flex-direction:column; gap:16px; background:#000; }
+        
+        /* Premium Expensive Animated Message Bubbles */
+        .bubble { 
+            max-width:min(86%, 520px);
+            padding:12px 18px; 
+            font-weight:600; 
+            border-radius:22px; 
+            position:relative; 
+            cursor:pointer; 
+            user-select:none; 
+            transition: transform 0.2s ease, box-shadow 0.3s ease;
+            color: #ffffff !important;
+            backdrop-filter: blur(10px);
+            background-size: 200% 200% !important;
+            overflow-wrap:anywhere;
+            word-break:break-word;
+        }
+
+        .bubble p { color: #ffffff !important; margin: 0; }
+        .bubble:active { transform: scale(0.98); }
+        .bubble-content { max-width:100%; overflow-wrap:anywhere; word-break:break-word; }
+        .message-meta { display:flex; justify-content:flex-end; align-items:center; gap:7px; margin-top:7px; color:rgba(255,255,255,.78); font:11px Arial,sans-serif; }
+        .message-seen-dot { font-size:12px; line-height:1; }
+        .message-seen-dot.unseen { color:#ff4055; }
+        .message-seen-dot.seen { color:#36e276; }
+        .share-card { display:block; width:min(270px, 100%); max-width:100%; overflow:hidden; border-radius:14px; background:rgba(0,0,0,.62); color:#fff; text-decoration:none; border:1px solid rgba(255,255,255,.2); }
+        .share-card img, .share-card video { display:block; width:100%; max-height:250px; object-fit:cover; }
+        .share-card-copy { display:block; padding:10px 12px; min-width:0; }
+        .share-card-title { display:block; font-size:14px; font-weight:bold; overflow-wrap:anywhere; }
+        .share-card-subtitle { display:block; margin-top:4px; color:#d5d5d5; font-size:12px; overflow-wrap:anywhere; }
+        .shared-post-caption { display:block; margin-top:5px; font-size:12px; line-height:1.35; overflow-wrap:anywhere; }
+        .story-share-card { display:flex; align-items:center; gap:10px; width:min(240px, 100%); padding:7px; border-radius:12px; background:rgba(0,0,0,.62); color:#fff; text-decoration:none; border:1px solid rgba(255,255,255,.2); }
+        .story-share-card img, .story-share-card video { display:block; width:52px; height:68px; flex:0 0 52px; object-fit:cover; border-radius:8px; }
+        .story-share-card .share-card-copy { padding:4px; }
+        .story-share-card .share-card-title { font-size:12px; }
+
+        /* Sent Messages: Expensive Emerald Green Animated Gradient */
+        .sent { 
+            align-self:flex-end; 
+            border-bottom-right-radius:4px; 
+            background: linear-gradient(135deg, #00b09b, #96c93d, #0575e6, #00b09b) !important;
+            animation: expensiveGreenGlow 6s ease infinite;
+            box-shadow: 0 4px 15px rgba(0, 176, 155, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        /* Received Messages: Expensive Crimson Red & Rose Gold Animated Gradient */
+        .received { 
+            align-self:flex-start; 
+            border-bottom-left-radius:4px; 
+            background: linear-gradient(135deg, #ff0844, #ffb199, #b21f1f, #ff0844) !important;
+            animation: expensiveRedGlow 6s ease infinite;
+            box-shadow: 0 4px 15px rgba(255, 8, 68, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        @keyframes expensiveGreenGlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        @keyframes expensiveRedGlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .chat-img { max-width:100%; border-radius:12px; margin:4px 0; display:block; }
+        
+        .footer-area { padding:10px; background:#000; border-top:1px solid #111; z-index:1000; }
+        .input-container { position:relative; flex:1; display:flex; align-items:center; }
+        .msg-input { width:100%; background:#0a0a0a; border:1.5px solid var(--moon-blue); border-radius:25px; padding:14px 50px 14px 15px; color:#fff; outline:none; }
+        .send-btn { position:absolute; right:15px; background:none; border:none; color:var(--moon-blue); font-size:20px; cursor:pointer; }
+        .icon-btn { font-size:22px; color:var(--moon-blue); cursor:pointer; margin:0 5px; }
+        
+        .panel { display:none; position:absolute; bottom:80px; left:10px; right:10px; background:#111; border:1px solid var(--moon-blue); border-radius:20px; padding:15px; z-index:9999; height:220px; }
+        .tabs { display:flex; gap:15px; margin-bottom:10px; border-bottom:1px solid #333; }
+        .tab { color:#888; cursor:pointer; padding:5px; }
+        .tab.active { color:var(--moon-blue); border-bottom:2px solid var(--moon-blue); }
+        .grid-content { display:grid; grid-template-columns:repeat(6, 1fr); gap:10px; overflow-y:auto; height:160px; padding:5px; }
+        .close-btn { position:absolute; top:10px; right:15px; cursor:pointer; color:var(--moon-blue); font-size:22px; z-index:10000; }
+        
+        .waves { display:flex; justify-content:center; align-items:center; gap:4px; height:20px; }
+        .wave { width:4px; height:10px; background:var(--moon-blue); animation: bounce 0.6s infinite alternate; }
+        @keyframes bounce { to { height: 20px; } }
+
+        /* Long Press Custom Context Menu Styling */
+        #msgContextMenu {
+            display: none;
+            position: fixed;
+            background: #10141c;
+            border: 1px solid #5fbdff88;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.8);
+            z-index: 99999;
+            padding: 6px;
+            min-width: 190px;
+            max-height: 76dvh;
+            overflow-y: auto;
+        }
+        .context-menu-item {
+            width:100%;
+            padding: 10px 12px;
+            border:0;
+            border-radius:9px;
+            background:transparent;
+            color:#e7edf5;
+            text-align:left;
+            font:600 13px Arial,sans-serif;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            transition:background .2s,color .2s;
+        }
+        .context-menu-item i { width:16px; color:var(--moon-blue); }
+        .context-menu-item:hover { background:#5fbdff20; color:#fff; }
+        #unsentOption { color:#ff8585; }
+        #unsentOption i { color:#ff8585; }
+        #msgActionModal[hidden] { display:none; }
+        #msgActionModal { position:fixed; inset:0; z-index:100000; display:flex; align-items:center; justify-content:center; padding:20px; background:#000b; backdrop-filter:blur(7px); }
+        .msg-action-card { width:min(100%,390px); padding:20px; border:1px solid #5fbdff75; border-radius:20px; background:linear-gradient(145deg,#17212d,#090c11 75%); box-shadow:0 20px 70px #000c; }
+        .msg-action-card h3 { margin:0 0 8px; color:var(--moon-blue); font:700 17px Arial,sans-serif; }
+        .msg-action-card p { margin:0 0 14px; color:#9aa8b8; font:12px/1.5 Arial,sans-serif; }
+        .msg-action-card select { width:100%; min-height:46px; padding:10px 12px; border:1px solid #ffffff2a; border-radius:11px; outline:none; background:#0b1118; color:#fff; font:14px Arial,sans-serif; }
+        .msg-action-card textarea { width:100%; min-height:96px; padding:12px; resize:vertical; border:1px solid #ffffff2a; border-radius:11px; outline:none; background:#0b1118; color:#fff; font:14px/1.5 Arial,sans-serif; }
+        .msg-action-buttons { display:flex; justify-content:flex-end; gap:9px; margin-top:17px; }
+        .msg-action-buttons button { min-height:40px; padding:9px 15px; border:1px solid #ffffff24; border-radius:999px; background:#ffffff0b; color:#dce7f1; font-weight:700; cursor:pointer; }
+        .msg-action-buttons .primary { border-color:transparent; background:linear-gradient(100deg,#5fbdff,#6a7dff); color:#07101b; }
+        /* Header Pinned Button Dropdown Styling */
+        #pinnedStoreDropdown {
+            display: none;
+            position: absolute;
+            top: 75px;
+            right: 15px;
+            background: #111;
+            border: 1.5px solid var(--moon-blue);
+            border-radius: 12px;
+            width: 240px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 9999;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.9);
+        }
+        .pinned-store-item {
+            padding: 10px 15px;
+            border-bottom: 1px solid #222;
+            font-size: 13px;
+            color: #fff;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .pinned-store-item:hover {
+            background: #222;
+        }
+
+        .pinned-badge {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: #fff;
+            color: #000;
+            font-size: 10px;
+            padding: 2px 5px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div style="display:flex; align-items:center; gap:12px;">
+            <i class="fa-solid fa-chevron-left icon-btn" onclick="location.href='/chat_mate/'"></i>
+            <img src="{% if receiver.profile_picture %}{{ receiver.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" class="dp-capsule">
+            <div><div style="font-weight:bold;">{{ receiver.first_name }}</div><div style="font-size:11px; color:var(--moon-blue);">@{{ receiver.user_id }}</div></div>
+        </div>
+        
+        <!-- Header ke right side buttons (Pinned Store Button + Settings Icon) -->
+        <div style="display:flex; align-items:center; gap:5px; position:relative;">
+            {% if hidden_chat and hidden_chat.owner == me %}
+                <button type="button" class="icon-btn" onclick="unhideHiddenChat()" title="Unhide this chat" aria-label="Unhide this chat" style="border:0; background:none;">
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+            {% endif %}
+            <!-- Pinned Store Button -->
+            <div style="position:relative;">
+                <i class="fa-solid fa-thumbtack icon-btn" onclick="togglePinnedStoreDropdown(event)" title="Pinned Messages"></i>
+                <div id="pinnedStoreDropdown">
+                    {% if pinned_messages %}
+                        {% for p_msg in pinned_messages %}
+                            <div class="pinned-store-item" onclick="scrollToMessage('{{ p_msg.id }}')">
+                                <i class="fa-solid fa-thumbtack" style="font-size:11px; color:var(--moon-blue);"></i>
+                                <span>{{ p_msg.body|default:"[Media / Voice Note]" }}</span>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div style="padding:15px; text-align:center; color:#888; font-size:12px;">No pinned messages</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Existing Settings Icon Button -->
+            <i class="fa-solid fa-circle-chevron-down icon-btn" onclick="location.href='/personal_chat_settings/{{ receiver.user_id }}/'"></i>
+        </div>
+    </header>
+
+    <div class="chat-box" id="chatBox" data-seen-status-url="{% url 'personal_chat_seen_status' receiver.user_id %}">
+        {% for msg in messages %}
+            <div class="bubble {% if msg.sender == me %}sent{% else %}received{% endif %}" id="message-{{ msg.id }}" data-msg-id="{{ msg.id }}" data-is-pinned="{% if msg.is_pinned %}true{% else %}false{% endif %}" data-is-sent="{% if msg.sender == me %}true{% else %}false{% endif %}" data-is-text="{% if msg.is_plain_text %}true{% else %}false{% endif %}" data-is-saved="{% if msg.is_saved_by_me %}true{% else %}false{% endif %}">
+                {% if msg.is_pinned %}
+                    <span class="pinned-badge"><i class="fa-solid fa-thumbtack"></i></span>
+                {% endif %}
+                <div class="bubble-content">
+                    {% if msg.shared_story %}
+                        <a class="story-share-card" href="/view_stories/{{ msg.shared_story.author.user_id }}/?start_id={{ msg.shared_story.id }}">
+                            {% if msg.shared_story.media_type == 'video' %}
+                                <video src="{% url 'protected_story_media' msg.shared_story.id %}" muted playsinline preload="metadata"></video>
+                            {% else %}
+                                <img src="{% url 'protected_story_media' msg.shared_story.id %}" alt="Story preview">
+                            {% endif %}
+                            <span class="share-card-copy">
+                                <span class="share-card-title">Replied to @{{ msg.shared_story.author.user_id }}'s story</span>
+                                <span class="share-card-subtitle">Tap to view this story</span>
+                            </span>
+                        </a>
+                        <p>{{ msg.story_reply_text }}</p>
+                    {% elif msg.shared_story_unavailable %}
+                        <p>This story is no longer available.</p>
+                        <p>{{ msg.story_reply_text }}</p>
+                    {% elif msg.shared_post %}
+                        <a class="share-card" href="/show_user_posts/{{ msg.shared_post.author.user_id }}/?post_id={{ msg.shared_post.id }}">
+                            {% if msg.shared_post.post_image %}
+                                {% if msg.shared_post.media_type == 'video' %}
+                                    <video src="{{ msg.shared_post.post_image.url }}" muted playsinline preload="metadata"></video>
+                                {% else %}
+                                    <img src="{{ msg.shared_post.post_image.url }}" alt="Shared post">
+                                {% endif %}
+                            {% endif %}
+                            <span class="share-card-copy">
+                                <span class="share-card-title">Shared post</span>
+                                <span class="share-card-subtitle">@{{ msg.shared_post.author.user_id }}</span>
+                                {% if msg.shared_post.post_caption %}<span class="shared-post-caption">{{ msg.shared_post.post_caption|truncatechars:140 }}</span>{% endif %}
+                            </span>
+                        </a>
+                    {% elif msg.shared_profile %}
+                        <a class="share-card" href="/tm_profile/{{ msg.shared_profile.user_id }}/">
+                            {% if msg.shared_profile.profile_picture %}
+                                <img src="{{ msg.shared_profile.profile_picture.url }}" alt="@{{ msg.shared_profile.user_id }}">
+                            {% endif %}
+                            <span class="share-card-copy">
+                                <span class="share-card-title">{{ msg.shared_profile.first_name }} {{ msg.shared_profile.last_name }}</span>
+                                <span class="share-card-subtitle">@{{ msg.shared_profile.user_id }}</span>
+                            </span>
+                        </a>
+                    {% elif msg.shared_item_unavailable %}
+                        <p>This shared post or profile is no longer available.</p>
+                    {% elif msg.voice_note %}
+                        <audio controls preload="metadata" src="{{ msg.voice_note.url }}" style="width:220px; max-width:100%;"></audio>
+                    {% elif msg.post_media %}
+                        <img src="{{ msg.post_media.url }}" class="chat-img">
+                    {% elif ".gif" in msg.body or ".png" in msg.body %}
+                        <img src="{{ msg.body }}" class="chat-img" style="width:120px;">
+                    {% else %}
+                        <p>{{ msg.body }}</p>
+                    {% endif %}
+                </div>
+                <div class="message-meta">
+                    <time class="local-message-time" data-timestamp="{{ msg.timestamp|date:'c' }}">{{ msg.timestamp|date:'H:i' }}</time>
+                    {% if msg.sender == me %}
+                        <span class="message-seen-dot {% if msg.is_seen %}seen{% else %}unseen{% endif %}" data-seen-message-id="{{ msg.id }}" title="{% if msg.is_seen %}Seen{% else %}Not seen yet{% endif %}" aria-label="{% if msg.is_seen %}Seen{% else %}Not seen yet{% endif %}">●</span>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- Long Press Context Menu Popup -->
+    <div id="msgContextMenu" role="menu" aria-label="Message actions">
+        <button type="button" class="context-menu-item" id="copyOption" role="menuitem">
+            <i class="fa-regular fa-copy"></i> Copy
+        </button>
+        <button type="button" class="context-menu-item" id="forwardOption" role="menuitem">
+            <i class="fa-solid fa-share"></i> Forward
+        </button>
+        <button type="button" class="context-menu-item sender-action" id="editOption" role="menuitem">
+            <i class="fa-solid fa-pen"></i> Edit
+        </button>
+        <button type="button" class="context-menu-item" id="resendOption" role="menuitem">
+            <i class="fa-solid fa-rotate-right"></i> Resend in this chat
+        </button>
+        <button type="button" class="context-menu-item" id="storeOption" role="menuitem">
+            <i class="fa-solid fa-bookmark"></i> <span id="storeText">Store</span>
+        </button>
+        <button type="button" class="context-menu-item sender-action" id="unsentOption" role="menuitem">
+            <i class="fa-solid fa-trash-can"></i> Unsent
+        </button>
+        <button type="button" class="context-menu-item" id="pinOption" role="menuitem">
+            <i class="fa-solid fa-thumbtack"></i> <span id="pinText">Pin</span>
+        </button>
+    </div>
+
+    <div id="msgActionModal" hidden>
+        <section class="msg-action-card" role="dialog" aria-modal="true" aria-labelledby="msgActionTitle">
+            <h3 id="msgActionTitle"></h3>
+            <p id="msgActionHint"></p>
+            <div id="forwardFields" hidden>
+                <select id="forwardRecipient" aria-label="Choose a chat recipient">
+                    {% for recipient in forward_recipients %}
+                        <option value="{{ recipient.user_id }}">@{{ recipient.user_id }} · {{ recipient.first_name }}</option>
+                    {% empty %}
+                        <option value="">No other available chats</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div id="editFields" hidden>
+                <textarea id="editMessageText" rows="4" aria-label="Edit message"></textarea>
+            </div>
+            <div class="msg-action-buttons">
+                <button type="button" onclick="closeMessageActionModal()">Cancel</button>
+                <button type="button" class="primary" id="msgActionConfirm"></button>
+            </div>
+        </section>
+    </div>
+
+    <div id="waveContainer" style="display:none; text-align:center; padding:5px;">
+        <div class="waves">
+            <span class="wave"></span><span class="wave"></span><span class="wave"></span><span class="wave"></span>
+        </div>
+    </div>
+
+    <div class="footer-area">
+        {% if can_message %}
+        <form id="chatForm" method="POST" enctype="multipart/form-data" style="display:flex; align-items:center; gap:8px;">
+            {% csrf_token %}
+            <i class="fa-solid fa-plus icon-btn" onclick="document.getElementById('galleryInput').click()"></i>
+            <input type="file" id="galleryInput" name="chat_media" accept="image/*" hidden onchange="this.form.submit()">
+            
+            <i class="fa-solid fa-camera icon-btn" onclick="document.getElementById('cameraInput').click()"></i>
+            <input type="file" id="cameraInput" name="chat_media" accept="image/*" capture="environment" hidden onchange="this.form.submit()">
+            
+            <div class="input-container">
+                <input type="text" name="message" id="msgInput" class="msg-input" placeholder="Message...">
+                <button type="submit" class="send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+            </div>
+            <button type="button" class="icon-btn" id="micBtn" aria-label="Hold to record voice note" title="Hold to record"><i class="fa-solid fa-microphone"></i></button>
+            <i class="fa-solid fa-gift icon-btn" onclick="togglePanel('mediaPanel')"></i>
+        </form>
+        {% else %}
+            <div role="status" style="min-height:44px; display:flex; align-items:center; justify-content:center; color:#888; font:13px Arial,sans-serif;">
+                Messaging unavailable by this user's privacy settings.
+            </div>
+        {% endif %}
+    </div>
+
+    <div id="mediaPanel" class="panel">
+        <span class="close-btn" onclick="this.parentElement.style.display='none'"><i class="fa-solid fa-xmark"></i></span>
+        <div class="tabs">
+            <div class="tab active" onclick="loadMedia('emoji', this)">Emojis</div>
+            <div class="tab" onclick="loadMedia('gif', this)">GIFs</div>
+        </div>
+        <div class="grid-content" id="mediaContent"></div>
+    </div>
+
+    <script>
+        // Pinned Store Dropdown Toggle Logic
+        function togglePinnedStoreDropdown(e) {
+            e.stopPropagation();
+            const dropdown = document.getElementById('pinnedStoreDropdown');
+            if(dropdown) {
+                dropdown.style.display = dropdown.style.display === 'block' ? 'none' : 'block';
+            }
+        }
+
+        window.addEventListener('click', () => {
+            const dropdown = document.getElementById('pinnedStoreDropdown');
+            if(dropdown) dropdown.style.display = 'none';
+        });
+
+        // Scroll to message function with smooth animation & highlight
+        function scrollToMessage(msgId) {
+            const targetBubble = document.querySelector(`[data-msg-id='${msgId}']`);
+            if (targetBubble) {
+                targetBubble.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                targetBubble.style.border = '2px solid #ff4d4d';
+                setTimeout(() => {
+                    targetBubble.style.border = '1px solid rgba(255, 255, 255, 0.2)';
+                }, 2000);
+            }
+        }
+
+        function formatLocalMessageTimes() {
+            document.querySelectorAll('.local-message-time').forEach(timeElement => {
+                const timestamp = new Date(timeElement.dataset.timestamp);
+                if (!Number.isNaN(timestamp.getTime())) {
+                    timeElement.textContent = new Intl.DateTimeFormat(undefined, {
+                        hour: 'numeric',
+                        minute: '2-digit'
+                    }).format(timestamp);
+                }
+            });
+        }
+
+        async function refreshSeenMessageStatus() {
+            if (document.hidden) return;
+            const chatBox = document.getElementById('chatBox');
+            try {
+                const response = await fetch(chatBox.dataset.seenStatusUrl, {
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                if (!response.ok) return;
+                const data = await response.json();
+                if (data.status !== 'success') return;
+
+                const seenIds = new Set(data.seen_message_ids);
+                document.querySelectorAll('[data-seen-message-id]').forEach(dot => {
+                    const isSeen = seenIds.has(dot.dataset.seenMessageId);
+                    dot.classList.toggle('seen', isSeen);
+                    dot.classList.toggle('unseen', !isSeen);
+                    dot.title = isSeen ? 'Seen' : 'Not seen yet';
+                    dot.setAttribute('aria-label', dot.title);
+                });
+            } catch (error) {
+                console.error('Could not refresh chat read status.', error);
+            }
+        }
+
+        formatLocalMessageTimes();
+        refreshSeenMessageStatus();
+        window.setInterval(refreshSeenMessageStatus, 4000);
+        window.addEventListener('focus', refreshSeenMessageStatus);
+
+        const chatBox = document.getElementById('chatBox');
+        const contextMenu = document.getElementById('msgContextMenu');
+        const msgActionModal = document.getElementById('msgActionModal');
+        const actionConfirm = document.getElementById('msgActionConfirm');
+        let selectedMsgId = null;
+        let selectedBubble = null;
+        let messageActionMode = null;
+        let suppressNextBubbleClick = false;
+
+        async function postChatAction(url, values) {
+            const formData = new FormData();
+            Object.entries(values).forEach(([key, value]) => formData.append(key, value));
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+            const response = await fetch(url, { method: 'POST', body: formData });
+            const data = await response.json();
+            if (!response.ok || data.status !== 'success') {
+                throw new Error(data.message || 'Message action failed.');
+            }
+            return data;
+        }
+
+        function selectedMessageText() {
+            return selectedBubble?.querySelector('.bubble-content p')?.textContent.trim() || '';
+        }
+
+        function showMessageActionModal(mode) {
+            messageActionMode = mode;
+            contextMenu.style.display = 'none';
+            document.getElementById('forwardFields').hidden = mode !== 'forward';
+            document.getElementById('editFields').hidden = mode !== 'edit';
+            const title = document.getElementById('msgActionTitle');
+            const hint = document.getElementById('msgActionHint');
+            const confirm = document.getElementById('msgActionConfirm');
+            if (mode === 'forward') {
+                title.textContent = 'Forward message';
+                hint.textContent = 'Choose one of your existing chats.';
+                confirm.textContent = 'Forward';
+                confirm.disabled = !document.querySelector('#forwardRecipient option[value]:not([value=""])');
+            } else {
+                title.textContent = 'Edit message';
+                hint.textContent = 'Your updated message will replace the one already sent.';
+                confirm.textContent = 'Save edit';
+                confirm.disabled = false;
+                document.getElementById('editMessageText').value = selectedMessageText();
+            }
+            msgActionModal.hidden = false;
+        }
+
+        function closeMessageActionModal() {
+            msgActionModal.hidden = true;
+            messageActionMode = null;
+        }
+
+        async function unhideHiddenChat() {
+            if (!confirm('Remove the hide and passcode from this chat?')) return;
+            const formData = new FormData();
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+            try {
+                const response = await fetch('/unhide_chat/{{ receiver.user_id }}/', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                if (!response.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not unhide this chat.');
+                }
+                location.reload();
+            } catch (error) {
+                alert(error.message || 'Could not unhide this chat.');
+            }
+        }
+
+        document.getElementById('copyOption').addEventListener('click', async () => {
+            const text = selectedMessageText();
+            if (!text) return;
+            try {
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const copyField = document.createElement('textarea');
+                    copyField.value = text;
+                    copyField.style.position = 'fixed';
+                    copyField.style.opacity = '0';
+                    document.body.appendChild(copyField);
+                    copyField.select();
+                    const copied = document.execCommand('copy');
+                    copyField.remove();
+                    if (!copied) throw new Error('Clipboard access is unavailable.');
+                }
+            } catch (error) {
+                alert(error.message || 'Could not copy this message.');
+            }
+        });
+
+        document.getElementById('forwardOption').addEventListener('click', () => {
+            if (!document.querySelector('#forwardRecipient option[value]:not([value=""])')) {
+                alert('No other available chats to forward to.');
+                return;
+            }
+            showMessageActionModal('forward');
+        });
+
+        document.getElementById('editOption').addEventListener('click', () => {
+            showMessageActionModal('edit');
+        });
+
+        async function duplicateSelectedMessage(action, targetUserId) {
+            try {
+                await postChatAction('/chat-message/duplicate/', {
+                    msg_id: selectedMsgId,
+                    receiver_id: '{{ receiver.user_id }}',
+                    target_user_id: targetUserId,
+                    action
+                });
+                location.reload();
+            } catch (error) {
+                alert(error.message || 'Could not send this message again.');
+            }
+        }
+
+        document.getElementById('resendOption').addEventListener('click', () => {
+            if (selectedMsgId) duplicateSelectedMessage('resend', '{{ receiver.user_id }}');
+        });
+
+        document.getElementById('storeOption').addEventListener('click', async () => {
+            if (!selectedMsgId) return;
+            try {
+                const data = await postChatAction('/chat-message/save/', {
+                    msg_id: selectedMsgId,
+                    receiver_id: '{{ receiver.user_id }}'
+                });
+                selectedBubble.dataset.isSaved = data.is_saved ? 'true' : 'false';
+                document.getElementById('storeText').textContent = data.is_saved ? 'Remove from Store' : 'Store';
+            } catch (error) {
+                alert(error.message || 'Could not update saved messages.');
+            }
+        });
+
+        document.getElementById('pinOption').addEventListener('click', async () => {
+            if (!selectedMsgId) return;
+            try {
+                await postChatAction('/toggle-pin/', {
+                    msg_id: selectedMsgId,
+                    receiver_id: '{{ receiver.user_id }}'
+                });
+                location.reload();
+            } catch (error) {
+                alert(error.message || 'Could not pin/unpin message.');
+            }
+        });
+
+        actionConfirm.addEventListener('click', async () => {
+            if (!selectedMsgId || !messageActionMode) return;
+            if (messageActionMode === 'forward') {
+                const targetUserId = document.getElementById('forwardRecipient').value;
+                if (!targetUserId) return;
+                closeMessageActionModal();
+                await duplicateSelectedMessage('forward', targetUserId);
+                return;
+            }
+            if (messageActionMode === 'edit') {
+                const editedText = document.getElementById('editMessageText').value.trim();
+                try {
+                    const data = await postChatAction('/chat-message/edit/', {
+                        msg_id: selectedMsgId,
+                        receiver_id: '{{ receiver.user_id }}',
+                        message: editedText
+                    });
+                    const textNode = selectedBubble.querySelector('.bubble-content p');
+                    if (textNode) textNode.textContent = data.message;
+                    closeMessageActionModal();
+                } catch (error) {
+                    alert(error.message || 'Could not edit this message.');
+                }
+                return;
+            }
+        });
+
+        msgActionModal.addEventListener('click', event => {
+            if (event.target === msgActionModal) closeMessageActionModal();
+        });
+
+        let mediaRecorder;
+        let audioChunks = [];
+        let activeStream;
+        let recordingRequested = false;
+        let stopRequested = false;
+        const nativeVoiceRecorder = window.MoonVoiceRecorder || null;
+
+        const micButton = document.getElementById('micBtn');
+        micButton.addEventListener('pointerdown', (event) => {
+            event.preventDefault();
+            recordingRequested = true;
+            stopRequested = false;
+            micButton.setPointerCapture(event.pointerId);
+            startRecording();
+        });
+        micButton.addEventListener('pointerup', (event) => {
+            event.preventDefault();
+            stopRecording();
+        });
+        micButton.addEventListener('pointercancel', stopRecording);
+        micButton.addEventListener('lostpointercapture', () => {
+            if (recordingRequested) stopRecording();
+        });
+
+        async function startRecording() {
+            try {
+                if (nativeVoiceRecorder) {
+                    nativeVoiceRecorder.postMessage('start');
+                    return;
+                }
+                if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+                    throw new Error('Voice recording is not supported by this browser/WebView.');
+                }
+                activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                if (!recordingRequested) {
+                    activeStream.getTracks().forEach(track => track.stop());
+                    return;
+                }
+
+                const mimeTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+                const mimeType = mimeTypes.find(type => MediaRecorder.isTypeSupported(type));
+                mediaRecorder = mimeType ? new MediaRecorder(activeStream, { mimeType }) : new MediaRecorder(activeStream);
+                audioChunks = [];
+                mediaRecorder.addEventListener('dataavailable', event => {
+                    if (event.data.size) audioChunks.push(event.data);
+                });
+                mediaRecorder.addEventListener('stop', uploadRecording, { once: true });
+                mediaRecorder.start();
+                document.getElementById('waveContainer').style.display = 'block';
+                micButton.style.color = '#ff6b6b';
+                if (stopRequested && mediaRecorder.state === 'recording') mediaRecorder.stop();
+            } catch (error) {
+                recordingRequested = false;
+                stopRequested = false;
+                if (activeStream) activeStream.getTracks().forEach(track => track.stop());
+                activeStream = null;
+                document.getElementById('waveContainer').style.display = 'none';
+                micButton.style.color = 'var(--moon-blue)';
+                alert(error.name === 'NotAllowedError' ? 'Allow microphone access to record a voice note.' : (error.message || 'Could not start recording.'));
+            }
+        }
+
+        function stopRecording() {
+            if (!recordingRequested) return;
+            recordingRequested = false;
+            stopRequested = true;
+            document.getElementById('waveContainer').style.display = 'none';
+            micButton.style.color = 'var(--moon-blue)';
+            if (nativeVoiceRecorder) {
+                nativeVoiceRecorder.postMessage('stop');
+                return;
+            }
+            if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+        }
+
+        async function uploadRecording() {
+            const mimeType = mediaRecorder.mimeType || audioChunks[0]?.type || 'audio/webm';
+            const blob = new Blob(audioChunks, { type: mimeType });
+            const extension = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('ogg') ? 'ogg' : 'webm';
+            await uploadVoiceBlob(blob, mimeType, `voice-note.${extension}`);
+        }
+
+        async function uploadVoiceBlob(blob, mimeType, filename) {
+            if (!blob.size) {
+                alert('No audio was recorded. Hold the mic while speaking, then release.');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('voice_note', blob, filename);
+            formData.append('receiver_id', '{{ receiver.user_id }}');
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+            try {
+                const response = await fetch('/upload-voice/', { method: 'POST', body: formData });
+                const result = await response.json();
+                if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Voice note upload failed.');
+                location.reload();
+            } catch (error) {
+                alert(error.message || 'Could not send voice note.');
+            } finally {
+                if (activeStream) activeStream.getTracks().forEach(track => track.stop());
+                activeStream = null;
+                mediaRecorder = null;
+                audioChunks = [];
+                stopRequested = false;
+            }
+        }
+
+        window.onNativeVoiceStarted = () => {
+            document.getElementById('waveContainer').style.display = 'block';
+            micButton.style.color = '#ff6b6b';
+        };
+        window.onNativeVoiceReady = (base64Audio, mimeType, filename) => {
+            const binary = atob(base64Audio);
+            const bytes = new Uint8Array(binary.length);
+            for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+            uploadVoiceBlob(new Blob([bytes], { type: mimeType }), mimeType, filename);
+        };
+        window.onNativeVoiceError = (message) => {
+            document.getElementById('waveContainer').style.display = 'none';
+            micButton.style.color = 'var(--moon-blue)';
+            recordingRequested = false;
+            alert(message || 'Could not record voice note.');
+        };
+
+        function togglePanel(id) {
+            document.querySelectorAll('.panel').forEach(p => p.style.display = 'none');
+            const p = document.getElementById(id);
+            if(p) { p.style.display = 'block'; loadMedia('emoji'); }
+        }
+
+        function loadMedia(type, element) {
+            if(element) {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                element.classList.add('active');
+            }
+            fetch(`/get-media-assets/?type=${type}`)
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('mediaContent').innerHTML = data.assets.map(f => 
+                    `<img src="/static/stickers/${type}/${f}" style="width:50px; height:50px; cursor:pointer; object-fit:contain;" onclick="sendMedia('/static/stickers/${type}/${f}')">`
+                ).join('');
+            });
+        }
+
+        async function sendMedia(mediaUrl) {
+            const formData = new FormData();
+            const response = await fetch(mediaUrl);
+            const blob = await response.blob();
+            const file = new File([blob], "media.webp", { type: "image/webp" });
+
+            formData.append('post_media', file);
+            formData.append('receiver_id', '{{ receiver.user_id }}'); 
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+            fetch('/upload-media/', { method: 'POST', body: formData })
+            .then(response => {
+                if(response.ok) {
+                    location.reload();
+                }
+                else alert("Upload failed!");
+            });
+        }
+
+        // Long press and right-click actions.
+        document.querySelectorAll('.bubble').forEach(bubble => {
+            let pressTimer;
+            let longPressTriggered = false;
+
+            bubble.addEventListener('touchstart', (e) => {
+                longPressTriggered = false;
+                pressTimer = setTimeout(() => {
+                    longPressTriggered = true;
+                    suppressNextBubbleClick = true;
+                    showContextMenu(e, bubble);
+                }, 600); // 600ms long press
+            });
+
+            bubble.addEventListener('touchend', () => clearTimeout(pressTimer));
+            bubble.addEventListener('touchmove', () => clearTimeout(pressTimer));
+            bubble.addEventListener('click', event => {
+                if (!suppressNextBubbleClick || !longPressTriggered) return;
+                event.preventDefault();
+                event.stopPropagation();
+                suppressNextBubbleClick = false;
+            });
+
+            bubble.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                showContextMenu(e, bubble);
+            });
+        });
+
+        function showContextMenu(e, bubble) {
+            selectedMsgId = bubble.getAttribute('data-msg-id');
+            selectedBubble = bubble;
+            const isPinned = bubble.getAttribute('data-is-pinned') === 'true';
+            const isSent = bubble.getAttribute('data-is-sent') === 'true';
+            const isText = bubble.getAttribute('data-is-text') === 'true';
+
+            document.querySelectorAll('.sender-action').forEach(option => {
+                option.style.display = isSent ? 'flex' : 'none';
+            });
+            document.getElementById('copyOption').style.display = isText ? 'flex' : 'none';
+            document.getElementById('editOption').style.display =
+                isSent && isText ? 'flex' : 'none';
+            document.getElementById('pinText').textContent = isPinned ? 'Unpin' : 'Pin';
+            document.getElementById('storeText').textContent =
+                bubble.getAttribute('data-is-saved') === 'true' ? 'Remove from Store' : 'Store';
+
+            const touch = e.touches ? e.touches[0] : e;
+            contextMenu.style.display = 'block';
+            const menuWidth = contextMenu.offsetWidth;
+            const menuHeight = contextMenu.offsetHeight;
+            const left = Math.max(8, Math.min(touch.clientX, window.innerWidth - menuWidth - 8));
+            const top = Math.max(8, Math.min(touch.clientY, window.innerHeight - menuHeight - 8));
+            contextMenu.style.left = `${left}px`;
+            contextMenu.style.top = `${top}px`;
+        }
+
+        contextMenu.addEventListener('click', event => event.stopPropagation());
+        window.addEventListener('click', event => {
+            if (!contextMenu.contains(event.target)) contextMenu.style.display = 'none';
+        });
+
+        document.getElementById('unsentOption').addEventListener('click', async () => {
+            if (!selectedMsgId) return;
+            contextMenu.style.display = 'none';
+            try {
+                await postChatAction('/unsent-message/', {
+                    msg_id: selectedMsgId,
+                    receiver_id: '{{ receiver.user_id }}'
+                });
+                selectedBubble.remove();
+            } catch (error) {
+                alert(error.message || 'Could not unsend message.');
+            }
+        });
+
+        window.addEventListener('load', () => {
+            const savedTarget = location.hash
+                ? document.getElementById(location.hash.slice(1))
+                : null;
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                if (savedTarget) savedTarget.scrollIntoView({ block: 'center' });
+                else chatBox.scrollTop = chatBox.scrollHeight;
+            }));
+            const r_id = "{{ receiver.user_id }}";
+            const bg = localStorage.getItem(`bg_${r_id}`);
+            if (bg) chatBox.style.background = bg;
+            const bubble = localStorage.getItem(`bubble_${r_id}`);
+            if (bubble) document.querySelectorAll('.bubble').forEach(b => b.style.setProperty('background-color', bubble, 'important'));
+        }, { once: true });
+    </script>
+</body>
+</html>

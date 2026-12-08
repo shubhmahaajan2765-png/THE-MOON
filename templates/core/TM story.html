@@ -1,0 +1,320 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>The Ⲙ∞Ꮑ - Share Movement</title>
+    <!-- Premium Fonts & Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <style>
+        :root { 
+            --moon-blue: #5FBDFF; 
+            --premium-neon: #7FFFD4;
+            --glass-bg: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --blur-strength: 30px;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Space Grotesk', sans-serif; }
+        
+        /* 🚨 Flex Layout Core: Prevents entire body from scrolling */
+        body { 
+            background: #020202; 
+            height: 100vh; 
+            width: 100vw;
+            display: flex; 
+            flex-direction: column;
+            align-items: center; 
+            justify-content: center; 
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 🌌 Deep Space Dynamic Background Layer */
+        .bg-anim { 
+            position: fixed; 
+            inset: -20vmax; 
+            z-index: -1; 
+            background: radial-gradient(60vmax 50vmax at 10% 20%, #1A0B36 0%, transparent 70%), 
+                        radial-gradient(80vmax 60vmax at 80% 80%, #051C24 0%, transparent 70%); 
+            animation: spacePulse 15s ease-in-out infinite alternate; 
+        }
+        @keyframes spacePulse {
+            0% { transform: scale(1) rotate(0deg); }
+            100% { transform: scale(1.1) rotate(5deg); }
+        }
+
+        .stars { 
+            position: absolute; 
+            width: 100%; 
+            height: 100%; 
+            background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat; 
+            opacity: 0.6;
+            z-index: 0; 
+        }
+
+        /* 💎 Luxury Cyber Frosted Card Design */
+        .upload-card { 
+            position: relative;
+            width: 90%; 
+            max-width: 420px; 
+            background: var(--glass-bg); 
+            backdrop-filter: blur(var(--blur-strength)); 
+            -webkit-backdrop-filter: blur(var(--blur-strength));
+            border-radius: 45px; 
+            padding: 50px 30px 40px; 
+            border: 1px solid var(--glass-border); 
+            text-align: center; 
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.8),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            z-index: 10;
+            transition: transform 0.3s ease;
+        }
+
+        /* Glowing Top Aura Line */
+        .upload-card::before {
+            content: '';
+            position: absolute;
+            top: -2px; left: 50%; transform: translateX(-50%);
+            width: 40%; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--moon-blue), transparent);
+            box-shadow: 0 0 20px var(--moon-blue);
+        }
+
+        /* Header UI Typography */
+        h2 { 
+            color: #fff; 
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 8px; 
+            letter-spacing: -0.5px;
+            background: linear-gradient(180deg, #FFFFFF 0%, #A3A3A3 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        p { 
+            color: #666; 
+            font-size: 14px; 
+            margin-bottom: 40px; 
+            line-height: 1.5;
+            padding: 0 10px;
+        }
+        
+        /* 🚀 STICKY FIXED ACTION CONTAINER CONTROL */
+        .action-row { 
+            display: flex; 
+            flex-direction: column; 
+            gap: 18px; 
+            position: relative;
+        }
+
+        .btn-action { 
+            position: relative;
+            background: rgba(255, 255, 255, 0.02) !important; 
+            border: 1px solid rgba(255, 255, 255, 0.08) !important; 
+            color: #fff !important; 
+            padding: 18px; 
+            border-radius: 24px; 
+            font-size: 15px;
+            font-weight: 600; 
+            cursor: pointer; 
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            gap: 14px; 
+            overflow: hidden;
+            backdrop-filter: blur(10px); /* Individual component layer blur */
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        /* Elegant Hover Highlights Shimmer */
+        .btn-action::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(120deg, transparent, rgba(255,255,255,0.05), transparent);
+            transform: translateX(-100%);
+            transition: transform 0.6s;
+        }
+        .btn-action:hover::after { transform: translateX(100%); }
+
+        /* Premium Accents */
+        .btn-gallery:hover {
+            border-color: var(--moon-blue) !important;
+            box-shadow: 0 0 25px rgba(95, 189, 255, 0.2);
+            background: rgba(95, 189, 255, 0.04) !important;
+        }
+        .btn-gallery i { color: var(--moon-blue); font-size: 18px; }
+
+        .btn-camera:hover {
+            border-color: var(--premium-neon) !important;
+            box-shadow: 0 0 25px rgba(127, 255, 212, 0.15);
+            background: rgba(127, 255, 212, 0.03) !important;
+        }
+        .btn-camera i { color: var(--premium-neon); font-size: 18px; }
+
+        .btn-action:active { transform: scale(0.96); }
+        
+        /* Premium Minimalist Navigation Trigger */
+        .close-link { 
+            position: absolute; 
+            top: 40px; 
+            left: 40px; 
+            color: #555; 
+            font-size: 20px; 
+            cursor: pointer; 
+            transition: color 0.3s, transform 0.3s;
+            z-index: 100;
+        }
+        .close-link:hover { color: #fff; transform: translateX(-3px); }
+
+        #galleryInput, #cameraInput { display: none; }
+
+        /* Custom Styling for SweetAlert Popup Frame */
+        .custom-swal-popup {
+            background: rgba(15, 15, 15, 0.95) !important;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 30px !important;
+        }
+        .custom-swal-title { color: #fff !important; font-family: 'Space Grotesk', sans-serif; }
+        .custom-swal-html { color: #888 !important; }
+    </style>
+</head>
+<body>
+
+    <div class="bg-anim"></div>
+    <div class="stars"></div>
+    
+    <i class="fa-solid fa-arrow-left close-link" onclick="history.back()"></i>
+
+    <!-- 🚨 FIXED WINDOW COMPONENT FRAME -->
+    <div class="upload-card" id="mainUploadCard">
+        <h2>Share Movement</h2>
+        <p>Post your cosmic timeline update to the universe network.</p>
+        
+        <!-- This area remains explicitly static while messages fly below in rendering -->
+        <div class="action-row">
+            <!-- Premium Gallery Control -->
+            <button class="btn-action btn-gallery" onclick="document.getElementById('galleryInput').click()">
+                <i class="fa-regular fa-images"></i> Open Gallery
+            </button>
+            
+            <!-- Premium Camera Control -->
+            <button class="btn-action btn-camera" onclick="document.getElementById('cameraInput').click()">
+                <i class="fa-solid fa-bolt-lightning"></i> Post Live Pic
+            </button>
+        </div>
+    </div>
+
+    <!-- Hidden native hardware endpoints -->
+ <input type="file" id="galleryInput" accept="image/*,video/mp4,video/webm,video/*" onchange="uploadStory(this.files[0], 'gallery')">
+ <input type="file" id="cameraInput" accept="image/*" capture="environment" onchange="uploadDirectly(this.files[0])">
+    <script>
+        function openPreviewDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open('tm_preview_db', 1);
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains('files')) {
+                        db.createObjectStore('files');
+                    }
+                };
+                request.onsuccess = (event) => resolve(event.target.result);
+                request.onerror = (event) => reject(event.target.error);
+            });
+        }
+
+        function saveFileToIndexedDB(file) {
+            return openPreviewDB().then(db => {
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction('files', 'readwrite');
+                    const store = tx.objectStore('files');
+                    const request = store.put(file, 'preview_media');
+                    request.onsuccess = () => resolve('preview_media');
+                    request.onerror = (event) => reject(event.target.error);
+                });
+            });
+        }
+
+        function uploadStory(file, source) {
+            if (!file) return;
+
+            const type = file.type && file.type.includes('video') ? 'video' : 'image';
+            localStorage.setItem('tm_preview_media_type', type);
+            localStorage.setItem('tm_preview_media_file', JSON.stringify({
+                name: file.name,
+                type: file.type,
+                size: file.size
+            }));
+            localStorage.setItem('tm_preview_source', 'story');
+
+            if (type === 'video') {
+                saveFileToIndexedDB(file)
+                    .then((key) => {
+                        localStorage.setItem('tm_preview_media_id', key);
+                        window.location.href = '/tm_preview_selected/';
+                    })
+                    .catch((err) => {
+                        console.error(err);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Preview Failed',
+                            text: 'Video preview storage failed. Try a smaller video or use another file.',
+                            customClass: { popup: 'custom-swal-popup', title: 'custom-swal-title', htmlContainer: 'custom-swal-html' }
+                        });
+                    });
+            } else {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    localStorage.setItem('tm_preview_media', e.target.result);
+                    window.location.href = '/tm_preview_selected/';
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+		function uploadDirectly(file) {
+    if (!file) return;
+
+    // Loading dikhao
+    Swal.fire({
+        title: 'Uploading...',
+        allowOutsideClick: false,
+        didOpen: () => { Swal.showLoading(); }
+    });
+
+    const formData = new FormData();
+    formData.append('story_file', file);
+    
+    // Django ka CSRF Token (agar template mein exist karta hai)
+    const csrfToken = '{{ csrf_token }}'; 
+
+    fetch('/upload_story_url/', { // Tumhare urls.py mein path check kar lo
+        method: 'POST',
+        body: formData,
+        headers: { 'X-CSRFToken': csrfToken }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.status === 'success') {
+            Swal.fire({ icon: 'success', title: 'Uploaded!', timer: 2000 });
+            window.location.href = '/tm_feed_area/'; // Jahan redirect karna hai
+        } else {
+            Swal.fire({ icon: 'error', title: 'Upload Failed', text: data.message });
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        Swal.fire({ icon: 'error', title: 'Error', text: 'Something went wrong' });
+    });
+}
+    </script>
+</body>
+</html>

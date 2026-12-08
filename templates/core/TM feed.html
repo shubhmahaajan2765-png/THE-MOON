@@ -1,0 +1,1880 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>The ?8? - Feed</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet" />
+  
+  <style>
+    :root { --moon-pink: #ff1493; --moon-blue: #5FBDFF; --moon-purple: #2F0D66; }
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Roboto', sans-serif; background: black; color: #fff;
+      min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden;
+    }
+
+    /* Background */
+    .bg-anim { position: fixed; inset: -20vmax; z-index: -1; background: radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%), radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%); animation: hue 28s linear infinite; }
+    @keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+    .stars { position: absolute; width: 100%; height: 250%; background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat; z-index: 0; opacity: 0.4; pointer-events: none; }
+
+    /* ?? Blur & Scroll Lock Classes */
+    .blur-target { transition: filter 0.4s ease, transform 0.4s ease; }
+    .is-blurred { filter: blur(15px); pointer-events: none; transform: scale(0.96); }
+    .no-scroll { overflow: hidden !important; height: 100vh; }
+
+    header { position: relative; height: 180px; width: 100%; background: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif') center/cover; border-bottom: 2px solid rgba(255,255,255,0.1); z-index: 10; }
+    .header-bg { position: absolute; inset: 0; background: radial-gradient(circle at right, #000 30%, #111 100%); opacity: 0.6; }
+
+   /* --- RIGHT NAVIGATION --- */
+    .header-right-nav {
+      position: absolute;
+      right: 25px;
+      top: 25px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      z-index: 20;
+    }
+	
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: white;
+      font-size: 22px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+    }
+    .notification-nav-btn { position: relative; }
+    .notification-unread-dot {
+       position: absolute;
+       top: -3px;
+       right: -5px;
+       width: 11px;
+       height: 11px;
+       border-radius: 50%;
+       background: #ff2638;
+       border: 2px solid #080808;
+       box-shadow: 0 0 8px rgba(255, 38, 56, .9);
+       animation: unread-notification-pulse 1.2s ease-out infinite;
+    }
+    @keyframes unread-notification-pulse {
+       0% { box-shadow: 0 0 0 0 rgba(255, 38, 56, .75); transform: scale(1); }
+       70% { box-shadow: 0 0 0 8px rgba(255, 38, 56, 0); transform: scale(1.08); }
+       100% { box-shadow: 0 0 0 0 rgba(255, 38, 56, 0); transform: scale(1); }
+    }
+	
+	.header-right-nav .nav-btn:hover {
+			color: #5FBDFF;
+			transform: translateY(-5px);
+		}
+
+    .chat-stack { 
+		position: relative; 
+		width: 26px; 
+		height: 26px; 
+	}
+    .chat-unread-dot {
+       position: absolute;
+       top: -5px;
+       right: -7px;
+       width: 11px;
+       height: 11px;
+       border-radius: 50%;
+       background: #ff2638;
+       border: 2px solid #080808;
+       box-shadow: 0 0 8px rgba(255, 38, 56, .9);
+       animation: unread-notification-pulse 1.2s ease-out infinite;
+       z-index: 3;
+    }
+    .chat-top { 
+		position: absolute; 
+		top: 0; left: 0; 
+		color: #000; 
+		font-size: 16px; 
+		z-index: 2; 
+		text-shadow: 0 0 2px #fff; 
+	}
+    .chat-bottom { 
+		position: absolute; 
+		bottom: 0; 
+		right: 0; 
+		color: #fff; 
+		font-size: 16px; 
+		z-index: 1; 
+	}
+	
+    /* Main Story Capsule */
+    .story-container { position: absolute; top: 20px; left: 20px; z-index: 20; display: flex; flex-direction: column; align-items: center; }
+    .story-box { 
+		width: 60px; 
+		height: 90px; 
+		border-radius: 30px; 
+		border: 2.5px solid #fff; 
+		padding: 3px; 
+		background: black; 
+		cursor: pointer; 
+		position: relative; 
+		transition: transform 0.2s; 
+		overflow: visible !important; /* Taaki plus button bahar dikh sake */
+	}
+
+	/* 2. Plus button ki position ko adjust karein */
+	.add-story-btn { 
+		position: absolute; 
+		bottom: -5px;  /* Thoda niche bahar nikalo */
+		right: -5px;   /* Thoda right mein bahar nikalo */
+		background: #0095f6; 
+		color: white; 
+		border-radius: 50%; 
+		width: 24px;   /* Size thoda bada kiya */
+		height: 24px; 
+		display: flex; 
+		align-items: center; 
+		justify-content: center; 
+		font-size: 12px; 
+		border: 2px solid #000; /* Taaki border alag se chamke */
+		z-index: 25;   /* Sabse upar dikhne ke liye */
+	}
+	.story-box.has-story { border-color: var(--moon-pink); box-shadow: 0 0 15px var(--moon-pink); }
+	.story-box.has-following-stories { animation: story-box-zoom 1.4s ease-in-out infinite; }
+	@keyframes story-box-zoom {
+		0%, 100% { transform: scale(1); }
+		50% { transform: scale(1.12); }
+	}
+    .dp-wrapper { width: 100%; height: 100%; border-radius: 25px; overflow: hidden; }
+    .dp-wrapper img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  
+    /* ?? Horizontal Story Strip (Pink/Blue Combo) */
+    #story-strip {
+        position: fixed; top: 60px; left: 15px; right: 15px; height: 130px;
+        background: linear-gradient(135deg, rgba(255, 20, 147, 0.9), rgba(95, 189, 255, 0.9));
+        border-radius: 35px; border: 2px solid #fff;
+        display: none; align-items: center; padding: 0 20px;
+        overflow-x: auto; gap: 18px; z-index: 9999;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        scrollbar-width: none;
+    }
+    #story-strip::-webkit-scrollbar { display: none; }
+    .strip-item { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+    .strip-capsule { width: 60px; height: 90px; border-radius: 25px; border: 2px solid #fff; overflow: hidden; background: #000; margin-bottom: 5px; }
+    .strip-capsule img { width: 100%; height: 100%; object-fit: cover; }
+    .strip-label { font-size: 10px; font-weight: bold; color: #fff; text-shadow: 1px 1px 2px #000; }
+
+    /* Feed Post */
+    .feed-container { max-width: 500px; margin: 40px auto 120px; padding: 0 15px; }
+    /* ?? Post Media ko Capsule Shape mein badla */
+	.post-media { 
+		width: 100%; 
+		background: transparent; 
+		padding: 0 10px; /* Side se thoda gap taaki capsule look chamke */
+	}
+
+	.post-media img, .post-media video { 
+		width: 100%; 
+		/* ?? Yahan 2:3 ya 3:4 aspect ratio rakhein capsule ke liye */
+		aspect-ratio: 2 / 3; 
+		object-fit: cover; 
+		display: block; 
+		border-radius: 40px; /* ?? Story box jaisa rounded corner */
+		border: 1px solid rgba(255, 255, 255, 0.2);
+		box-shadow: 0 10px 30px rgba(0,0,0,0.5); /* Thoda depth ke liye */
+	}
+
+	/* Feed card ka background aur border hatao agar sirf capsule dikhana hai */
+	.feed-post-card { 
+		background: transparent; 
+		border: none; 
+		margin-bottom: 40px; 
+	}
+
+	.post-header { text-decoration: wavy underline; color:#91AED9; display: flex; align-items: center; padding: 12px; gap: 12px; }
+    .post-header img { 
+	    width: 35px;          /* ????? ?? ???? ?????? ???? */
+		height: 55px;         /* ??????? ??? ?? ??? */
+		border-radius: 40px;  /* ??????? ??????? ???? */
+		border: 2px solid #fff;
+		background: black;
+		cursor: pointer;
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		/* overflow: visible; ???? ?? ??? ???? ???? ???? ???? ??? */
+		transition: transform 0.3s; }
+		
+    
+		/* Footer Area */
+		.ground {
+		  position: fixed;
+		  bottom: 0;
+		  left: 0;
+		  width: 100%;
+		  text-align: center;
+		  z-index: 10;
+          pointer-events: none; /* Allows clicks to pass through background elements */
+		}
+		.ground:before {
+		  content: "";
+		  display: block;
+		  background: url(https://www.ortussolutions.com/__media/moon-footer-fadeout.svg) repeat-x;
+		  background-size: auto;
+		  background-position: bottom center;
+		  position: absolute;
+		  top: 100px;
+		  height: 120px;
+		  width: 100%;
+		}
+		.foo-content {
+		  position: relative;
+		  min-height: 120px;
+		  margin-top: 100px;
+		  padding: 20px;
+		  z-index: 1;
+		}
+
+		/* ?? FOOTER ICON BOX REMOVAL FIX */
+		.footer-contain {
+			position: fixed;
+			bottom: 20px;
+			width: 100%;
+			max-width: 100%;
+			display: flex;
+			justify-content: space-around;
+			padding: 10px 0;
+			z-index: 100;
+            pointer-events: auto; /* Re-enables clicks for buttons */
+		}
+
+		.footer-contain .nav-btn {
+			font-size: 22px;
+			color: #498F8A;
+			transition: all 0.3s ease;
+            background: transparent !important; /* Box hataya */
+            border: none !important;           /* Box hataya */
+            outline: none !important;
+            box-shadow: none !important;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+		}
+
+		.footer-contain .nav-btn:hover {
+			color: #5FBDFF;
+			transform: translateY(-5px);
+		}
+
+         /* Marketplace Custom Icon */
+		.market-stack {
+		  position: relative;
+		  width: 32px;
+		  height: 32px;
+		  display: flex;
+		  justify-content: center;
+		  align-items: center;
+		}
+		.market-cart { font-size: 24px; }
+		.market-moon {
+		  position: absolute;
+		  top: 1px;
+		  right: 1px;
+		  font-size: 11px;
+		  color: var(--neon-blue);
+		  text-shadow: 0 0 8px var(--neon-blue);
+		}
+
+		@media (max-width: 768px) {
+		  header { height: 130px; }
+		  .moon-extension { width: 100px; height: 100px; bottom: -50px; }
+		  .moon-extension img { width: 100px; height: 100px; }
+		}	
+
+		/* ?? Heart Container: Counting inside Heart */
+		.like-container { 
+			display: flex; align-items: center; justify-content: center; 
+			position: relative; width: 45px; height: 45px; z-index: 10; cursor: pointer;
+		}
+		.heart-btn { 
+			font-size: 38px; color: #444; 
+			transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+		}
+		.heart-btn.liked { color: var(--moon-pink); }
+
+		.like-count { 
+			position: absolute; top: 50%; left: 50%; transform: translate(-50%, -40%);
+			font-size: 10px; font-weight: bold; color: white; pointer-events: none; z-index: 11;
+		}
+		.likes-overlay { display: none; position: fixed; inset: 0; z-index: 12001; background: rgba(0,0,0,.8); align-items: flex-end; justify-content: center; }
+		.likes-panel { width: 100%; max-width: 520px; max-height: 70vh; overflow-y: auto; padding: 20px; border: 1px solid #333; border-radius: 24px 24px 0 0; background: #101010; color: white; }
+		.likes-user-row { padding: 12px 4px; border-bottom: 1px solid #222; color: var(--moon-blue); font-weight: bold; }
+
+		/* ?? Animations Boundaries */
+		.post-media { position: relative !important; overflow: hidden; z-index: 5; }
+
+		/* ?? Heart Rain Logic */
+		.heart-rain {
+			position: absolute; color: var(--moon-pink); font-size: 1rem;
+			pointer-events: none; z-index: 999; animation: rainDown 2.5s linear forwards;
+		}
+		@keyframes rainDown {
+			0% { transform: translateY(-50px) rotate(0deg); opacity: 0; }
+			10% { opacity: 1; }
+			100% { transform: translateY(450px) rotate(360deg); opacity: 0; }
+		}
+
+		/* ?? Colorful Crying Heart Logic */
+		.crying-heart {
+			position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+			font-size: 6rem; background: linear-gradient(135deg, #ff1493, #5FBDFF);
+			-webkit-background-clip: text; -webkit-text-fill-color: transparent;
+			z-index: 1000; animation: cryShakeFall 1.8s ease-in-out forwards; pointer-events: none;
+		}
+		@keyframes cryShakeFall {
+			0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+			20% { opacity: 1; transform: translate(-50%, -60%) scale(1.1); }
+			30%, 50% { transform: translate(-52%, -55%) rotate(-10deg); }
+			100% { transform: translate(-50%, 250px) scale(0.7); opacity: 0; }
+		}	
+
+		/* ?? Pull to Refresh Moon Styling */
+		#pull-to-refresh {
+			position: fixed;
+			top: -80px; /* Screen ke upar chupa rahega */
+			left: 50%;
+			transform: translateX(-50%);
+			width: 50px;
+			height: 50px;
+			background: rgba(15, 12, 41, 0.9);
+			border: 2px solid var(--moon-blue);
+			border-radius: 50%;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			z-index: 9999;
+			box-shadow: 0 0 20px var(--moon-blue);
+			transition: top 0.2s ease, transform 0.1s linear; /* Smooth movement */
+		}
+
+		#pull-to-refresh i {
+			color: var(--moon-blue);
+			font-size: 22px;
+			filter: drop-shadow(0 0 5px var(--moon-blue));
+		}
+
+		/* ?? Refreshing Spin Animation */
+		.refreshing-spin {
+			animation: moon-spin 0.8s linear infinite;
+		}
+
+		@keyframes moon-spin {
+			from { transform: rotate(0deg); }
+			to { transform: rotate(360deg); }
+		}
+
+		/* ?? Mic Popup Container */
+		.mic-menu-container {
+			position: fixed;
+			bottom: 120px;
+			left: 50%;
+			transform: translateX(-50%);
+			width: 320px;
+			height: 320px;
+			display: none;
+			align-items: center;
+			justify-content: center;
+			z-index: 200;
+		}
+
+		/* ?? Solid Vibrant Bubbles */
+		.mic-option {
+			position: absolute;
+			width: 60px;
+			height: 60px;
+			border-radius: 50%;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			color: white;
+			font-size: 22px;
+			font-weight: bold;
+			cursor: pointer;
+			border: 3px solid rgba(255, 255, 255, 0.8);
+			box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+			transition: all 0.6s cubic-bezier(0.68, -0.6, 0.32, 1.6);
+			transform: scale(0); /* Shuru mein chota rahega */
+		}
+
+		/* ?? 5-6 Vibrant Colors Mix */
+		.opt-1 { background: linear-gradient(45deg, #FF1493, #FF69B4); box-shadow: 0 0 20px #FF1493; } /* Pink */
+		.opt-2 { background: linear-gradient(45deg, #00FF00, #32CD32); box-shadow: 0 0 20px #00FF00; } /* Green */
+		.opt-3 { background: linear-gradient(45deg, #5FBDFF, #0000FF); box-shadow: 0 0 20px #5FBDFF; } /* Blue */
+		.opt-4 { background: linear-gradient(45deg, #FFD700, #FFA500); box-shadow: 0 0 20px #FFD700; } /* Gold/Orange */
+		.opt-5 { background: linear-gradient(45deg, #8A2BE2, #4B0082); box-shadow: 0 0 20px #8A2BE2; } /* Purple */
+
+		/* ?? Floating/Jhulne wali Animation */
+		@keyframes bubbleFloat {
+			0% { transform: translate(var(--tx), var(--ty)) translateY(0px) rotate(0deg); }
+			50% { transform: translate(var(--tx), var(--ty)) translateY(-20px) rotate(5deg); }
+			100% { transform: translate(var(--tx), var(--ty)) translateY(0px) rotate(-5deg); }
+		}
+
+		/* ?? Active State: Jab Bloom ho */
+		.mic-menu-container.active .mic-option { 
+			transform: scale(1); 
+			animation: bubbleFloat 3s ease-in-out infinite alternate;
+		}
+
+		/* Individual Positions (X, Y) */
+		.opt-1 { --tx: -110px; --ty: -20px; animation-delay: 0.1s; }
+		.opt-2 { --tx: -70px;  --ty: -110px; animation-delay: 0.3s; }
+		.opt-3 { --tx: 0px;    --ty: -150px; animation-delay: 0.5s; }
+		.opt-4 { --tx: 70px;   --ty: -110px; animation-delay: 0.2s; }
+		.opt-5 { --tx: 110px;  --ty: -20px; animation-delay: 0.4s; }
+
+		.mic-option:hover { transform: scale(1.3) translate(var(--tx), var(--ty)) !important; z-index: 10; }
+		   
+		   /* ?? Scroll Lock Jab Menu Open Ho */
+		.no-scroll-menu {
+			overflow: hidden !important;
+			touch-action: none; /* Mobile par swipe bhi block karega */
+		}
+
+		/* Bubbles ki border aur glow thoda aur solid kiya hai */
+		.mic-option {
+			border: 4px solid #fff !important; /* Solid white border */
+			opacity: 1 !important; /* Zero transparency */
+		}
+
+		/* ?? VOICE RECORDING MODAL STYLES */
+		.voice-record-modal {
+			position: fixed;
+			bottom: -300px;
+			left: 0;
+			right: 0;
+			width: 100%;
+			height: 280px;
+			background: linear-gradient(135deg, #2F0D66 0%, #1a0a3a 100%);
+			border-radius: 30px 30px 0 0;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 25px;
+			z-index: 5000;
+			box-shadow: 0 -10px 40px rgba(95, 189, 255, 0.3);
+			transition: bottom 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+		}
+
+		.voice-record-modal.active {
+			bottom: 0;
+		}
+
+		.record-timer {
+			font-size: 56px;
+			font-weight: 900;
+			color: #5FBDFF;
+			text-shadow: 0 0 20px rgba(95, 189, 255, 0.6);
+			letter-spacing: 3px;
+			font-family: 'Courier New', monospace;
+		}
+
+		.record-controls {
+			display: flex;
+			gap: 40px;
+			align-items: center;
+		}
+
+		.record-stop-btn {
+			width: 90px;
+			height: 90px;
+			border-radius: 50%;
+			background: #ff4c4c;
+			border: none;
+			color: white;
+			font-size: 40px;
+			cursor: pointer;
+			box-shadow: 0 0 30px rgba(255, 76, 76, 0.6);
+			transition: all 0.3s ease;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.record-stop-btn:active {
+			transform: scale(0.9);
+		}
+
+		.record-send-btn {
+			width: 90px;
+			height: 90px;
+			border-radius: 50%;
+			background: #2ecc71;
+			border: none;
+			color: black;
+			font-size: 36px;
+			cursor: pointer;
+			box-shadow: 0 0 30px rgba(46, 204, 113, 0.6);
+			transition: all 0.3s ease;
+			display: none;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.record-send-btn.show {
+			display: flex;
+		}
+
+		.record-send-btn:active {
+			transform: scale(0.9);
+		}
+
+		.recording-pulse {
+			position: absolute;
+			width: 16px;
+			height: 16px;
+			background: #2ecc71;
+			border-radius: 50%;
+			top: 20px;
+			right: 20px;
+			animation: recordingPulse 1.5s infinite;
+			box-shadow: 0 0 12px #2ecc71;
+		}
+
+		@keyframes recordingPulse {
+			0% { opacity: 1; transform: scale(1); }
+			50% { opacity: 0.5; }
+			100% { opacity: 1; transform: scale(1.2); }
+		}
+		
+		/* ?? Post Media par transition zaroori hai */
+		.post-media {
+			transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+			position: relative;
+			overflow: hidden;
+		}
+
+		/* ?? Zoom wali class jo JS add karega */
+		.post-zoom {
+			transform: scale(1.08); /* Post halki si badi hogi */
+		}
+
+		/* ?? Crying heart ke liye style (pakka karein ye hai) */
+		.crying-heart {
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			transform: translate(-50%, -50%);
+			font-size: 5rem;
+			z-index: 1000;
+			pointer-events: none;
+			animation: cryShakeFall 1.8s ease-in-out forwards;
+		}
+
+		@keyframes cryShakeFall {
+			0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+			20% { opacity: 1; transform: translate(-50%, -60%) scale(1.1); }
+			100% { transform: translate(-50%, 250px) scale(0.7); opacity: 0; }
+		}
+		
+		/* ?? Bottom Sheet (Half Screen Comments) */
+		.comment-sheet {
+			position: fixed; bottom: -100%; left: 0; width: 100%; height: 60vh;
+			background: #0a0a0a; border-top: 2px solid var(--moon-blue);
+			border-radius: 30px 30px 0 0; z-index: 10000;
+			transition: bottom 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+			padding: 20px; box-shadow: 0 -10px 30px rgba(0,0,0,0.8);
+		}
+		.comment-sheet.active { bottom: 0; }
+		.sheet-overlay {
+			position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+			display: none; z-index: 9999;
+		}
+		.sheet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+		.sheet-handle { width: 40px; height: 5px; background: #333; border-radius: 10px; margin: 0 auto 10px; }
+	
+		/* ?? VIP Share Icon Style */
+		.share-btn-container {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			cursor: pointer;
+			padding: 6px 12px;
+			border-radius: 20px;
+			transition: all 0.3s ease;
+			background: rgba(255, 255, 255, 0.05); /* Glass effect */
+		}
+
+		.share-btn-container:hover {
+			background: rgba(95, 189, 255, 0.15);
+			transform: translateY(-2px);
+		}
+
+		.share-btn-container i {
+			color: #888;
+			font-size: 25px;
+			filter: drop-shadow(0 0 5px rgba(95, 189, 255, 0.2));
+		}
+
+		.share-count-vibe {
+			font-size: 13px;
+			font-weight: bold;
+			color: #aaa;
+		}
+
+		/* ?? VIP Send Button (Inside Sheet) */
+		.vip-send-btn {
+			background: linear-gradient(45deg, #5FBDFF, #2F0D66);
+			border: none;
+			padding: 8px 20px;
+			border-radius: 25px;
+			color: white;
+			font-size: 12px;
+			font-weight: 700;
+			text-transform: uppercase;
+			letter-spacing: 1px;
+			cursor: pointer;
+			box-shadow: 0 4px 15px rgba(95, 189, 255, 0.3);
+			transition: all 0.3s ease;
+		}
+
+		.vip-send-btn:active {
+			transform: scale(0.9);
+		}
+
+		.vip-send-btn.sent {
+			background: #111;
+			color: #444;
+			box-shadow: none;
+			cursor: default;
+		}
+
+		/* ?? Avatar Border */
+		.friend-avatar {
+			width: 35px;         
+			height: 55px;         
+			border-radius: 40px;  
+			border: 2px solid #fff;
+			background: black;
+			cursor: pointer;
+			position: relative;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			/* overflow: visible; ???? ?? ??? ???? ???? ???? ???? ??? */
+			transition: transform 0.3s
+		}
+		
+		/* 🟢 GIVEN STAR BUTTON STYLE */
+	.star-btn-container {
+		display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 6px 12px; border-radius: 20px; transition: all 0.3s ease; background: rgba(255, 255, 255, 0.05);
+	}
+	.star-btn-container:hover { background: rgba(255, 215, 0, 0.15); transform: translateY(-2px); }
+	.star-btn-container i { color: #888; font-size: 24px; transition: color 0.3s, transform 0.2s; }
+	.star-btn-container.has-starred i { color: var(--star-gold); filter: drop-shadow(0 0 8px var(--star-gold)); }
+	.star-count-badge { font-size: 13px; font-weight: bold; color: #aaa; }
+	.user-star-given { font-size: 10px; color: var(--star-gold); font-weight: bold; margin-left: 2px; }
+	.post-star-rating { display: flex; align-items: center; gap: 7px; width: fit-content; margin: 0 25px 14px; padding: 7px 11px; border-radius: 18px; background: rgba(255,255,255,.05); cursor: pointer; touch-action: manipulation; user-select: none; }
+	.post-star-rating:active { background: rgba(255,215,0,.12); }
+	.post-star-rating .rating-star { color: #777; font-size: 16px; }
+	.post-star-rating .rating-star.is-given { color: #ffd700; filter: drop-shadow(0 0 4px #ffd700); }
+	.star-details-overlay { display: none; position: fixed; inset: 0; z-index: 12000; background: rgba(0,0,0,.8); align-items: flex-end; justify-content: center; }
+	.star-details-panel { width: 100%; max-width: 520px; max-height: 70vh; overflow-y: auto; padding: 20px; border: 1px solid #333; border-radius: 24px 24px 0 0; background: #101010; color: white; }
+	.star-details-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 4px; border-bottom: 1px solid #222; }
+	.star-details-given { color: #ffd700; letter-spacing: 2px; }
+
+	</style>
+</head>
+<div id="pull-to-refresh" style="position: fixed; top: -60px; left: 50%; transform: translateX(-50%); z-index: 9999; transition: transform 0.1s ease;">
+    <i class="fa-solid fa-moon" style="font-size: 30px; color: #5FBDFF; filter: drop-shadow(0 0 10px #5FBDFF);"></i>
+</div>
+<body onclick="closeStrip()">
+  <div class="bg-anim"></div>
+  <div class="stars"></div>
+
+	<div id="story-strip" onclick="event.stopPropagation()">
+		<div class="strip-item" onclick="handleMeClick()">
+			<div class="strip-capsule" id="strip-preview-me" style="border-color: var(--moon-pink);">
+				</div>
+			<span class="strip-label">You</span>
+		</div>
+
+		{% for profile in following_with_stories %}
+		<div class="strip-item" onclick="location.href='/view_stories/{{ profile.user_id }}/'">
+			<div class="strip-capsule" id="strip-friend-{{ profile.user_id }}">
+				<img src="{% if profile.profile_picture %}{{ profile.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" alt="Friend">
+			</div>
+			<span class="strip-label">@{{ profile.user_id }}</span>
+		</div>
+		{% endfor %}
+	</div>
+
+  <div id="main-content" class="blur-target">
+		<header>
+		  <div class="header-bg"></div>
+				<div class="story-container">
+					<div class="story-box {% if user_stories %}has-story{% endif %} {% if following_with_stories %}has-following-stories{% endif %}" 
+						 onmousedown="startPress()" onmouseup="endPress()" 
+						 ontouchstart="startPress()" ontouchend="endPress()">
+						
+						<div class="dp-wrapper" id="preview-wrapper">
+							{% with first_story=user_stories|first %}
+								{% if first_story %}
+									{% if first_story.media_type == 'video' %}
+										<video src="{% url 'protected_story_media' first_story.id %}" muted autoplay playsinline id="story-preview-video"></video>
+									{% else %}
+										<img src="{% url 'protected_story_media' first_story.id %}" id="story-preview-img">
+									{% endif %}
+								{% else %}
+									<img src="{% if post.author.profile_picture %}{{ post.author.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" 
+		 onerror="this.src='{% static 'TMimage1/dd.png' %}'">
+								{% endif %}
+							{% endwith %}
+						</div>
+
+						{% if not user_stories %}
+							<div class="add-story-btn"><i class="fa-solid fa-plus"></i></div>
+						{% endif %}
+					</div>
+					<span class="story-username">Movement</span>
+				</div>
+
+		  <div style="position: absolute; bottom: -50px; left: 50%; transform: translateX(-50%); width: 110px; height: 110px; border-radius: 50%; overflow: hidden; background: black; border: 1px solid #333; z-index: 5;">
+			  <img src="https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif" style="width: 100%; height: 100%; object-fit: cover;">
+		  </div>
+
+		 <div class="header-right-nav">
+			<button class="nav-btn notification-nav-btn" title="Notifications" onclick="notification()">
+				<i class="fa-solid fa-hand-point-up"></i>
+				{% if unread_count %}<span class="notification-unread-dot" aria-label="{{ unread_count }} unread notifications"></span>{% endif %}
+			</button>
+			<button class="nav-btn" title="Search" onclick="searchUwant()"><i class="fa-solid fa-magnifying-glass"></i></button>
+			<button class="nav-btn" title="Create Post" onclick="gopost()"><i class="fa-solid fa-plus-minus"></i></button>
+			<!-- Header ya Post ke andar ka chat icon -->
+<div class="nav-btn chat-stack" title="{% if unread_message_count %}{{ unread_message_count }} unread messages{% else %}Chat{% endif %}" onclick="openLockedChat('/chat_mate/')">
+    <i class="fa-solid fa-comment chat-top"></i>
+    <i class="fa-regular fa-comment chat-bottom"></i>
+    {% if unread_message_count %}<span class="chat-unread-dot" aria-label="{{ unread_message_count }} unread messages"></span>{% endif %}
+</div>
+			<button class="nav-btn" title="Create Post" onclick="goToProfile()"><i class="fa-solid fa-sliders"></i></button>
+		</div>
+		</header>
+
+		<div class="feed-container">
+	  {% if upload_post %}
+		{% for post in upload_post %}
+		<div class="feed-post-card">
+		  <div class="post-header" onclick="location.href='{% url 'tm_profile' post.author.user_id %}'">
+			  <!-- Profile Picture with Better Error Handling -->
+			  {% if post.author.profile_picture %}
+				  <img src="{{ post.author.profile_picture.url }}" 
+					   alt="@{{ post.author.user_id }}" 
+					   onerror="this.src='{% static 'TMimage1/dd.png' %}'"
+					   loading="lazy">
+			  {% else %}
+				  <img src="{% static 'TMimage1/dd.png' %}" 
+					   alt="default avatar">
+			  {% endif %}
+			  <span class="post-user-name">@{{ post.author.user_id }}</span>
+		  </div>
+		  
+		<div class="comment-section" style="padding: 0 25px 15px;">
+    <div id="comment-preview-{{ post.id }}">
+        {% for comment in post.comments.all|slice:":3" %}
+        <p style="font-size: 12px; color: #eee; margin-bottom: 4px;">
+            <a href="/tm_profile/{{ comment.author.user_id }}/" style="text-decoration:none; color: var(--moon-blue); font-weight:bold;">
+                @{{ comment.author.user_id }}:
+            </a> 
+            {{ comment.text }}
+        </p>
+        {% endfor %}
+    </div>
+
+    {% if post.comments.count > 3 %}
+    <p style="font-size: 11px; color: #666; cursor: pointer; margin-top: 5px;" 
+       onclick="openCommentSheet('{{ post.id }}')">
+        View all {{ post.comments.count }} comments...
+    </p>
+    {% endif %}
+
+    {% if post.can_comment %}
+    <div style="display: flex; gap: 10px; margin-top: 10px; align-items: center; background: rgba(255,255,255,0.05); padding: 5px 15px; border-radius: 20px;">
+        <input type="text" id="input-{{ post.id }}" placeholder="Add a comment..." style="flex: 1; background: transparent; border: none; color: white; outline: none; font-size: 12px;">
+        <i class="fa-solid fa-paper-plane" style="color: var(--moon-blue); cursor: pointer;" onclick="submitComment('{{ post.id }}')"></i>
+    </div>
+    {% endif %}
+</div>
+
+<div class="sheet-overlay" id="overlay-{{ post.id }}" onclick="closeCommentSheet('{{ post.id }}')"></div>
+<div class="comment-sheet" id="sheet-{{ post.id }}">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+        <b style="color: var(--moon-blue);">Comments</b>
+        <i class="fa-solid fa-xmark" onclick="closeCommentSheet('{{ post.id }}')"></i>
+    </div>
+    <div id="full-comment-list-{{ post.id }}" style="height: 85%; overflow-y: auto; padding-bottom: 20px;">
+        {% for comment in post.comments.all %}
+        <p style="font-size: 13px; color: #fff; margin-bottom: 12px; border-bottom: 1px solid #111; padding-bottom: 8px;">
+            <a href="/tm_profile/{{ comment.author.user_id }}/" style="text-decoration:none; color: var(--moon-blue); font-weight:bold;">
+                @{{ comment.author.user_id }}
+            </a><br>
+            {{ comment.text }}
+        </p>
+        {% endfor %}
+    </div>
+</div>
+
+		  <!-- Post Media -->
+<div class="post-media" id="media-{{ post.id }}" ondblclick="toggleLike('{{ post.id }}')">
+    {% if post.media_type == 'video' and post.post_image %}
+        <video src="{{ post.post_image.url }}" muted loop playsinline controls preload="metadata"
+               onerror="this.parentElement.innerHTML='<div style=&quot;background:#333; height:300px; display:flex; align-items:center; justify-content:center; color:#888;&quot;>Video failed to load</div>'"></video>
+    {% elif post.post_image %}
+        <img src="{{ post.post_image.url }}" 
+             alt="Post Image"
+             onerror="this.parentElement.innerHTML='<div style=&quot;background:#333; height:300px; display:flex; align-items:center; justify-content:center; color:#888;&quot;>Media failed to load</div>'"
+             loading="lazy">
+    {% else %}
+        <div style="background:#333; height:300px; display:flex; align-items:center; justify-content:center; color:#888;">
+            No media available
+        </div>
+    {% endif %}
+</div>
+
+		<div style="padding: 10px 25px; display: flex; align-items: center; gap: 15px;">
+    <div class="like-container"
+         {% if post.can_view_likes %}onpointerdown="startLikePress(event, '{{ post.id }}')"
+         onpointerup="endLikePress('{{ post.id }}')"
+         onpointerleave="endLikePress('{{ post.id }}')"
+         onpointercancel="endLikePress('{{ post.id }}')"
+         oncontextmenu="return false"{% endif %}
+         {% if post.can_like %}onclick="handleLikeClick(event, '{{ post.id }}', true)"{% endif %}>
+        {% if post.can_like %}
+        <i class="fa-solid fa-heart heart-btn {% if post.id in user_liked_post_ids %}liked{% endif %}" id="btn-{{ post.id }}"></i>
+        {% endif %}
+        {% if post.can_view_likes %}
+        <span class="like-count" id="count-{{ post.id }}">{{ post.total_likes }}</span>
+        {% endif %}
+    </div>
+
+    <div style="padding: 3px 3px; display: flex; align-items: center; gap: 20px;">
+        {% if post.can_share %}
+        <div class="share-btn-container" onclick="openShareSheet('{{ post.id }}')">
+            <i class="fa-regular fa-paper-plane"></i>
+            <span class="share-count-vibe" id="share-count-{{ post.id }}">
+                {{ post.shares.count|default:"0" }}
+            </span>
+        </div>
+        {% endif %}
+
+        <!-- 🟢 Save / Bookmark Button Added Here -->
+        <div id="save-post-{{ post.id }}" class="save-btn-container" onclick="toggleSavePost('{{ post.id }}')" style="cursor: pointer;">
+            <i class="{% if post.id in saved_post_ids %}fa-solid{% else %}fa-regular{% endif %} fa-bookmark" 
+               id="save-icon-{{ post.id }}" 
+               style="font-size: 20px; color: {% if post.id in saved_post_ids %}var(--moon-blue){% else %}#fff{% endif %}; transition: transform 0.2s;">
+            </i>
+        </div>
+    </div>
+
+    <!-- Share Sheet Layer -->
+    <div class="sheet-overlay" id="share-overlay-{{ post.id }}" onclick="closeShareSheet('{{ post.id }}')"></div>
+    <div class="comment-sheet" id="share-sheet-{{ post.id }}" style="height: 55vh; background: #050505;">
+        <div class="sheet-handle" style="background: var(--moon-blue); opacity: 0.5;"></div>
+        <div class="sheet-header">
+            <h3 style="font-size: 18px; letter-spacing: 1px;">Orbit Share</h3>
+            <i class="fa-solid fa-circle-xmark" style="font-size: 22px; color: #333;" onclick="closeShareSheet('{{ post.id }}')"></i>
+        </div>
+
+        <div style="height: 80%; overflow-y: auto; padding: 10px 5px;">
+            {% for friend in my_friends %}
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <div class="friend-avatar">
+                        <img src="{% if friend.profile_picture %}{{ friend.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" 
+                             style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid black;">
+                    </div>
+                    <div>
+                        <div style="font-size: 14px; font-weight: bold; color: #fff;">@{{ friend.user_id }}</div>
+                        <div style="font-size: 11px; color: #555;">Moon Mate</div>
+                    </div>
+                </div>
+                <button class="vip-send-btn" 
+                        id="share-btn-{{ post.id }}-{{ friend.user_id }}"
+                        onclick="sendDirectShare('{{ post.id }}', '{{ friend.user_id }}')">
+                    Send
+                </button>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+	<div style="padding: 0 25px 15px;">
+    <p style="font-size: 13px; color: #ccc;">
+        {% if post.post_caption %}
+            {{ post.post_caption }}
+        {% else %}
+            Post by @{{ post.author.user_id }}
+        {% endif %}
+    </p>
+</div>
+		{% if post.allow_stars %}
+		<div class="post-star-rating" id="star-box-{{ post.id }}" role="button" tabindex="0"
+			 aria-label="Give stars to this post; hold to see who gave stars"
+			 onpointerdown="startStarPress(event, '{{ post.id }}')"
+			 onpointerup="endStarPress('{{ post.id }}')"
+			 onpointerleave="endStarPress('{{ post.id }}')"
+			 onpointercancel="endStarPress('{{ post.id }}')"
+			 oncontextmenu="return false"
+			 onclick="handleStarClick(event, '{{ post.id }}')"
+			 onkeydown="if(event.key === 'Enter' || event.key === ' ') { event.preventDefault(); giveStar('{{ post.id }}'); }">
+			<span id="star-icons-{{ post.id }}">
+				{% for star_value in post.star_values %}
+				<i class="fa-{% if star_value <= post.user_given_stars %}solid{% else %}regular{% endif %} fa-star rating-star {% if star_value <= post.user_given_stars %}is-given{% endif %}"></i>
+				{% endfor %}
+			</span>
+			<span class="star-count-badge" id="star-count-{{ post.id }}">{{ post.total_stars|default:"0" }}</span>
+			<span class="user-star-given" id="user-star-count-{{ post.id }}">
+				{% if post.user_given_stars > 0 %}You: {{ post.user_given_stars }}/5{% endif %}
+			</span>
+		</div>
+		{% endif %}
+		</div>
+		{% endfor %}
+	  {% else %}
+		<div style="text-align: center; padding: 40px 20px; color: #888;">
+			<p style="font-size: 16px; margin-bottom: 10px;">?? No posts yet</p>
+			<p style="font-size: 13px;">Follow more users or create your first post!</p>
+		</div>
+	  {% endif %}
+	</div>
+  </div>
+
+
+  <div class="space"></div>
+
+	<!-- ?? VOICE RECORDING MODAL (Inline) -->
+	<div class="voice-record-modal" id="voiceRecordModal">
+		<div class="recording-pulse"></div>
+		<div class="record-timer" id="recordTimer">00:00</div>
+		<div class="record-controls">
+			<button type="button" class="record-stop-btn" id="recordStopBtn" onclick="toggleFeedVoiceRecording()">
+				<i class="fa-solid fa-microphone"></i>
+			</button>
+			<button type="button" class="record-send-btn" id="recordSendBtn" onclick="uploadFeedVoice()">
+				<i class="fa-solid fa-paper-plane"></i>
+			</button>
+		</div>
+	</div>
+
+      <!-- Footer -->
+		<div class="ground">
+			<div class="foo-content"></div>
+			<div class="footer-contain">
+				<button class="nav-btn" title="Home" onclick="home()">
+					<i class="fa-solid fa-house"></i> </button>
+						<button class="nav-btn" title="Search" onclick="pad()">
+							<i class="fa-solid fa-file-signature"></i>
+						</button>
+						<button class="nav-btn" title="Add Post" onclick="watch()">
+							<i class="fa-solid fa-clapperboard"></i>
+						</button>
+						<!--button class="nav-btn" id="footer-mic-btn"
+							onclick="mic()">
+						<i class="fa-solid fa-microphone-lines"></i>
+						</button-->
+						<button class="nav-btn" id="footer-mic-btn"
+							onmousedown="startMicPress()" onmouseup="endMicPress()" 
+							ontouchstart="startMicPress()" ontouchend="endMicPress()">
+						<i class="fa-solid fa-microphone-lines"></i>
+						</button>
+					<div class="mic-menu-container" id="mic-bloom-menu">
+						<div class="mic-option opt-1" onclick="location.href='/join_radio_session/'"><i class="fa-solid fa-users-rays"></i></div>
+						<div class="mic-option opt-2" onclick="location.href='/radio/'"><i class="fa-solid fa-radio"></i></div>
+						<div class="mic-option opt-3" onclick="openVoiceRecordingModal()"><i class="fa-solid fa-bullhorn"></i></div>
+						<div class="mic-option opt-4" onclick="location.href='/listen_voice/'"><i class="fa-solid fa-record-vinyl"></i></div>
+						<div class="mic-option opt-5" onclick="location.href='/start_radio/'"><i class="fa-solid fa-tower-broadcast"></i></div>
+					</div>
+					<button class="nav-btn" title="Marketplace" onclick="goToMarket()">
+						<div class="market-stack">
+							<i class="fa-solid fa-cart-shopping market-cart"></i>
+							<i class="fa-solid fa-moon market-moon"></i>
+						</div>
+					</button>
+		    </div>
+			</div>
+
+<script>  
+
+function toggleSavePost(postId) {
+    const icon = document.getElementById('save-icon-' + postId);
+    
+    // Visual feedback
+    icon.style.transform = 'scale(1.3)';
+    setTimeout(() => icon.style.transform = 'scale(1)', 200);
+
+    fetch('/toggle_save_post/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ 'post_id': postId })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if(data.status === 'success') {
+            if(data.is_saved) {
+                icon.classList.remove('fa-regular');
+                icon.classList.add('fa-solid');
+                icon.style.color = 'var(--moon-blue)';
+            } else {
+                icon.classList.remove('fa-solid');
+                icon.classList.add('fa-regular');
+                icon.style.color = '#fff';
+            }
+        }
+    })
+    .catch(err => console.error("Save Error:", err));
+}
+	// ?? VOICE RECORDING VARIABLES
+	let voiceRecorder, voiceStream, voiceChunks = [], voiceTimer, voiceSecs = 0;
+	let voiceRecording = false;
+	let nativeVoiceRecording = false;
+
+	const voiceModal = document.getElementById('voiceRecordModal');
+	const recordStopBtn = document.getElementById('recordStopBtn');
+	const recordSendBtn = document.getElementById('recordSendBtn');
+	const recordTimerDisplay = document.getElementById('recordTimer');
+
+	// ?? OPEN VOICE RECORDING MODAL
+	function openVoiceRecordingModal() {
+		voiceModal.classList.add('active');
+		closeBloom(); // Close bloom menu
+		voiceRecorder = null;
+		voiceChunks = [];
+		voiceSecs = 0;
+		window.feedVoiceBlob = null;
+		window.feedVoiceFilename = null;
+		recordTimerDisplay.innerText = '00:00';
+		recordSendBtn.classList.remove('show');
+		recordStopBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+		recordStopBtn.style.background = '';
+	}
+
+	async function toggleFeedVoiceRecording() {
+		if (voiceRecording) {
+			stopVoiceRecording();
+			return;
+		}
+
+		if (window.MoonVoiceRecorder?.postMessage) {
+			try {
+				recordStopBtn.disabled = true;
+				voiceChunks = [];
+				window.feedVoiceBlob = null;
+				window.feedVoiceFilename = null;
+				recordSendBtn.classList.remove('show');
+				window.MoonVoiceRecorder.postMessage('start');
+			} catch (err) {
+				recordStopBtn.disabled = false;
+				alert(`Could not start recording: ${err.message}`);
+			}
+			return;
+		}
+
+		try {
+			if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+				alert("For browser recording, open this page over HTTPS (or localhost). In the Moon app, allow microphone permission and try again.");
+				return;
+			}
+
+			recordStopBtn.disabled = true;
+			voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+			const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+				.find(type => MediaRecorder.isTypeSupported(type));
+			voiceRecorder = new MediaRecorder(voiceStream, mimeType ? { mimeType } : undefined);
+
+			voiceRecorder.ondataavailable = e => voiceChunks.push(e.data);
+			voiceRecorder.onstop = () => {
+				window.feedVoiceBlob = new Blob(voiceChunks, { type: voiceRecorder.mimeType || 'audio/webm' });
+				if (window.feedVoiceBlob.size > 0) recordSendBtn.classList.add('show');
+				else alert('Recording was empty. Please record again.');
+				voiceStream?.getTracks().forEach(track => track.stop());
+				voiceStream = null;
+				recordStopBtn.disabled = false;
+			};
+
+			voiceChunks = [];
+			voiceRecorder.start();
+			recordStopBtn.disabled = false;
+			voiceRecording = true;
+			recordStopBtn.style.background = '#222';
+			recordStopBtn.style.boxShadow = '0 0 30px rgba(255, 76, 76, 0.8)';
+			recordStopBtn.innerHTML = '<i class="fa-solid fa-stop"></i>';
+			recordSendBtn.classList.remove('show');
+
+			voiceSecs = 0;
+			recordTimerDisplay.innerText = '00:00';
+			voiceTimer = setInterval(() => {
+				voiceSecs++;
+				let m = Math.floor(voiceSecs / 60);
+				let s = voiceSecs % 60;
+				recordTimerDisplay.innerText = `${m<10?'0'+m:m}:${s<10?'0'+s:s}`;
+			}, 1000);
+
+		} catch (err) {
+			console.error('Microphone recording failed:', err);
+			voiceStream?.getTracks().forEach(track => track.stop());
+			voiceStream = null;
+			recordStopBtn.disabled = false;
+			alert(`Could not start recording: ${err.message}`);
+		}
+	}
+
+	function stopVoiceRecording() {
+		if (nativeVoiceRecording && window.MoonVoiceRecorder?.postMessage) {
+			voiceRecording = false;
+			nativeVoiceRecording = false;
+			clearInterval(voiceTimer);
+			recordStopBtn.disabled = true;
+			recordStopBtn.style.background = '#ff4c4c';
+			recordStopBtn.style.boxShadow = '0 0 30px rgba(255, 76, 76, 0.6)';
+			recordStopBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+			window.MoonVoiceRecorder.postMessage('stop');
+			return;
+		}
+
+		if (voiceRecorder && voiceRecorder.state !== "inactive") {
+			voiceRecording = false;
+			clearInterval(voiceTimer);
+			recordStopBtn.style.background = '#ff4c4c';
+			recordStopBtn.style.boxShadow = '0 0 30px rgba(255, 76, 76, 0.6)';
+			recordStopBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+			voiceRecorder.stop();
+		}
+	}
+
+	window.onNativeVoiceStarted = () => {
+		nativeVoiceRecording = true;
+		voiceRecording = true;
+		recordStopBtn.disabled = false;
+		recordStopBtn.style.background = '#222';
+		recordStopBtn.style.boxShadow = '0 0 30px rgba(255, 76, 76, 0.8)';
+		recordStopBtn.innerHTML = '<i class="fa-solid fa-stop"></i>';
+		voiceSecs = 0;
+		recordTimerDisplay.innerText = '00:00';
+		voiceTimer = setInterval(() => {
+			voiceSecs++;
+			const minutes = Math.floor(voiceSecs / 60);
+			const seconds = voiceSecs % 60;
+			recordTimerDisplay.innerText = `${minutes < 10 ? '0' + minutes : minutes}:${seconds < 10 ? '0' + seconds : seconds}`;
+		}, 1000);
+	};
+
+	window.onNativeVoiceReady = (encodedAudio, mimeType, filename) => {
+		const bytes = Uint8Array.from(atob(encodedAudio), character => character.charCodeAt(0));
+		window.feedVoiceBlob = new Blob([bytes], { type: mimeType });
+		window.feedVoiceFilename = filename;
+		nativeVoiceRecording = false;
+		voiceRecording = false;
+		clearInterval(voiceTimer);
+		recordStopBtn.disabled = false;
+		recordStopBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+		recordSendBtn.classList.toggle('show', window.feedVoiceBlob.size > 0);
+		if (!window.feedVoiceBlob.size) alert('Recording was empty. Please record again.');
+	};
+
+	window.onNativeVoiceError = message => {
+		nativeVoiceRecording = false;
+		voiceRecording = false;
+		clearInterval(voiceTimer);
+		recordStopBtn.disabled = false;
+		recordStopBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+		recordStopBtn.style.background = '';
+		alert(`Could not record voice: ${message}`);
+	};
+
+	// ?? UPLOAD VOICE TO FEED
+	async function uploadFeedVoice() {
+		if (!window.feedVoiceBlob) {
+			alert("? No recording available!");
+			return;
+		}
+
+		const extension = window.feedVoiceFilename
+			? window.feedVoiceFilename.split('.').pop()
+			: window.feedVoiceBlob.type.includes('mp4')
+				? 'm4a'
+				: window.feedVoiceBlob.type.includes('ogg') ? 'ogg' : 'webm';
+		const formData = new FormData();
+		formData.append('audio', window.feedVoiceBlob, window.feedVoiceFilename || `voice.${extension}`);
+		formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+		const getCookie = (name) => {
+			let cookieValue = null;
+			if (document.cookie && document.cookie !== '') {
+				const cookies = document.cookie.split(';');
+				for (let i = 0; i < cookies.length; i++) {
+					const cookie = cookies[i].trim();
+					if (cookie.substring(0, name.length + 1) === (name + '=')) {
+						cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+						break;
+					}
+				}
+			}
+			return cookieValue;
+		};
+
+		const csrftoken = getCookie('csrftoken');
+
+		try {
+			const res = await fetch('/save_voice_note/', {
+				method: 'POST',
+				body: formData,
+				headers: {
+					'X-CSRFToken': csrftoken || '{{ csrf_token }}'
+				}
+			});
+
+			const data = await res.json();
+
+			if (data.status === 'success') {
+				voiceModal.classList.remove('active');
+				recordSendBtn.classList.remove('show');
+				recordTimerDisplay.innerText = '00:00';
+				window.feedVoiceBlob = null;
+				window.location.href = '/listen_voice/';
+			} else {
+				alert("? Failed: " + data.message);
+			}
+		} catch (e) {
+			alert("? Error: " + e.message);
+			console.error(e);
+		}
+	}
+
+	// ?? CLOSE VOICE MODAL
+	function closeVoiceModal() {
+		if (voiceRecording) {
+			stopVoiceRecording();
+		}
+		voiceModal.classList.remove('active');
+		recordSendBtn.classList.remove('show');
+		recordTimerDisplay.innerText = '00:00';
+	}
+
+	let micPressTimer;
+	const bloomMenu = document.getElementById('mic-bloom-menu');
+	const mainMicBtn = document.getElementById('footer-mic-btn');
+
+	function startMicPress() {
+		mainMicBtn.style.transform = "scale(1.2)";
+		micPressTimer = setTimeout(() => {
+			openBloom();
+		}, 500); 
+	}
+
+	function endMicPress() {
+		clearTimeout(micPressTimer);
+		mainMicBtn.style.transform = "scale(1)";
+	}
+
+	function openBloom() {
+		bloomMenu.style.display = 'flex';
+		
+		// ?? Scroll Lock: Body par class add karein
+		document.body.classList.add('no-scroll-menu');
+
+		setTimeout(() => {
+			bloomMenu.classList.add('active');
+		}, 50);
+
+		// Bahar click karne par band ho jaye
+		setTimeout(() => {
+			document.addEventListener('click', closeBloom);
+		}, 100);
+	}
+
+	function closeBloom(e) {
+		if (!bloomMenu.contains(e.target) && !voiceModal.contains(e.target)) {
+			bloomMenu.classList.remove('active');
+			
+			// ?? Scroll Unlock: Body se class hata dein
+			document.body.classList.remove('no-scroll-menu');
+
+			setTimeout(() => {
+				bloomMenu.style.display = 'none';
+			}, 600);
+			document.removeEventListener('click', closeBloom);
+		}
+	}
+	  
+	 let startY = 0;
+	const refreshElement = document.getElementById('pull-to-refresh');
+	const pullThreshold = 150; // Kitna niche khinchna hai (pixels)
+
+	window.addEventListener('touchstart', (e) => {
+		// Sirf tab shuru karein jab user page ke ekdum top par ho
+		if (window.scrollY === 0) startY = e.touches[0].pageY;
+	});
+
+	window.addEventListener('touchmove', (e) => {
+		const currentY = e.touches[0].pageY;
+		const diff = currentY - startY;
+
+		if (diff > 0 && window.scrollY === 0) {
+			// Slide down animation logic
+			let moveY = Math.min(diff * 0.5, pullThreshold); 
+			refreshElement.style.top = `${moveY - 60}px`;
+			refreshElement.style.transform = `translateX(-50%) rotate(${diff * 2}deg)`;
+		}
+	});
+
+	window.addEventListener('touchend', (e) => {
+		const diff = e.changedTouches[0].pageY - startY;
+
+		if (diff > pullThreshold && window.scrollY === 0) {
+			// Refresh action
+			refreshElement.style.top = '20px';
+			location.reload(); 
+		} else {
+			// Cancel refresh, wapas upar bhej do
+			refreshElement.style.top = '-60px';
+		}
+	});
+	  
+function toggleLike(postId) {
+    const btn = document.getElementById('btn-' + postId);
+    const countSpan = document.getElementById('count-' + postId);
+    const mediaArea = document.getElementById('media-' + postId);
+    
+    fetch('/toggle_like/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ 'post_id': postId })
+    })
+	.then(async res => {
+		const data = await res.json();
+		if (!res.ok || data.status !== 'success') {
+			throw new Error(data.message || 'Like request failed. Please log in again.');
+		}
+		return data;
+	})
+    .then(data => {
+        if (data.status === 'success') {
+            if (countSpan && data.likes_count !== null) {
+                countSpan.innerText = data.likes_count;
+            }
+            
+            if (data.liked === true) { 
+                // ? CONDITION 1: LIKE HONE PAR
+                btn.classList.add('liked');
+                mediaArea.classList.remove('post-zoom');
+                void mediaArea.offsetWidth; // Trigger reflow
+                mediaArea.classList.add('post-zoom');
+                setTimeout(() => mediaArea.classList.remove('post-zoom'), 300);
+
+                for(let i=0; i<8; i++) {
+                    const b = document.createElement('div');
+                    b.className = 'heart-balloon'; 
+                    b.innerHTML = ' '; 
+                    b.style.left = Math.random() * 90 + 'vw';
+                    document.body.appendChild(b);
+                    setTimeout(() => b.remove(), 4000);
+                }
+            } else { 
+                // ? CONDITION 2: UNLIKE (DISLIKE) HONE PAR ROTA HUA EMOJI
+                btn.classList.remove('liked');
+                const cry = document.createElement('i');
+                cry.className = 'crying-heart fa-solid'; 
+                cry.innerHTML = "\uD83D\uDE2D"; // ? FIXED: EMOJI YAHAN HAI
+                mediaArea.appendChild(cry);
+                
+                // Emoji ko remove karne ka timer
+                setTimeout(() => cry.remove(), 1800);
+            }
+        }
+	}).catch(err => {
+		console.error("Like system routing error:", err);
+		alert(err.message);
+	});
+}
+	  
+	// ?? Sabhi doston aur apni photo/story ka data
+	const allStoriesData = {
+		"me": [ {% for s in user_stories %}{url: "{% url 'protected_story_media' s.id %}", type: "{{s.media_type}}"},{% endfor %} ],
+		{% for profile in following_with_stories %}
+		"{{ profile.user_id }}": [ 
+			{% for s in profile.visible_stories %}
+				{url: "{% url 'protected_story_media' s.id %}", type: "{{s.media_type}}"},
+			{% endfor %}
+		],
+		{% endfor %}
+	};
+
+	// ?? Fallback Photos (Jo Edit Profile se change hui hain)
+	const galleryFallbacks = {
+		"me": "{% if user.profile_picture %}{{ user.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}",
+		{% for profile in following_with_stories %}
+		"{{ profile.user_id }}": "{% if profile.profile_picture %}{{ profile.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}",
+		{% endfor %}
+	};
+
+	const storyIndices = {};
+
+	function updateCapsuleUI(userId, containerId) {
+		const stories = allStoriesData[userId];
+		const target = document.getElementById(containerId);
+		if (!target) return;
+
+		// ?? Step 1: Agar stories hain, toh rotate karein
+		if (stories && stories.length > 0) {
+			if (!(userId in storyIndices)) storyIndices[userId] = 0;
+			const current = stories[storyIndices[userId]];
+
+			const mediaHTML = current.type === 'video' 
+				? `<video src="${current.url}" muted autoplay playsinline style="width:100%; height:100%; object-fit:cover; border-radius:25px;"></video>`
+				: `<img src="${current.url}" style="width:100%; height:100%; object-fit:cover; border-radius:25px;">`;
+
+			target.innerHTML = mediaHTML;
+			
+			// Main Box Sync
+			if (userId === "me" && document.getElementById('preview-wrapper')) {
+				document.getElementById('preview-wrapper').innerHTML = mediaHTML;
+			}
+
+			storyIndices[userId] = (storyIndices[userId] + 1) % stories.length;
+		} 
+		// ?? Step 2: Agar story nahi hai, toh Gallery wali photo dikhaye
+		else {
+			const fallbackImg = `<img src="${galleryFallbacks[userId]}" style="width:100%; height:100%; object-fit:cover; border-radius:25px;" onerror="this.src='{% static 'TMimage1/dd.png' %}'">`;
+			target.innerHTML = fallbackImg;
+			
+			if (userId === "me" && document.getElementById('preview-wrapper')) {
+				document.getElementById('preview-wrapper').innerHTML = fallbackImg;
+			}
+		}
+	}
+
+	function startAllRotations() {
+		updateCapsuleUI("me", "strip-preview-me");
+		{% for profile in following_with_stories %}
+		updateCapsuleUI("{{ profile.user_id }}", "strip-friend-{{ profile.user_id }}");
+		{% endfor %}
+	}
+
+	// ?? Timer settings
+	startAllRotations();
+	setInterval(startAllRotations, 5000);
+
+		let timer;
+		const strip = document.getElementById('story-strip');
+		const main = document.getElementById('main-content');
+		const footer = document.querySelector('.footer-contain');
+
+		// ?? Long Press function (0.6s)
+		function startPress() {
+			timer = setTimeout(() => {
+				strip.style.display = 'flex';
+				main.classList.add('is-blurred');
+				footer.classList.add('is-blurred');
+				document.body.classList.add('no-scroll');
+			}, 600);
+		}
+
+		// ?? End Press (Short click logic)
+		function endPress() {
+			clearTimeout(timer);
+			if (strip.style.display !== 'flex') {
+				handleMeClick();
+			}
+		}
+
+		// ?? Close Strip function
+		function closeStrip() {
+			strip.style.display = 'none';
+			main.classList.remove('is-blurred');
+			footer.classList.remove('is-blurred');
+			document.body.classList.remove('no-scroll');
+		}
+
+		function handleMeClick() {
+			const hasStories = "{% if user_stories %}True{% else %}False{% endif %}";
+			if (hasStories === "True") {
+				window.location.href = "/view_stories/{{ user.user_id }}/";
+			} else {
+				window.location.href = "/upload_story_url/";
+			}
+		}
+		
+		// ?? Sheet Open/Close Logic
+		function openCommentSheet(postId) {
+			document.getElementById('sheet-' + postId).classList.add('active');
+			document.getElementById('overlay-' + postId).style.display = 'block';
+			document.body.style.overflow = 'hidden'; // Background scroll stop
+		}
+
+		function closeCommentSheet(postId) {
+			document.getElementById('sheet-' + postId).classList.remove('active');
+			document.getElementById('overlay-' + postId).style.display = 'none';
+			document.body.style.overflow = 'auto';
+		}
+
+		// ?? Modify your existing submitComment to add to preview too
+function submitComment(postId) {
+    const input = document.getElementById('input-' + postId);
+    const text = input.value.trim();
+    if (!text) return;
+
+    // CSRF Token fetch karne ka sahi tarika
+    const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '{{ csrf_token }}';
+
+    fetch('/add_comment/', { // Ensure this URL matches your urls.py path
+        method: 'POST',
+        headers: { 
+            'Content-Type': 'application/json', 
+            'X-CSRFToken': csrftoken
+        },
+        body: JSON.stringify({ 'post_id': postId, 'text': text })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.status === 'success') {
+            const html = `<p style="font-size: 12px; color: #eee; margin-bottom: 4px;">
+                <b style="color: var(--moon-blue);">@${data.user_id}:</b> ${data.text}</p>`;
+            
+            // Preview aur Full list dono mein add karo
+            const preview = document.getElementById('comment-preview-' + postId);
+            const fullList = document.getElementById('full-comment-list-' + postId);
+            
+            if(preview) preview.insertAdjacentHTML('afterbegin', html);
+            if(fullList) fullList.insertAdjacentHTML('afterbegin', html);
+            
+            input.value = '';
+        } else {
+            alert("Error: " + data.message);
+        }
+    })
+    .catch(err => console.error("Fetch Error:", err));
+}
+
+		function openShareSheet(postId) {
+			document.getElementById('share-sheet-' + postId).classList.add('active');
+			document.getElementById('share-overlay-' + postId).style.display = 'block';
+		}
+
+		function closeShareSheet(postId) {
+			document.getElementById('share-sheet-' + postId).classList.remove('active');
+			document.getElementById('share-overlay-' + postId).style.display = 'none';
+		}
+
+		function sendDirectShare(postId, friendId) {
+			const btn = document.getElementById(`share-btn-${postId}-${friendId}`);
+			
+			// Send feedback animation
+			btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+
+			fetch('/share_post/', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+				body: JSON.stringify({ 'post_id': postId, 'receiver_id': friendId })
+			})
+			.then(res => res.json())
+			.then(data => {
+				if (data.status === 'success') {
+					btn.innerHTML = 'Sent';
+					btn.classList.add('sent');
+					btn.disabled = true;
+					
+					// Real-time update count
+					const countElement = document.getElementById('share-count-' + postId);
+					countElement.innerText = data.share_count;
+					countElement.style.color = "var(--moon-blue)";
+				}
+			});
+		}
+
+
+		// Standard Nav
+		function home(){ window.location.href = "/tm_feed_area/"; }
+	// Pehle wala chatbox() hata kar ye dalo
+function chatbox() { 
+    // Seedha href ki jagah hamara lock checker call karein
+    openLockedChat("/chat_mate/"); 
+}function goToProfile() { window.location.href = "/tm_profile/"; }
+		function searchUwant() { window.location.href = "/search_users/"; }
+		function notification() { window.location.href = "/tm_notify/"; }
+		function gopost() { window.location.href = "/post_view/"; }
+		function pad(){ window.location.href = "/qa_feed/"; }
+		function watch(){ window.location.href = "/watch_show/"; }
+		function mic(){
+					if (confirm("So Sorry you must need upgrade your profile for this feature, Just a Wait and nd upgrade your profile")) {
+          }
+}
+		function goToMarket(){ window.location.href = "/my_market/"; }
+  </script>
+  <!-- ?? ORBIT LOCK MODAL -->
+<div id="orbitLockModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.98); z-index: 20000; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(20px);">
+    <div style="text-align: center; width: 85%; max-width: 350px;">
+        <i class="fa-solid fa-user-lock" style="font-size: 60px; color: #5FBDFF; margin-bottom: 20px; filter: drop-shadow(0 0 15px #5FBDFF);"></i>
+        <h3 style="color: white; letter-spacing: 2px; margin-bottom: 30px;">TALK ROOM ENCRYPTED</h3>
+        
+        <input type="password" id="orbitPinInput" placeholder="ENTER KEY" style="width: 100%; text-align: center; font-size: 24px; letter-spacing: 8px; background: #111; border: 2px solid #5FBDFF; padding: 20px; border-radius: 20px; color: white; margin-bottom: 30px; outline: none;">
+        
+        <div style="display: flex; gap: 15px; width: 100%;">
+            <button onclick="unlockTalkRoom()" style="flex: 1; padding: 18px; border-radius: 15px; border: none; font-weight: 800; background: #5FBDFF; color: #000;">UNLOCK</button>
+            <button onclick="closeOrbitLock()" style="flex: 1; padding: 18px; border-radius: 15px; border: none; font-weight: 800; background: #222; color: #fff;">BACK</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let nextTargetUrl = "";
+
+function openLockedChat(url) {
+    nextTargetUrl = url;
+    // Har baar backend se pooch raha hai
+    fetch('/verify_chat_lock/')
+    .then(res => res.json())
+    .then(data => {
+        if (data.is_protected) {
+            // PIN field ko pehle khali karo taaki purana PIN na dikhe
+            document.getElementById('orbitPinInput').value = "";
+            document.getElementById('orbitLockModal').style.display = 'flex';
+            document.body.classList.add('no-scroll');
+        } else {
+            window.location.href = url;
+        }
+    });
+}
+
+function unlockTalkRoom() {
+    const pin = document.getElementById('orbitPinInput').value;
+    fetch('/verify_chat_lock/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ 'entered_value': pin })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.status === 'unlocked') {
+            // Unlock hote hi redirect, session save nahi hoga
+            window.location.href = nextTargetUrl;
+        } else {
+            alert("Orbit Denied: " + data.message);
+            document.getElementById('orbitPinInput').value = "";
+        }
+    });
+}
+
+// Modal ko band karne ka function
+function closeOrbitLock() {
+    document.getElementById('orbitLockModal').style.display = 'none';
+    document.body.classList.remove('no-scroll'); // Scroll wapas shuru
+    // Agar aap chahte hain ki cancel karne par user Profile par chala jaye:
+    window.location.href = "/tm_feed_area/"; 
+}
+
+
+const starPressTimers = {};
+const starLongPressTriggered = {};
+
+function startStarPress(event, postId) {
+    if (event.button !== undefined && event.button !== 0) return;
+    starLongPressTriggered[postId] = false;
+    starPressTimers[postId] = setTimeout(() => {
+        starLongPressTriggered[postId] = true;
+        openStarDetails(postId);
+    }, 550);
+}
+
+function endStarPress(postId) {
+    clearTimeout(starPressTimers[postId]);
+}
+
+function handleStarClick(event, postId) {
+    if (starLongPressTriggered[postId]) {
+        event.preventDefault();
+        starLongPressTriggered[postId] = false;
+        return;
+    }
+    giveStar(postId);
+}
+
+function renderUserStars(postId, stars) {
+    const icons = document.getElementById('star-icons-' + postId);
+    if (!icons) return;
+    icons.innerHTML = Array.from({length: 5}, (_, index) => {
+        const filled = index < stars;
+        return `<i class="fa-${filled ? 'solid' : 'regular'} fa-star rating-star ${filled ? 'is-given' : ''}"></i>`;
+    }).join('');
+}
+
+function openStarDetails(postId) {
+    const overlay = document.getElementById('star-details-overlay');
+    const list = document.getElementById('star-details-list');
+    const heading = document.getElementById('star-details-heading');
+    list.innerHTML = '<p style="color:#888;text-align:center;padding:20px">Loading...</p>';
+    heading.textContent = 'Stars on this post';
+    overlay.style.display = 'flex';
+
+    fetch(`/post_stars/${encodeURIComponent(postId)}/`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.status !== 'success') throw new Error(data.message || 'Could not load stars.');
+            heading.textContent = `${data.total_stars} stars`;
+            list.replaceChildren();
+            if (!data.star_givers.length) {
+                list.innerHTML = '<p style="color:#888;text-align:center;padding:20px">No stars yet.</p>';
+                return;
+            }
+            data.star_givers.forEach(giver => {
+                const row = document.createElement('div');
+                row.className = 'star-details-row';
+                const username = document.createElement('b');
+                username.textContent = '@' + giver.user_id;
+                const count = document.createElement('span');
+                count.className = 'star-details-given';
+                count.textContent = '★'.repeat(Math.min(5, giver.stars_given));
+                row.append(username, count);
+                list.appendChild(row);
+            });
+        })
+        .catch(error => {
+            list.innerHTML = '';
+            const message = document.createElement('p');
+            message.style.cssText = 'color:#ff7777;text-align:center;padding:20px';
+            message.textContent = error.message;
+            list.appendChild(message);
+        });
+}
+
+function closeStarDetails() {
+    document.getElementById('star-details-overlay').style.display = 'none';
+}
+
+function giveStar(postId) {
+    const starCountSpan = document.getElementById('star-count-' + postId);
+    const userStarSpan = document.getElementById('user-star-count-' + postId);
+
+    // 🟢 Yahan URL ko relative ki jagah absolute ya trailing slash ke sath check karein
+    fetch('/give_star/', {
+        method: 'POST',
+        headers: { 
+            'Content-Type': 'application/json', 
+            'X-CSRFToken': '{{ csrf_token }}' 
+        },
+        body: JSON.stringify({ 'post_id': postId })
+    })
+    .then(res => {
+        if (!res.ok) {
+            throw new Error('Server returned status: ' + res.status);
+        }
+        return res.json();
+    })
+    .then(data => {
+        if (data.status === 'success') {
+        renderUserStars(postId, data.user_stars);
+        starCountSpan.innerText = data.total_stars;
+        userStarSpan.innerText = `You: ${data.user_stars}/5`;
+    } else if (data.status === 'limit_reached') {
+            alert(data.message);
+        } else {
+            alert("Star status: " + data.message);
+        }
+    })
+    .catch(err => console.error("Star error:", err));
+}
+</script>
+<div class="star-details-overlay" id="star-details-overlay" onclick="closeStarDetails()">
+	<div class="star-details-panel" onclick="event.stopPropagation()">
+		<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+			<b id="star-details-heading">Stars on this post</b>
+			<button type="button" onclick="closeStarDetails()" aria-label="Close stars" style="border:0;background:none;color:white;font-size:22px">×</button>
+		</div>
+		<div id="star-details-list"></div>
+	</div>
+</div>
+<div class="likes-overlay" id="likes-overlay" onclick="closeLikes()">
+	<div class="likes-panel" onclick="event.stopPropagation()">
+		<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+			<b id="likes-heading">Liked by</b>
+			<button type="button" onclick="closeLikes()" aria-label="Close likes" style="border:0;background:none;color:white;font-size:22px">×</button>
+		</div>
+		<div id="likes-list"></div>
+	</div>
+</div>
+<script>
+	window.addEventListener('pageshow', event => {
+		if (event.persisted) window.location.reload();
+	});
+
+	const likePressTimers = {};
+	const likeLongPressTriggered = {};
+
+	function startLikePress(event, postId) {
+		if (event.button !== undefined && event.button !== 0) return;
+		likeLongPressTriggered[postId] = false;
+		likePressTimers[postId] = setTimeout(() => {
+			likeLongPressTriggered[postId] = true;
+			openLikes(postId);
+		}, 550);
+	}
+
+	function endLikePress(postId) {
+		clearTimeout(likePressTimers[postId]);
+	}
+
+	function handleLikeClick(event, postId, canLike) {
+		if (likeLongPressTriggered[postId]) {
+			event.preventDefault();
+			likeLongPressTriggered[postId] = false;
+			return;
+		}
+		if (canLike) toggleLike(postId);
+	}
+
+	function openLikes(postId) {
+		const overlay = document.getElementById('likes-overlay');
+		const list = document.getElementById('likes-list');
+		const heading = document.getElementById('likes-heading');
+		list.innerHTML = '<p style="color:#888;text-align:center;padding:20px">Loading...</p>';
+		heading.textContent = 'Liked by';
+		overlay.style.display = 'flex';
+
+		fetch(`/post_likes/${encodeURIComponent(postId)}/`)
+			.then(response => response.json())
+			.then(data => {
+				if (data.status !== 'success') throw new Error(data.message || 'Could not load likes.');
+				heading.textContent = `Liked by ${data.likes_count}`;
+				list.replaceChildren();
+				if (!data.liked_by.length) {
+					list.innerHTML = '<p style="color:#888;text-align:center;padding:20px">No likes yet.</p>';
+					return;
+				}
+				data.liked_by.forEach(userId => {
+					const row = document.createElement('div');
+					row.className = 'likes-user-row';
+					row.textContent = '@' + userId;
+					list.appendChild(row);
+				});
+			})
+			.catch(error => {
+				list.innerHTML = '';
+				const message = document.createElement('p');
+				message.style.cssText = 'color:#ff7777;text-align:center;padding:20px';
+				message.textContent = error.message;
+				list.appendChild(message);
+			});
+	}
+
+	function closeLikes() {
+		document.getElementById('likes-overlay').style.display = 'none';
+	}
+</script>
+</body>
+</html>

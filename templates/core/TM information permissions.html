@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>Information and Permissions</title>
+    <style>
+        :root { color-scheme: dark; --blue: #5FBDFF; --panel: #15151d; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: #08080d; color: #f5f5f8; font-family: Arial, sans-serif; }
+        header { display: flex; align-items: center; gap: 14px; padding: 18px max(18px, calc((100% - 850px) / 2)); border-bottom: 1px solid #252530; }
+        header a { color: var(--blue); text-decoration: none; font-size: 20px; }
+        h1 { margin: 0; font-size: 21px; }
+        main { width: min(100% - 28px, 850px); margin: 26px auto 60px; }
+        .intro, .note { color: #aaaab6; line-height: 1.55; }
+        .card { margin: 16px 0; padding: 20px; border: 1px solid #292936; border-radius: 16px; background: var(--panel); }
+        h2 { margin: 0 0 15px; font-size: 17px; }
+        .permission-list { margin: 0; }
+        .permission { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #292936; }
+        .permission:last-child { border-bottom: 0; }
+        dt { color: #c5c5ce; }
+        dd { margin: 0; color: var(--blue); text-align: right; }
+        .person-list { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
+        .person-list li { padding: 7px 10px; border-radius: 20px; background: #222230; color: #d7d7e0; }
+        .device { padding: 14px 0; border-bottom: 1px solid #292936; }
+        .device:last-child { border-bottom: 0; }
+        .device-head { display: flex; justify-content: space-between; gap: 12px; }
+        .status { color: var(--blue); text-transform: capitalize; }
+        .device-info, time { display: block; color: #aaaab6; font-size: 13px; line-height: 1.5; margin-top: 6px; overflow-wrap: anywhere; }
+        .empty { color: #aaaab6; }
+        @media (max-width: 520px) { .permission { align-items: flex-start; flex-direction: column; gap: 5px; } dd { text-align: left; } .device-head { flex-direction: column; gap: 4px; } }
+    </style>
+</head>
+<body>
+    <header>
+        <a href="{% url 'account_center' %}" aria-label="Back to account center">&#8592;</a>
+        <h1>Information and Permissions</h1>
+    </header>
+    <main>
+        <p class="intro">Saved privacy choices and login approval device history for @{{ user.user_id }}.</p>
+
+        <section class="card">
+            <h2>Who can see or interact with your account</h2>
+            <dl class="permission-list">
+                {% for permission in permissions %}
+                    <div class="permission"><dt>{{ permission.label }}</dt><dd>{{ permission.audience }}</dd></div>
+                {% endfor %}
+            </dl>
+            <p class="note">Private account: {% if user.is_private %}On{% else %}Off{% endif %}</p>
+            {% if has_custom_selection %}
+                <h2>Selected people</h2>
+                {% if selected_people %}
+                    <ul class="person-list">
+                        {% for person in selected_people %}
+                            <li>@{{ person.user_id }}{% if person.first_name %} — {{ person.first_name }} {{ person.last_name }}{% endif %}</li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="empty">The saved selection has no matching user accounts.</p>
+                {% endif %}
+            {% else %}
+                <p class="note">No custom people selection is saved.</p>
+            {% endif %}
+        </section>
+
+        <section class="card">
+            <h2>Login approval devices</h2>
+            <p class="note">These are devices recorded by two-factor login approval. This page does not track currently active sessions.</p>
+            <p class="note"><strong>Device location:</strong> Not recorded. Location permission has not been requested.</p>
+            {% for approval in approval_requests %}
+                <article class="device">
+                    <div class="device-head">
+                        <strong>{{ approval.device_info|default:"Unknown device" }}</strong>
+                        <span class="status">{{ approval.status }}</span>
+                    </div>
+                    <time>{{ approval.created_at|date:"M j, Y · g:i A" }}</time>
+                    {% if approval.responded_at %}
+                        <span class="device-info">Decision time: {{ approval.responded_at|date:"M j, Y · g:i A" }}</span>
+                    {% endif %}
+                </article>
+            {% empty %}
+                <p class="empty">No two-factor login approval devices have been recorded.</p>
+            {% endfor %}
+        </section>
+    </main>
+</body>
+</html>

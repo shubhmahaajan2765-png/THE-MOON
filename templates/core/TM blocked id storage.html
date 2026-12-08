@@ -1,0 +1,102 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>Blocked Orbits - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { background: #000; color: #fff; font-family: sans-serif; padding: 20px; }
+        
+        .header { display: flex; align-items: center; gap: 15px; margin-bottom: 30px; }
+        .header i { color: #FF4B4B; font-size: 20px; cursor: pointer; }
+        .header h2 { font-size: 20px; letter-spacing: 1px; }
+
+        .block-list { display: flex; flex-direction: column; gap: 12px; }
+        
+        .block-item {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px; border-radius: 20px;
+            display: flex; align-items: center; justify-content: space-between;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: opacity 0.3s ease;
+        }
+
+        .user-info { display: flex; align-items: center; gap: 12px; }
+        .user-info img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 1.5px solid #FF4B4B; }
+        .user-name { font-weight: bold; font-size: 15px; color: #eee; }
+        .user-handle { font-size: 11px; color: #666; }
+
+        .btn-unblock {
+            background: transparent; color: #FF4B4B; border: 1.5px solid #FF4B4B;
+            padding: 8px 16px; border-radius: 12px; font-size: 13px; font-weight: bold;
+            cursor: pointer; transition: 0.2s;
+        }
+        .btn-unblock:active { background: #FF4B4B; color: #fff; }
+
+        .empty-msg { text-align: center; margin-top: 100px; color: #444; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <i class="fa-solid fa-chevron-left" onclick="history.back()"></i>
+        <h2>Blocked Orbits</h2>
+    </div>
+
+    <div class="block-list">
+        {% for item in blocked_items %}
+        <div class="block-item" id="block-row-{{ item.id }}">
+            <div class="user-info">
+                {% if item.blocked.profile_picture %}
+                    <img src="{{ item.blocked.profile_picture.url }}" alt="orbit" onerror="this.src='{% static 'TMimage1/dd.png' %}';">
+                {% else %}
+                    <img src="{% static 'TMimage1/dd.png' %}" alt="orbit">
+                {% endif %}
+                
+                <div>
+                    <div class="user-name">{{ item.blocked.first_name }} {{ item.blocked.last_name }}</div>
+                    <div class="user-handle">@{{ item.blocked.user_id }}</div>
+                </div>
+            </div>
+            <button class="btn-unblock" onclick="processUnblock('{{ item.id }}')">UNBLOCK</button>
+        </div>
+        {% empty %}
+        <div class="empty-msg">
+            <i class="fa-solid fa-shield-halved" style="font-size: 40px; margin-bottom: 15px; color: #222;"></i>
+            <p>Your space is clear. No blocked orbits.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    <script>
+        function processUnblock(id) {
+            if(confirm("Restore this orbit's access?")) {
+                let formData = new FormData();
+                formData.append('block_id', id);
+                formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+                fetch("{% url 'unblock_user_api' %}", {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if(data.status === 'success') {
+                        // Smoothly hide and remove the row from DOM
+                        const element = document.getElementById('block-row-' + id);
+                        element.style.opacity = '0';
+                        setTimeout(() => { element.remove(); }, 300);
+                    } else {
+                        alert("Could not unblock. Try again.");
+                    }
+                })
+                .catch(err => console.error("Error:", err));
+            }
+        }
+    </script>
+</body>
+</html>

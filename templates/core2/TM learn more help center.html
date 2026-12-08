@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>About Moon | Connectivity Redefined</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --moon-pink: #ff1493; --bg-dark: #000; }
+        body { background: var(--bg-dark); color: white; font-family: 'Plus Jakarta Sans', sans-serif; margin: 0; overflow-x: hidden; }
+        
+        /* Premium Header */
+        header { 
+            padding: 20px; display: flex; align-items: center; justify-content: space-between; 
+            position: sticky; top: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); z-index: 100;
+        }
+        .close-btn { cursor: pointer; font-size: 1.5rem; color: var(--moon-blue); transition: transform 0.2s; }
+        .close-btn:hover { transform: scale(1.1); }
+
+        .container { padding: 40px 20px; max-width: 800px; margin: auto; }
+        h1 { font-size: 2.5rem; color: var(--moon-blue); margin-bottom: 30px; animation: fadeInUp 0.8s; }
+        
+        .point { 
+            margin-bottom: 30px; padding: 22px; border-left: 3px solid var(--moon-blue);
+            background: rgba(255, 255, 255, 0.03); border-radius: 0 15px 15px 0; 
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter: blur(5px);
+            transition: border-color 0.3s;
+        }
+        .point:hover { border-color: var(--moon-pink); }
+        h3 { color: var(--moon-blue); margin-top: 0; display: flex; align-items: center; gap: 10px; }
+        p { line-height: 1.6; color: #ddd; font-size: 0.95rem; }
+
+        /* Help Center Button Style */
+        .help-btn {
+            display: inline-flex; align-items: center; gap: 8px; margin-top: 12px;
+            padding: 10px 20px; background: var(--moon-blue); color: #000;
+            font-weight: 800; border-radius: 25px; text-decoration: none; font-size: 0.9rem;
+            transition: transform 0.2s, background 0.2s;
+        }
+        .help-btn:hover { transform: scale(1.03); background: #fff; }
+        
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div style="font-weight:bold; font-size: 1.2rem; letter-spacing: 0.5px;">About Moon</div>
+        <i class="fa-solid fa-xmark close-btn" onclick="location.href='/tm_feed_area/'"></i>
+    </header>
+
+    <div class="container">
+        <h1>Connecting Worlds.</h1>
+
+        <div class="point">
+            <h3><i class="fa-solid fa-users-gear"></i> Multi-Account Management</h3>
+            <p>Moon empowers you to seamlessly manage multiple social identities and accounts on a single device. With our smart Snapchat and Instagram-style device integration, you can instantly switch between different profiles with a single tap, eliminating the need to enter passwords repeatedly.</p>
+        </div>
+
+        <div class="point">
+            <h3><i class="fa-solid fa-headset"></i> Help Center & Support</h3>
+            <p>If you encounter any issues while using Moon—whether related to account switching, login, or browsing feeds—our Help Center is available 24/7. Click below to reach out directly to our support team for assistance.</p>
+            <a href="/help/" class="help-btn"><i class="fa-solid fa-circle-question"></i> Visit Help Center</a>
+        </div>
+
+        <div class="point">
+            <h3><i class="fa-solid fa-eye-low-vision"></i> The Vision</h3>
+            <p>The core objective of Moon is to bring the world onto a secure and innovative platform where conversations transcend into lasting memories.</p>
+        </div>
+
+        <div class="point">
+            <h3><i class="fa-solid fa-bolt"></i> Why Moon?</h3>
+            <p>We have custom-designed this platform to ensure your social experience remains exceptionally fast, smooth, and completely distraction-free.</p>
+        </div>
+
+        <div class="point">
+            <h3><i class="fa-solid fa-shield-halved"></i> Our Tech</h3>
+            <p>Powered by cutting-edge encryption and a premium interface—because your data security and personal comfort are our top priorities.</p>
+        </div>
+
+        <div class="point">
+            <h3><i class="fa-solid fa-earth-americas"></i> Community First</h3>
+            <p>Moon is more than just an application; it is an ecosystem where users can discover their tribe, share stories, and grow together.</p>
+        </div>
+    </div>
+
+    <script>
+        const points = document.querySelectorAll('.point');
+        window.addEventListener('scroll', () => {
+            points.forEach(p => {
+                const rect = p.getBoundingClientRect();
+                if(rect.top < window.innerHeight - 50) p.style.opacity = "1";
+            });
+        });
+    </script>
+</body>
+</html>

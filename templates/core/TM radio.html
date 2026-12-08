@@ -1,0 +1,215 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Ⲙ∞Ꮑ Feed</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+      :root { 
+			--moon-blue: #5FBDFF; 
+			--moon-purple: #2F0D66;
+            --moon-green: #2ecc71;
+		}
+
+	/* 🟢 Global Fixes */
+	* { 
+		margin: 0; padding: 0; box-sizing: border-box; 
+		scroll-behavior: smooth; 
+		-webkit-tap-highlight-color: transparent;
+		outline: none !important;
+	}
+
+	body { 
+		font-family: 'Roboto', sans-serif; 
+		background: black; color: #fff; 
+		min-height: 100vh; overflow-x: hidden;
+	}
+
+	/* 🟢 Dynamic Background Animation */
+	.bg-anim { 
+		position: fixed; inset: -20vmax; z-index: -2; 
+		background: radial-gradient(55vmax 45vmax at 20% 30%, var(--moon-purple) 0%, transparent 60%), 
+					radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%); 
+		animation: hue 28s linear infinite; 
+	}
+	@keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+
+	.stars { 
+		position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5;
+		background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat; 
+	}
+
+	/* 🟢 Header Logic */
+	header { 
+		position: relative; height: 60px; width: 100%; 
+		background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); 
+		background-size: cover; background-position: center; 
+		display: flex; align-items: center; justify-content: center; 
+		border-bottom: 1px solid rgba(255,255,255,0.1); 
+	}
+	.header-bg { position: absolute; inset: 0; background: rgba(0,0,0,0.4); }
+	
+    /* 🟢 Header Nav (Only Back Button now) */
+    .top-nav { position: absolute; top: 15px; width: 100%; padding: 0 15px; display: flex; justify-content: flex-start; z-index: 100; }
+    .icon-circle { background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.2); color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(5px); }
+
+	.header-center-id { position: relative; z-index: 2; font-size: 1.5rem; font-weight: bold; text-shadow: 0 0 10px var(--moon-blue); letter-spacing: 2px; }
+
+    /* 🎞️ Pad Strips Logic */
+    .feed-wrapper { padding: 15px; display: flex; flex-direction: column; gap: 15px; margin-top: 10px; }
+    .pad-card { border-radius: 20px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); background: #111; box-shadow: 0 5px 15px rgba(0,0,0,0.8); }
+
+    .strip-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; cursor: pointer; position: relative; background-size: cover !important; background-position: center !important; min-height: 65px; }
+    .strip-header::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,0.4); z-index: 1; }
+
+    .strip-info { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; flex: 1; overflow: hidden; }
+    .author-name { font-weight: 900; font-size: 13px; color: var(--moon-blue); text-shadow: 0 0 8px #000; }
+    .short-text { font-size: 15px; color: #fff; text-shadow: 1px 1px 4px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .arrow-btn { position: relative; z-index: 2; color: #fff; font-size: 18px; transition: 0.4s; }
+
+    .pad-body { max-height: 0; overflow: hidden; transition: max-height 0.6s ease; background-size: cover !important; background-position: center !important; position: relative; }
+    .pad-body::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,0.6); z-index: 1; }
+    .full-text { position: relative; z-index: 2; padding: 30px 25px; font-size: 18px; line-height: 1.6; color: #fff; text-align: center; text-shadow: 0 2px 15px #000; }
+
+    .is-expanded { max-height: 1000px; border-top: 1px solid rgba(255,255,255,0.1); }
+    .rotate-icon { transform: rotate(180deg); color: var(--moon-green); }
+
+    /* 🌙 Advanced Moon Refresh Styling */
+    #pull-to-refresh { 
+        position: fixed; 
+        top: -100px; 
+        left: 50%; 
+        transform: translateX(-50%); 
+        width: 60px; 
+        height: 60px; 
+        background: rgba(15, 12, 41, 0.95); 
+        border: 2px solid var(--moon-blue); 
+        border-radius: 50%; 
+        display: flex; 
+        align-items: center; 
+        justify-content: center; 
+        z-index: 9999; 
+        box-shadow: 0 0 20px rgba(95, 189, 255, 0.5);
+        transition: top 0.1s linear; /* Responsive movement */
+    }
+
+    #pull-to-refresh i {
+        color: var(--moon-blue);
+        font-size: 28px;
+        filter: drop-shadow(0 0 8px var(--moon-blue));
+    }
+  
+   </style>
+</head>
+<body>
+
+    <div id="pull-to-refresh">
+        <i class="fa-solid fa-moon"></i>
+    </div>
+
+    <div class="bg-anim"></div>
+    <div class="stars"></div>
+
+    <div class="main-content">
+        <header>
+            <div class="top-nav">
+                <div class="icon-circle" onclick="history.back()"><i class="fa-solid fa-chevron-left"></i></div>
+            </div>
+            <div class="header-bg"></div>
+            <div class="header-center-id">Ⲙ∞Ꮑ PADS</div>
+        </header>
+
+        <div class="feed-wrapper">
+            {% for pad in all_pads %}
+                <div class="pad-card">
+                    <div class="strip-header" 
+                         style="background: {{ pad.background_url|default:'linear-gradient(45deg, #222, #333)' }};" 
+                         onclick="toggleSinglePad(this)">
+                        
+                        <div class="strip-info">
+                            <span class="author-name">@{{ pad.author.user_id }}</span>
+                            <p class="short-text">{{ pad.summary }}</p>
+                        </div>
+
+                        <div class="arrow-btn">
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </div>
+                    </div>
+
+                    <div class="pad-body" 
+                         style="background: {{ pad.background_url|default:'linear-gradient(45deg, #222, #333)' }};">
+                        
+                        <div class="full-text">
+                            {{ pad.thought }}
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <div style="text-align:center; margin-top:50px; color:#666;">No pads available.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script>
+        // 🟢 Accordion Toggle Logic
+        function toggleSinglePad(element) {
+            const parent = element.parentElement;
+            const content = parent.querySelector('.pad-body');
+            const icon = parent.querySelector('.fa-chevron-down');
+            const isOpen = content.classList.contains('is-expanded');
+
+            if (!isOpen) {
+                content.classList.add('is-expanded');
+                icon.classList.add('rotate-icon');
+            } else {
+                content.classList.remove('is-expanded');
+                icon.classList.remove('rotate-icon');
+            }
+        }
+
+        // 🟢 Professional Pull-to-Refresh with Rotation
+        let startY = 0;
+        let pulling = false;
+        const refreshMoon = document.getElementById('pull-to-refresh');
+
+        window.addEventListener('touchstart', (e) => {
+            if (window.scrollY === 0) {
+                startY = e.touches[0].pageY;
+                pulling = true;
+            }
+        });
+
+        window.addEventListener('touchmove', (e) => {
+            if (!pulling) return;
+            const currentY = e.touches[0].pageY;
+            const diff = currentY - startY;
+
+            if (diff > 0 && window.scrollY === 0) {
+                // Moon niche aayega aur rotate hoga
+                const moveDist = Math.min(diff * 0.45, 130);
+                refreshMoon.style.top = `${moveDist - 80}px`;
+                refreshMoon.style.transform = `translateX(-50%) rotate(${diff * 2}deg)`;
+            }
+        });
+
+        window.addEventListener('touchend', (e) => {
+            const finalY = e.changedTouches[0].pageY;
+            const diff = finalY - startY;
+
+            if (diff > 160 && window.scrollY === 0) {
+                // Page Refresh Trigger
+                refreshMoon.style.top = '25px';
+                refreshMoon.innerHTML = '<i class="fa-solid fa-moon fa-spin"></i>'; // Spin during refresh
+                setTimeout(() => { location.reload(); }, 600);
+            } else {
+                // Wapas upar chala jayega
+                refreshMoon.style.top = '-100px';
+            }
+            pulling = false;
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+	<title>The Moon - Search</title>
+    <link rel="icon" type="image/x-icon" href="{% static 'TMimage1/Moon01.ico' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-green: #2ecc71; --moon-blue: #5FBDFF; --bg-dark: #000000; --moon-pink: #ff1493; }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg-dark); color: white; min-height: 100vh; overflow-x: hidden; }
+        
+        .bg-anim { position: fixed; inset: -20vmax; z-index: -1; background: radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%), radial-gradient(55vmax 55vmax at 80% 25%, #123030 0%, transparent 60%); animation: hue 28s linear infinite; }
+        @keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+        
+        header { position: relative; height: 160px; width: 100%; background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); background-size: cover; background-position: center; }
+        .header-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); }
+        .header-top { position: relative; z-index: 20; padding: 15px; }
+        .back-btn { background: rgba(0, 0, 0, 0.6); border: 1px solid var(--moon-green); color: var(--moon-green); width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        
+        .search-wrapper { position: absolute; bottom: -25px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 500px; z-index: 50; }
+        .search-input { width: 100%; padding: 14px 25px; border-radius: 50px; border: 2px solid var(--moon-green); background: #0f0c29; color: white; font-size: 1.1rem; outline: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8); text-align: center; }
+
+        .results-section { padding: 50px 20px 100px 20px; display: flex; flex-direction: column; align-items: center; }
+        .result-link { text-decoration: none; color: inherit; width: 100%; max-width: 500px; margin: 6px 0; position: relative; }
+        .result-card { display: flex; align-items: center; background: rgba(255, 255, 255, 0.05); padding: 12px 15px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); transition: 0.3s; }
+        
+        .result-img { width: 44px; height: 66px; border-radius: 30px; border: 1.5px solid var(--moon-blue); object-fit: cover; margin-right: 15px; flex-shrink: 0; }
+        .user-info b { font-size: 1rem; color: var(--moon-blue); display: block; }
+        .user-info span { font-size: 0.8rem; color: #aaa; }
+        
+        /* ❌ Cross Button for each ID */
+        .close-history { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: var(--moon-pink); padding: 10px; cursor: pointer; z-index: 100; font-size: 18px; }
+        
+        .history-header { width: 100%; max-width: 500px; display: flex; justify-content: space-between; margin-bottom: 15px; padding: 0 5px; }
+    </style>
+</head>
+<body>
+
+<div class="bg-anim"></div>
+
+<header>
+    <div class="header-overlay"></div>
+    <div class="header-top">
+        <button onclick="window.history.back()" class="back-btn"><i class="fa-solid fa-chevron-left"></i></button>
+    </div>
+    <div class="search-wrapper">
+        <input type="text" id="live-search-input" class="search-input" placeholder="Search Moon Orbit..." autocomplete="off">
+    </div>
+</header>
+
+<div id="history-container" class="results-section">
+    <div class="history-header" id="h-head" style="display: none;">
+        <span style="font-size: 12px; color: #888; font-weight: bold;">RECENT SEARCHES</span>
+        <span style="color:var(--moon-pink); cursor:pointer; font-size:11px;" onclick="clearAllHistory()">Clear All</span>
+    </div>
+    <div id="history-list" style="width: 100%; display: flex; flex-direction: column; align-items: center;"></div>
+</div>
+
+<div id="suggestions-box" class="results-section" style="display: none; padding-top: 50px;"></div>
+<div hidden>{% csrf_token %}</div>
+
+<script>
+const searchInput = document.getElementById('live-search-input');
+const suggestionsBox = document.getElementById('suggestions-box');
+const historyContainer = document.getElementById('history-container');
+const historyList = document.getElementById('history-list');
+const hHeader = document.getElementById('h-head');
+
+// 🟢 STEP 1: Current Login User ki ID lo (Django se)
+const LOGGED_IN_USER = "{{ request.session.user_id }}";
+
+// 🟢 STEP 2: Storage Key ko Unique banao
+const STORAGE_KEY = "moon_history_" + LOGGED_IN_USER;
+
+document.addEventListener('DOMContentLoaded', async function() {
+    await refreshSearchHistory();
+    loadHistory();
+});
+
+function getSearchHistory() {
+    try {
+        const history = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        return Array.isArray(history) ? history : [];
+    } catch (error) {
+        console.error('Could not read search history:', error);
+        return [];
+    }
+}
+
+async function refreshSearchHistory() {
+    const history = getSearchHistory();
+    if (!history.length) return;
+    try {
+        const response = await fetch('/sync_saved_accounts/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({ user_ids: history.map(user => user.id) })
+        });
+        const data = await response.json();
+        if (!response.ok || data.status !== 'success') {
+            throw new Error(data.message || 'Could not refresh search history.');
+        }
+        const previousUsers = new Map(history.map(user => [user.id, user]));
+        const refreshedHistory = data.accounts.map(user => {
+            const previous = previousUsers.get(user.previous_user_id) || {};
+            return {
+                id: user.user_id,
+                name: user.full_name,
+                pic: user.profile_picture || previous.pic || ''
+            };
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(
+            new Map(refreshedHistory.map(user => [user.id, user])).values()
+        )));
+    } catch (error) {
+        console.error('Could not refresh search history:', error);
+    }
+}
+
+function createResultCard(userId, fullName, profilePicture, onClick) {
+    const link = document.createElement('div');
+    link.className = 'result-link';
+    const card = document.createElement('div');
+    card.className = 'result-card';
+    card.addEventListener('click', onClick);
+    const image = document.createElement('img');
+    image.src = profilePicture || '/static/TMimage1/dd.png';
+    image.className = 'result-img';
+    image.onerror = () => { image.src = '/static/TMimage1/dd.png'; };
+    const userInfo = document.createElement('div');
+    userInfo.className = 'user-info';
+    const id = document.createElement('b');
+    id.textContent = `@${userId}`;
+    const name = document.createElement('span');
+    name.textContent = fullName || '';
+    userInfo.append(id, name);
+    card.append(image, userInfo);
+    link.appendChild(card);
+    return link;
+}
+
+// 🔍 LIVE SEARCH
+searchInput.addEventListener('input', function() {
+    const query = searchInput.value.trim();
+    if (query.length > 0) {
+        historyContainer.style.display = 'none';
+        suggestionsBox.style.display = 'flex';
+        fetch(`/live_search/?q=${encodeURIComponent(query)}`)
+            .then(res => res.json())
+            .then(data => {
+                suggestionsBox.replaceChildren();
+                if (data.results && data.results.length > 0) {
+                    data.results.forEach(user => {
+                        suggestionsBox.appendChild(createResultCard(
+                            user.user_id,
+                            user.full_name,
+                            user.profile_picture,
+                            () => saveAndGo(user.user_id, user.full_name, user.profile_picture)
+                        ));
+                    });
+                } else {
+                    const emptyMessage = document.createElement('div');
+                    emptyMessage.style.color = 'var(--moon-pink)';
+                    emptyMessage.textContent = 'No user found';
+                    suggestionsBox.appendChild(emptyMessage);
+                }
+            });
+    } else {
+        suggestionsBox.style.display = 'none';
+        historyContainer.style.display = 'flex';
+        loadHistory();
+    }
+});
+
+// 💾 SAVE & GO (Unique History logic)
+function saveAndGo(uId, name, pic) {
+    let history = getSearchHistory();
+    history = history.filter(u => u.id !== uId); // Duplicate remove
+    history.unshift({ id: uId, name: name, pic: pic }); // Naya top par
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, 10)));
+    
+    window.location.href = `/tm_profile/${encodeURIComponent(uId)}/`;
+}
+
+// 📂 LOAD HISTORY (Only for current user)
+function loadHistory() {
+    const history = getSearchHistory();
+    historyList.replaceChildren();
+    
+    if (history.length === 0) {
+        hHeader.style.display = 'none';
+        const emptyMessage = document.createElement('p');
+        emptyMessage.style.cssText = 'color:#444; margin-top:30px;';
+        emptyMessage.textContent = 'Orbit is clear';
+        historyList.appendChild(emptyMessage);
+        return;
+    }
+
+    hHeader.style.display = 'flex';
+    history.forEach((user, index) => {
+        const result = createResultCard(
+            user.id,
+            user.name,
+            user.pic,
+            () => { window.location.href = `/tm_profile/${encodeURIComponent(user.id)}/`; }
+        );
+        const remove = document.createElement('i');
+        remove.className = 'fa-solid fa-xmark close-history';
+        remove.addEventListener('click', event => removeOne(event, index));
+        result.appendChild(remove);
+        historyList.appendChild(result);
+    });
+}
+
+// ❌ REMOVE ONE
+function removeOne(event, index) {
+    event.stopPropagation();
+    let history = getSearchHistory();
+    history.splice(index, 1);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+    loadHistory();
+}
+
+// 🧹 CLEAR ALL
+function clearAllHistory() {
+    if(confirm("Clear your search history?")) {
+        localStorage.removeItem(STORAGE_KEY);
+        loadHistory();
+    }
+}
+</script>
+</body>
+</html>

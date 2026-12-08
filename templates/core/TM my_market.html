@@ -1,0 +1,237 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>Moon Market | @{{ me.user_id }}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue:#5FBDFF; --surface:#11151d; --muted:#9aa7b8; }
+        * { box-sizing:border-box; }
+        body { background:#05070b; color:#fff; font-family:'Plus Jakarta Sans',sans-serif; margin:0; padding:86px 0 24px; }
+        .market-header { position:fixed; top:0; left:0; right:0; height:70px; background:rgba(5,7,11,.88); backdrop-filter:blur(16px); display:flex; justify-content:space-between; align-items:center; padding:0 20px; z-index:900; border-bottom:1px solid #222b38; }
+        .market-header i { color:var(--moon-blue); cursor:pointer; font-size:19px; }
+        .market-header h2 { font-size:18px; letter-spacing:.5px; }
+        .product-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; padding:16px; }
+        .product-card { min-width:0; background:linear-gradient(145deg,#141a24,#0c0f15); padding:11px; border-radius:18px; border:1px solid #202a37; cursor:pointer; transition:transform .22s,border-color .22s,box-shadow .22s; animation:card-enter .45s both; }
+        .product-card:hover { transform:translateY(-4px); border-color:#397eb1; box-shadow:0 10px 28px #0008; }
+        .product-img { width:100%; height:140px; object-fit:cover; border-radius:12px; background:#090c12; }
+        .product-card h3 { font-size:14px; margin:10px 2px 6px; overflow-wrap:anywhere; }
+        .product-price { color:var(--moon-blue); font-weight:800; margin:0 2px 4px; }
+        .empty-market { grid-column:1/-1; text-align:center; color:#8190a3; padding:64px 20px; }
+        .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.78); backdrop-filter:blur(9px); z-index:2000; padding:18px; align-items:center; justify-content:center; }
+        .modal-overlay.open { display:flex; animation:fade-in .2s ease-out; }
+        .modal-content { width:100%; max-width:440px; max-height:min(88dvh,850px); overflow:auto; background:linear-gradient(150deg,#171e29,#0a0d13 75%); padding:20px; border:1px solid #29394c; border-radius:24px; box-shadow:0 24px 80px #000b; animation:modal-enter .34s cubic-bezier(.2,.8,.2,1) both; }
+        .details-content { text-align:center; }
+        .modal-close { float:right; border:0; color:#9aa7b8; background:#252c37; width:34px; height:34px; border-radius:50%; cursor:pointer; }
+        .detail-img { width:100%; height:210px; border-radius:17px; object-fit:cover; background:#080a0f; }
+        .modal-content h2 { margin:12px 0 8px; }
+        .detail-description { color:#abb6c5; line-height:1.55; font-size:14px; white-space:pre-wrap; }
+        .detail-price { color:var(--moon-blue); font-weight:900; font-size:21px; }
+        .seller-contact { display:block; margin:10px 0; color:#d5e9fb; font-size:13px; overflow-wrap:anywhere; }
+        .seller-contact a { color:var(--moon-blue); }
+        .primary-button { width:100%; border:0; border-radius:15px; padding:14px; margin-top:12px; color:#07111b; font-size:14px; font-weight:900; background:linear-gradient(110deg,#5FBDFF,#b5e7ff); box-shadow:0 8px 26px #5fbdff35; cursor:pointer; transition:transform .2s,box-shadow .2s; }
+        .primary-button:hover { transform:translateY(-2px); box-shadow:0 12px 30px #5fbdff55; }
+        .primary-button:disabled { opacity:.55; cursor:wait; }
+        .checkout-content { padding:21px; }
+        .checkout-heading { display:flex; align-items:center; gap:12px; margin:0 0 8px; }
+        .checkout-heading .orbit-icon { color:var(--moon-blue); font-size:23px; animation:orbit 5s linear infinite; }
+        .checkout-subtitle { color:var(--muted); font-size:12px; line-height:1.5; margin:0 0 17px; }
+        .checkout-product { display:flex; align-items:center; gap:12px; padding:10px; margin-bottom:15px; border:1px solid #263449; border-radius:15px; background:#0b1018; }
+        .checkout-product img { width:50px; height:50px; border-radius:10px; object-fit:cover; }
+        .checkout-product-copy { min-width:0; flex:1; }
+        .checkout-product-copy strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .checkout-product-copy span { color:var(--moon-blue); font-size:13px; font-weight:800; }
+        .form-section-title { display:flex; align-items:center; gap:8px; color:#d5e9fb; font-weight:800; font-size:13px; margin:18px 0 7px; }
+        .form-section-title i { color:var(--moon-blue); }
+        .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:0 11px; }
+        .field { min-width:0; }
+        .field.full { grid-column:1/-1; }
+        .field label { display:block; color:#bdc8d6; font-size:11px; margin:10px 0 5px; }
+        .field input,.field textarea,.field select { width:100%; border:1px solid #283343; border-radius:12px; padding:11px 12px; color:#fff; background:#0b1017; outline:none; font:inherit; font-size:13px; transition:border-color .2s,box-shadow .2s; }
+        .field input:focus,.field textarea:focus,.field select:focus { border-color:var(--moon-blue); box-shadow:0 0 0 3px #5fbdff20; }
+        .field textarea { min-height:68px; resize:vertical; }
+        .optional-note { color:#8090a3; font-weight:400; }
+        .alternate-toggle { display:flex; align-items:flex-start; gap:10px; margin:17px 0 4px; color:#c7d1de; font-size:12px; line-height:1.45; cursor:pointer; }
+        .alternate-toggle input { accent-color:var(--moon-blue); margin-top:2px; }
+        #alternateFields { display:none; padding:0 12px 12px; border:1px solid #263449; border-radius:15px; background:#0c1119; animation:fade-in .22s ease-out; }
+        #alternateFields.visible { display:block; }
+        .safe-note { display:flex; gap:9px; color:#a9c5d8; background:#101a24; border:1px solid #243b4c; border-radius:13px; padding:11px; margin-top:14px; font-size:11px; line-height:1.5; }
+        .safe-note i { color:#74d7ad; margin-top:2px; }
+        #checkoutError { min-height:18px; color:#ff8585; font-size:12px; margin:8px 0 0; }
+        .cancel-button { width:100%; padding:11px; border:0; color:#aab5c2; background:transparent; cursor:pointer; }
+        @keyframes modal-enter { from { opacity:0; transform:translateY(22px) scale(.96); } to { opacity:1; transform:translateY(0) scale(1); } }
+        @keyframes fade-in { from { opacity:0; } to { opacity:1; } }
+        @keyframes card-enter { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes orbit { to { transform:rotate(360deg); } }
+        @media(max-width:360px) { .product-grid { gap:9px; padding:11px; } .product-img { height:115px; } .checkout-content { padding:16px; } }
+    </style>
+</head>
+<body>
+    <header class="market-header">
+        <i class="fa-solid fa-arrow-left" onclick="window.location.href='/tm_profile/'" aria-label="Back to profile"></i>
+        <h2>Moon Market</h2>
+        <i class="fa-solid fa-bag-shopping" onclick="window.location.href='{% url 'order_history' %}'" aria-label="My orders"></i>
+    </header>
+
+    <main class="product-grid">
+        {% for p in items %}
+            <article class="product-card" onclick="openDetails('{{ p.id }}', '{% if p.image %}{{ p.image.url|escapejs }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}', '{{ p.name|escapejs }}', '{{ p.description|escapejs }}', '{{ p.price }}', '{{ p.seller_contact_phone|escapejs }}')">
+                <img src="{% if p.image %}{{ p.image.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" class="product-img" alt="{{ p.name }}">
+                <h3>{{ p.name }}</h3>
+                <p class="product-price">₹{{ p.price }}</p>
+            </article>
+        {% empty %}
+            <div class="empty-market"><i class="fa-solid fa-moon" style="font-size:35px;color:#5FBDFF;"></i><p>No products are available yet.</p></div>
+        {% endfor %}
+    </main>
+
+    <div class="modal-overlay" id="detailsModal" onclick="closeOnBackdrop(event, 'detailsModal')">
+        <section class="modal-content details-content" role="dialog" aria-modal="true" aria-labelledby="dName">
+            <button type="button" class="modal-close" onclick="closeModal('detailsModal')" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+            <img id="dImg" class="detail-img" src="" alt="">
+            <h2 id="dName"></h2>
+            <p id="dDesc" class="detail-description"></p>
+            <p id="dPrice" class="detail-price"></p>
+            <p id="dSellerContact" class="seller-contact"></p>
+            <button id="placeOrderButton" class="primary-button" type="button" onclick="openCheckout()"><i class="fa-solid fa-arrow-right"></i> CONTINUE TO DELIVERY</button>
+            <button class="cancel-button" type="button" onclick="closeModal('detailsModal')">Close</button>
+        </section>
+    </div>
+
+    <div class="modal-overlay" id="checkoutModal" onclick="closeOnBackdrop(event, 'checkoutModal')">
+        <section class="modal-content checkout-content" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+            <button type="button" class="modal-close" onclick="closeModal('checkoutModal')" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+            <h2 class="checkout-heading" id="checkoutTitle"><i class="fa-solid fa-moon orbit-icon"></i> Safe delivery details</h2>
+            <p class="checkout-subtitle">Tell us who should receive the package and where to deliver it.</p>
+            <div class="checkout-product">
+                <img id="checkoutImg" src="" alt="">
+                <div class="checkout-product-copy"><strong id="checkoutName"></strong><span id="checkoutPrice"></span></div>
+            </div>
+            <form id="checkoutForm" onsubmit="submitOrder(event)">
+                <div class="form-section-title"><i class="fa-solid fa-user-check"></i> Primary receiver</div>
+                <div class="form-grid">
+                    <div class="field"><label for="receiverName">Receiver full name *</label><input id="receiverName" name="receiver_name" maxlength="100" required autocomplete="name" value="{{ me.first_name|default:'' }}"></div>
+                    <div class="field"><label for="receiverPhone">Phone for delivery *</label><input id="receiverPhone" name="receiver_phone" type="tel" maxlength="20" required autocomplete="tel" pattern="[0-9+() -]{7,20}" value="{{ me.phone_number|default:'' }}"></div>
+                    <div class="field full"><label for="deliveryAddress">House / street / area *</label><textarea id="deliveryAddress" name="delivery_address" maxlength="1000" required autocomplete="street-address">{{ me.address_line_1|default:'' }}</textarea></div>
+                    <div class="field"><label for="deliveryCity">City *</label><input id="deliveryCity" name="city" maxlength="100" required autocomplete="address-level2" value="{{ me.city|default:'' }}"></div>
+                    <div class="field"><label for="deliveryState">State *</label><input id="deliveryState" name="state" maxlength="100" required autocomplete="address-level1"></div>
+                    <div class="field"><label for="postalCode">PIN / postal code *</label><input id="postalCode" name="postal_code" maxlength="12" required autocomplete="postal-code" pattern="[A-Za-z0-9 -]{4,12}" value="{{ me.zip_code|default:'' }}"></div>
+                    <div class="field"><label for="deliveryLandmark">Landmark <span class="optional-note">(optional)</span></label><input id="deliveryLandmark" name="landmark" maxlength="200" placeholder="Nearby landmark"></div>
+                </div>
+
+                <label class="alternate-toggle"><input id="alternateReceiverToggle" type="checkbox" onchange="toggleAlternateReceiver()"><span>Receiver might be away. Add an authorized person who can collect the package.</span></label>
+                <div id="alternateFields">
+                    <div class="form-section-title"><i class="fa-solid fa-people-arrows-left-right"></i> Alternate collector</div>
+                    <div class="form-grid">
+                        <div class="field"><label for="alternateName">Collector full name *</label><input id="alternateName" name="alternate_receiver_name" maxlength="100"></div>
+                        <div class="field"><label for="alternatePhone">Collector phone *</label><input id="alternatePhone" name="alternate_receiver_phone" type="tel" maxlength="20" pattern="[0-9+() -]{7,20}"></div>
+                        <div class="field full"><label for="alternateRelationship">Relationship to receiver *</label><input id="alternateRelationship" name="alternate_receiver_relationship" maxlength="60" placeholder="e.g. family member, colleague"></div>
+                    </div>
+                </div>
+
+                <div class="field"><label for="deliveryInstructions">Safe handover / delivery instructions <span class="optional-note">(optional)</span></label><textarea id="deliveryInstructions" name="delivery_instructions" maxlength="1000" placeholder="For example: call on arrival or hand over to the named alternate collector."></textarea></div>
+                <div class="safe-note"><i class="fa-solid fa-shield-halved"></i><span>Only provide delivery contact and address details. Never enter an OTP, password, card number, or government ID here. The courier may call to verify the handover.</span></div>
+                <p id="checkoutError" role="alert" aria-live="polite"></p>
+                <button id="confirmOrderButton" class="primary-button" type="submit"><i class="fa-solid fa-lock"></i> PLACE SECURE ORDER</button>
+                <button class="cancel-button" type="button" onclick="closeModal('checkoutModal')">Cancel</button>
+            </form>
+        </section>
+    </div>
+
+    <script>
+        let selectedProduct = null;
+        const detailsModal = document.getElementById('detailsModal');
+        const checkoutModal = document.getElementById('checkoutModal');
+
+        function openDetails(id, img, name, desc, price, sellerPhone) {
+            selectedProduct = { id, img, name, price };
+            document.getElementById('dImg').src = img;
+            document.getElementById('dImg').alt = name;
+            document.getElementById('dName').textContent = name;
+            document.getElementById('dDesc').textContent = desc;
+            document.getElementById('dPrice').textContent = `₹${price}`;
+            const contact = document.getElementById('dSellerContact');
+            contact.replaceChildren();
+            if (sellerPhone) {
+                const link = document.createElement('a');
+                link.href = `tel:${sellerPhone.replace(/[^\d+]/g, '')}`;
+                link.textContent = `Call seller: ${sellerPhone}`;
+                contact.append(link);
+            } else {
+                contact.textContent = 'Seller contact is not available for this product.';
+            }
+            detailsModal.classList.add('open');
+        }
+
+        function openCheckout() {
+            if (!selectedProduct) return;
+            closeModal('detailsModal');
+            document.getElementById('checkoutImg').src = selectedProduct.img;
+            document.getElementById('checkoutImg').alt = selectedProduct.name;
+            document.getElementById('checkoutName').textContent = selectedProduct.name;
+            document.getElementById('checkoutPrice').textContent = `₹${selectedProduct.price}`;
+            document.getElementById('checkoutError').textContent = '';
+            checkoutModal.classList.add('open');
+        }
+
+        function toggleAlternateReceiver() {
+            const enabled = document.getElementById('alternateReceiverToggle').checked;
+            const fields = document.getElementById('alternateFields');
+            fields.classList.toggle('visible', enabled);
+            ['alternateName', 'alternatePhone', 'alternateRelationship'].forEach(id => {
+                document.getElementById(id).required = enabled;
+            });
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('open');
+        }
+
+        function closeOnBackdrop(event, id) {
+            if (event.target.id === id) closeModal(id);
+        }
+
+        async function submitOrder(event) {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const button = document.getElementById('confirmOrderButton');
+            const error = document.getElementById('checkoutError');
+            if (!selectedProduct) {
+                error.textContent = 'Select a product before placing an order.';
+                return;
+            }
+            if (!form.reportValidity()) return;
+
+            const orderDetails = Object.fromEntries(new FormData(form).entries());
+            button.disabled = true;
+            error.textContent = '';
+            try {
+                const response = await fetch('{% url "place_order" %}', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ product_id: selectedProduct.id, ...orderDetails })
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== 'success') {
+                    throw new Error(result.message || 'Could not place your order.');
+                }
+                closeModal('checkoutModal');
+                form.reset();
+                toggleAlternateReceiver();
+                alert('Order placed! Your delivery details are saved securely with the order.');
+            } catch (requestError) {
+                error.textContent = requestError.message || 'Could not place your order.';
+            } finally {
+                button.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

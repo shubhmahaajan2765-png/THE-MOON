@@ -1,0 +1,147 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>Moon Support - Help Center</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --moon-purple: #2F0D66; --glass: rgba(255,255,255,0.05); }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: #000; color: white; min-height: 100vh; overflow-x: hidden; }
+
+        .bg-anim { position: fixed; inset: 0; background: radial-gradient(circle at top right, #1a0b2e, #000); z-index: -1; }
+
+        header {
+            height: 70px; display: flex; align-items: center; padding: 0 20px;
+            background: rgba(0,0,0,0.8); border-bottom: 1px solid #222;
+        }
+
+        .container { padding: 25px; max-width: 500px; margin: 0 auto; }
+
+        .help-card {
+            background: var(--glass); border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 25px; padding: 20px; margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        h2 { color: var(--moon-blue); margin-bottom: 15px; font-size: 1.2rem; }
+
+        /* Form Styling */
+        .input-group { margin-bottom: 15px; }
+        label { display: block; font-size: 12px; color: #888; margin-bottom: 5px; margin-left: 5px; }
+        input, textarea {
+            width: 100%; background: #111; border: 1px solid #333;
+            border-radius: 15px; padding: 12px 15px; color: white; outline: none;
+            transition: 0.3s;
+        }
+        input:focus, textarea:focus { border-color: var(--moon-blue); box-shadow: 0 0 10px rgba(95, 189, 255, 0.2); }
+
+        .send-btn {
+            width: 100%; background: linear-gradient(45deg, var(--moon-blue), var(--moon-purple));
+            border: none; padding: 14px; border-radius: 15px; color: white;
+            font-weight: bold; cursor: pointer; transition: 0.3s;
+        }
+        .send-btn:active { transform: scale(0.95); }
+
+        /* Quick Links */
+        .quick-link {
+            display: flex; align-items: center; justify-content: space-between;
+            background: rgba(255,255,255,0.03); padding: 15px;
+            border-radius: 18px; text-decoration: none; color: white; margin-bottom: 10px;
+            border: 1px solid #111;
+        }
+        .quick-link i { color: var(--moon-blue); }
+
+        /* Success Message Overlay */
+        #successPopup {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+            z-index: 1000; align-items: center; justify-content: center; text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-anim"></div>
+
+    <header>
+        <i class="fa-solid fa-chevron-left" onclick="window.history.back()" style="font-size: 20px; color: var(--moon-blue); cursor: pointer;"></i>
+        <b style="flex: 1; text-align: center; font-size: 18px; letter-spacing: 1px;">MOON BASE HELP</b>
+        <div style="width: 20px;"></div>
+    </header>
+
+    <div class="container">
+        <div class="help-card">
+            <h2>Signal Base (Report Issue)</h2>
+            <div class="input-group">
+                <label>Issue Title</label>
+                <input type="text" id="helpTitle" placeholder="E.g. Chat not working, Login issue...">
+            </div>
+            <div class="input-group">
+                <label>Describe your problem</label>
+                <textarea id="helpIssue" rows="4" placeholder="Tell us what happened..."></textarea>
+            </div>
+            <button class="send-btn" onclick="sendSignal()">SEND SIGNAL</button>
+        </div>
+
+        <h3 style="margin: 25px 0 15px; font-size: 14px; color: #555; letter-spacing: 2px;">SECURITY TOOLS</h3>
+        
+        <a href="/reset_password/" class="quick-link">
+            <span><i class="fa-solid fa-key" style="margin-right: 15px;"></i> Reset Password</span>
+            <i class="fa-solid fa-chevron-right"></i>
+        </a>
+
+        <a href="/privacy/" class="quick-link">
+            <span><i class="fa-solid fa-shield-halved" style="margin-right: 15px;"></i> Privacy Settings</span>
+            <i class="fa-solid fa-chevron-right"></i>
+        </a>
+
+        <div class="help-card" style="margin-top: 30px; border-style: dashed; border-color: #333;">
+            <h2 style="font-size: 14px;"><i class="fa-solid fa-circle-info"></i> Moon Safety Tip</h2>
+            <p style="font-size: 12px; color: #888; line-height: 1.6;">
+                Never share your password or OTP with anyone. The Moon Team will never ask for your login credentials in chat.
+            </p>
+        </div>
+    </div>
+
+    <div id="successPopup">
+        <div style="padding: 30px;">
+            <i class="fa-solid fa-circle-check" style="font-size: 60px; color: var(--moon-blue); margin-bottom: 20px;"></i>
+            <h1 id="popMsg">Received!</h1>
+            <p style="color: #666; margin-top: 10px;">Our Moon Mates are looking into it.</p>
+            <button class="send-btn" style="margin-top: 30px; width: 150px;" onclick="location.reload()">OK</button>
+        </div>
+    </div>
+
+    <script>
+        function sendSignal() {
+            const title = document.getElementById('helpTitle').value.trim();
+            const issue = document.getElementById('helpIssue').value.trim();
+
+            if(!title || !issue) {
+                alert("Please fill all details to reach base!");
+                return;
+            }
+
+            // AJAX call to send data
+            fetch(window.location.href, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ 'title': title, 'issue': issue })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    document.getElementById('popMsg').innerText = data.message;
+                    document.getElementById('successPopup').style.display = 'flex';
+                }
+            });
+        }
+    </script>
+</body>
+</html>

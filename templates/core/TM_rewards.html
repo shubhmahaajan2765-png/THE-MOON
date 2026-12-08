@@ -1,0 +1,223 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Ⲙ∞Ꮑ Orbit - Rewards</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { 
+            --m-gold: #FFD700; 
+            --m-blue: #5FBDFF; 
+            --m-purple: #BF55EC;
+            --m-green: #2ecc71;
+            --m-orange: #e67e22;
+            --m-red: #e74c3c;
+            --star-glow-color: var(--m-blue);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { background: #000; color: #fff; font-family: sans-serif; min-height: 100vh; padding-bottom: 50px; overflow-x: hidden; }
+
+        header { display: flex; align-items: center; gap: 15px; padding: 20px; border-bottom: 1px solid #111; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 100; }
+        .back-btn { font-size: 20px; color: var(--m-blue); cursor: pointer; }
+
+        /* 🌌 SVG Star Universe Layout */
+        .star-universe { display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 40px 0; position: relative; }
+        
+        .star-wrapper {
+            position: relative; width: 120px; height: 120px;
+            filter: drop-shadow(0 0 15px var(--star-glow-color));
+            transition: filter 0.3s ease;
+            animation: pulseGlow 2s infinite alternate, spinOrbit 40s linear infinite;
+        }
+
+        .star-bg-frame { position: absolute; inset: 0; fill: none; stroke: #222; stroke-width: 2; }
+        .star-fill-layer { position: absolute; inset: 0; fill: var(--star-glow-color); transition: fill 0.3s ease; clip-path: inset(100% 0% 0% 0%); }
+
+        /* 🚨 Milestone Pulse Shock Flash Animation */
+        .star-wrapper.flash-trigger { animation: burstShock 0.25s ease-out !important; }
+
+        @keyframes burstShock {
+            0% { transform: scale(1); filter: drop-shadow(0 0 40px #fff) brightness(2); }
+            50% { transform: scale(1.18); filter: drop-shadow(0 0 60px var(--star-glow-color)) brightness(1.5); }
+            100% { transform: scale(1); filter: drop-shadow(0 0 20px var(--star-glow-color)); }
+        }
+
+        @keyframes pulseGlow { from { transform: scale(1); } to { transform: scale(1.04); } }
+        @keyframes spinOrbit { 100% { transform: rotate(360deg); } }
+
+        /* Counter Value text rendering */
+        .star-counter { font-size: 3.5rem; font-weight: 900; color: #fff; margin-top: 25px; font-family: monospace; text-shadow: 0 0 15px var(--star-glow-color); }
+
+        /* 📊 Dynamic Horizontal Progress Bar */
+        .progress-box { width: 88%; max-width: 400px; background: #0c0c0c; height: 14px; border-radius: 10px; margin: 20px auto; overflow: hidden; border: 1px solid #222; }
+        .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--m-blue), var(--m-gold)); box-shadow: 0 0 15px var(--m-gold); border-radius: 10px; }
+
+        /* 🎁 10 Rewards Action Trigger Card */
+        .reward-unlocked-panel {
+            width: 90%; max-width: 420px; margin: 30px auto 0;
+            background: linear-gradient(145deg, rgba(255, 215, 0, 0.05), rgba(0,0,0,0.5)); 
+            border: 2px dashed var(--m-gold); border-radius: 25px; padding: 25px; text-align: center;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.1); display: none;
+            animation: panelFadeIn 0.6s ease-out;
+        }
+        @keyframes panelFadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+        .reward-badge { font-size: 3.5rem; color: var(--m-gold); margin-bottom: 12px; filter: drop-shadow(0 0 10px var(--m-gold)); }
+
+        .claim-btn {
+            background: linear-gradient(135deg, var(--m-gold), #ffaa00); color: #000; border: none; padding: 16px;
+            font-weight: 900; border-radius: 18px; width: 100%; font-size: 1.1rem; letter-spacing: 1px;
+            cursor: pointer; margin-top: 20px; box-shadow: 0 0 15px rgba(255, 215, 0, 0.4); transition: 0.2s;
+        }
+        .claim-btn:active { transform: scale(0.97); }
+
+        .info-card { width: 90%; max-width: 400px; background: #070707; border: 1px solid #161616; padding: 18px; border-radius: 20px; font-size: 13px; color: #aaa; text-align: center; line-height: 1.6; margin: 25px auto 0; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <i class="fa-solid fa-chevron-left back-btn" onclick="history.back()"></i>
+        <h2 style="font-size: 1.3rem; letter-spacing: 1px; font-weight: 900; color: var(--m-blue);">Ⲙ∞Ꮑ ORBIT REWARDS</h2>
+    </header>
+
+    <div class="star-universe">
+        
+        <div class="star-wrapper" id="starContainer">
+            <svg viewBox="0 0 24 24" style="width: 100%; height: 100%;">
+                <path class="star-bg-frame" d="M12 .587l3.668 7.431 8.2 1.192-5.934 5.784 1.4 8.168L12 18.896l-7.334 3.857 1.4-8.168L.132 9.21l8.2-1.192z"/>
+                <path class="star-fill-layer" id="starLiquid" d="M12 .587l3.668 7.431 8.2 1.192-5.934 5.784 1.4 8.168L12 18.896l-7.334 3.857 1.4-8.168L.132 9.21l8.2-1.192z"/>
+            </svg>
+        </div>
+
+        <div class="star-counter" id="starVal">0</div>
+        <div style="font-size: 11px; color: var(--m-blue); margin-top: 8px; letter-spacing: 1px; font-weight: bold;">SAWAAL SAHI KIYE COUNTER</div>
+        
+        <div class="progress-box">
+            <div class="progress-fill" id="barFill"></div>
+        </div>
+        
+        <div style="font-size: 13px; color: var(--m-blue); font-weight: bold; margin-top: 5px; letter-spacing: 0.5px;" id="targetTxt">Target Progress: 0 / 5000 Sawaal</div>
+    </div>
+
+    <div class="reward-unlocked-panel" id="rewardPanel">
+        <div class="reward-badge"><i class="fa-solid fa-gift"></i></div>
+        <h3 style="color: var(--m-gold); letter-spacing: 1px; font-weight: 900;">{{ rewards_count }} REWARDS UNLOCKED!</h3>
+        <p style="font-size: 13px; color: #ccc; margin-top: 8px; line-height: 1.4;">Congratulations! You have completed the ultimate 5000 correct answers goal inside the moon matrix.</p>
+        
+        <button class="claim-btn" onclick="initiateClaimRequest()">CLAIM REWARD VIA GMAIL 🚀</button>
+    </div>
+
+    <div class="info-card">
+        <i class="fa-solid fa-circle-info" style="color: var(--m-blue); margin-bottom: 6px; font-size: 16px;"></i><br>
+        To get your reward, mail your Gmail scanner into the network interface. We will verify your unique session answers logs and transmit your 10 Reward packages straight into your system address!
+    </div>
+
+<script>
+        window.onload = function() {
+            // Backend se aaya hua raw count
+            const targetQuestions = parseInt("{{ correct_count }}") || 0; 
+            const starCounterElement = document.getElementById('starVal');
+            const barFillElement = document.getElementById('barFill');
+            const targetTxtElement = document.getElementById('targetTxt');
+            const starLiquid = document.getElementById('starLiquid');
+            const starContainer = document.getElementById('starContainer');
+            
+            let currentQuestions = 0;
+            const duration = 2200; // Animation total time
+            const startTime = performance.now();
+
+            const colorPalette = ['#5FBDFF', '#BF55EC', '#2ecc71', '#e67e22', '#e74c3c', '#FFD700'];
+
+            function animateQuestions(timestamp) {
+                const runtime = timestamp - startTime;
+                const progress = Math.min(runtime / duration, 1); 
+
+                let nextValue = Math.floor(progress * targetQuestions);
+                
+                if (nextValue > currentQuestions) {
+                    currentQuestions = nextValue;
+                    
+                    // Counter numbers screen par badhenge
+                    starCounterElement.innerText = currentQuestions;
+                    
+                    // 🌟 STAR LIQUID FILL LOGIC (0 to 100%)
+                    let starPercent = Math.min((currentQuestions / 5000) * 100, 100);
+                    starLiquid.style.clipPath = `inset(${100 - starPercent}% 0% 0% 0%)`;
+                    
+                    // 🚨 PROGRESS LINE FIX: Agar points kam hain toh bhi progress bar min 2% dikhega taaki pta chale line shuru hui h
+                    let barPercent = Math.min((currentQuestions / 5000) * 100, 100);
+                    if (currentQuestions > 0 && barPercent < 2) {
+                        barPercent = 2; // Hardcoded minimum start line fallback
+                    }
+                    
+                    // Line ko width assign karna (Strict ID Target)
+                    if(barFillElement) {
+                        barFillElement.style.width = barPercent + "%";
+                    }
+                    
+                    targetTxtElement.innerText = `Target Progress: ${currentQuestions} / 5000 Sawaal`;
+
+                    // COLOR SHIFT LOGIC (Har 100 sawaal par wave explosion)
+                    if (currentQuestions % 100 === 0) {
+                        let milestone = Math.floor(currentQuestions / 100);
+                        let activeColor = colorPalette[milestone % colorPalette.length];
+                        document.documentElement.style.setProperty('--star-glow-color', activeColor);
+                        
+                        starContainer.classList.add('flash-trigger');
+                        setTimeout(() => { starContainer.classList.remove('flash-trigger'); }, 200);
+                    }
+                }
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateQuestions);
+                } else {
+                    // Animation khatam hone par final lock status
+                    starCounterElement.innerText = targetQuestions;
+                    let finalPercent = Math.min((targetQuestions / 5000) * 100, 100);
+                    
+                    starLiquid.style.clipPath = `inset(${100 - finalPercent}% 0% 0% 0%)`;
+                    
+                    if(barFillElement) {
+                        barFillElement.style.width = (targetQuestions > 0 && finalPercent < 2 ? 2 : finalPercent) + "%";
+                    }
+                    targetTxtElement.innerText = `Target Progress: ${targetQuestions} / 5000 Sawaal`;
+                    
+                    if(targetQuestions >= 5000) {
+                        document.documentElement.style.setProperty('--star-glow-color', '#FFD700');
+                        document.getElementById('rewardPanel').style.display = 'block';
+                    }
+                }
+            }
+
+            if (targetQuestions > 0) {
+                requestAnimationFrame(animateQuestions);
+            } else {
+                starCounterElement.innerText = "0";
+                starLiquid.style.clipPath = `inset(100% 0% 0% 0%)`;
+                if(barFillElement) barFillElement.style.width = "0%";
+                targetTxtElement.innerText = "Target Progress: 0 / 5000 Sawaal";
+            }
+        };
+
+        function initiateClaimRequest() {
+            fetch('/claim_reward_api/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    alert("Gmail Scanner Request Transmitted! Admin will audit and send reward to your channel shortly. 🌕✨");
+                } else {
+                    alert("System Block: " + data.message);
+                }
+            });
+        }
+    </script>
+</body>
+</html>

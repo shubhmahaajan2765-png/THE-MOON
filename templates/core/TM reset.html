@@ -1,0 +1,215 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>The Moon - Reset Password</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/css/bootstrap.min.css" />
+    <link rel="icon" type="image/x-icon" href="{% static 'TMimage1/Moon01.ico' %}">
+    <style>
+        /* --- Background & Animation (Original Theme) --- */
+        body {
+            margin: 0; padding: 0; background: black; color: white;
+            font-family: 'Roboto', sans-serif; height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden;
+        }
+
+        .bg-anim {
+            position: fixed; inset: -20vmax; z-index: -1;
+            background: radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%),
+                        radial-gradient(55vmax 55vmax at 80% 25%, #123030 0%, transparent 60%);
+            animation: hue 28s linear infinite;
+        }
+        @keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+
+        .stars {
+            position: absolute; width: 100%; height: 200%;
+            background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat;
+            animation: moveStars 100s linear infinite; z-index: 0;
+        }
+        @keyframes moveStars { from { transform: translate(0, 0); } to { transform: translate(-500px, -500px); } }
+
+        /* --- Reset Card Design --- */
+        .reset-card {
+            position: relative; width: 450px; padding: 40px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(127, 255, 212, 0.3);
+            border-radius: 20px; backdrop-filter: blur(20px);
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
+            z-index: 10; text-align: center;
+        }
+
+        h2 { color: #7fffd4; font-family: 'Algerian', sans-serif; margin-bottom: 30px; font-size: 2rem; }
+
+        .form-control {
+            background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.4);
+            color: white; border-radius: 10px; padding: 12px;
+        }
+        .form-control:focus { background: rgba(255, 255, 255, 0.15); color: white; border-color: #7fffd4; }
+
+        .btn-reset {
+            width: 100%; padding: 12px; background: #7fffd4; color: black;
+            border: none; border-radius: 10px; font-weight: bold;
+            transition: 0.3s; cursor: pointer;
+        }
+        .btn-reset:hover { background: white; transform: scale(1.05); }
+
+        .input-error { color: #ff4c4c; font-size: 13px; display: none; margin-top: 5px; }
+        .hidden { display: none; }
+        
+        /* Masked Box Style */
+        .masked-box { 
+            background: rgba(127, 255, 212, 0.1); 
+            padding: 20px; 
+            border-radius: 15px; 
+            margin-bottom: 20px; 
+            border: 1px dashed #7fffd4; 
+        }
+        .masked-box i { font-size: 35px; color: #7fffd4; margin-bottom: 10px; }
+		
+		/* ✅ Back Button Styling */
+        .back-container { position: absolute; top: 20px; left: 20px; z-index: 30; }
+        .back-btn {
+            background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #5FBDFF; width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; backdrop-filter: blur(5px); font-size: 18px; transition: 0.3s;
+        }
+        .back-btn:hover { background: #5FBDFF; color: black; box-shadow: 0 0 15px rgba(95, 189, 255, 0.5); transform: scale(1.1); }
+    </style>
+</head>
+<body>
+    <div class="bg-anim"></div>
+    <div class="stars"></div>
+
+    <div class="reset-card">
+        <h2>RESET PASSWORD</h2>
+        
+        <div id="step1">
+            <p>Enter your User ID</p>
+            <input type="text" id="userId" class="form-control" placeholder="Username / ID">
+            <div id="idError" class="input-error">Could not check ID. Please try again.</div>
+        </div>
+
+        <div id="step2" class="hidden">
+            <div class="masked-box">
+                <i id="methodIcon" class="fa fa-envelope-open"></i><br>
+                <span id="userMaskedInfo"></span>
+            </div>
+            <p id="methodText" class="small">Click Next to send OTP.</p>
+        </div>
+
+        <div id="step3" class="hidden">
+            <p>Verification code sent!</p>
+            <input type="text" id="otpValue" class="form-control text-center" placeholder="6-Digit OTP" maxlength="6" style="letter-spacing: 5px;">
+            <div id="otpError" class="input-error"></div>
+        </div>
+
+        <div id="step4" class="hidden">
+            <p>Set your new password</p>
+            <input type="password" id="newPassword" class="form-control mb-2" placeholder="New Password">
+            <input type="password" id="confirmPassword" class="form-control" placeholder="Confirm Password">
+            <div id="finalError" class="input-error">Passwords mismatch or too short!</div>
+        </div>
+
+        <button class="btn-reset mt-3" id="nextBtn">Continue</button>
+        <a href="/" class="back-link" style="color:#ccc; display:block; margin-top:20px; font-size:0.8rem;">Back to Login</a>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        const csrftoken = "{{ csrf_token }}";
+        let currentStep = 1;
+        let recoveryMethod = 'email'; // Default
+
+        $("#nextBtn").click(function() {
+            $(".input-error").hide();
+            const uId = $("#userId").val().trim();
+
+            const sendAjax = (data, successCb, errorCb) => {
+                $.ajax({
+                    url: '/reset_password/', type: 'POST',
+                    data: JSON.stringify(data), contentType: 'application/json',
+                    headers: { 'X-CSRFToken': csrftoken },
+                    success: successCb,
+                    error: errorCb
+                });
+            };
+
+            if (currentStep === 1) {
+                if(!uId) { $("#idError").text("Enter User ID").show(); return; }
+                sendAjax({ action: 'check_id', user_id: uId }, 
+                    (r) => { 
+                        // Backend decides logic: if email exists, use it, else phone
+                        if(r.method === 'email') {
+                            $("#methodIcon").attr('class', 'fa fa-envelope-open');
+                            $("#userMaskedInfo").text(r.masked_email);
+                            $("#methodText").text("An OTP will be sent to your email.");
+                            recoveryMethod = 'email';
+                        } else {
+                            $("#methodIcon").attr('class', 'fa fa-mobile-alt');
+                            $("#userMaskedInfo").text(r.masked_phone);
+                            $("#methodText").text("An OTP will be sent via SMS.");
+                            recoveryMethod = 'sms';
+                        }
+                        $("#step1").hide(); 
+                        $("#step2").removeClass('hidden').show(); 
+                        currentStep = 2; 
+                    },
+                    (res) => {
+                        const message = res.responseJSON && res.responseJSON.message;
+                        $("#idError").text(message || "Could not check ID. Please try again.").show();
+                    });
+            } 
+            else if (currentStep === 2) {
+                $("#nextBtn").text("Sending...").prop('disabled', true);
+                sendAjax({ action: 'send_otp', user_id: uId, method: recoveryMethod }, 
+                    () => { 
+                        $("#step2").hide(); 
+                        $("#step3").removeClass('hidden').show(); 
+                        $("#nextBtn").text("Verify OTP").prop('disabled', false);
+                        currentStep = 3; 
+                    },
+                    (res) => {
+                        const message = res.responseJSON && res.responseJSON.message;
+                        $("#methodText").text(message || "Error sending OTP. Please try again.");
+                        $("#nextBtn").text("Continue").prop('disabled', false);
+                    });
+            } 
+            else if (currentStep === 3) {
+                const otp = $("#otpValue").val().trim();
+                if(!otp) { $("#otpError").text("Please enter OTP").show(); return; }
+
+                sendAjax({ action: 'verify_otp', otp: otp, user_id: uId },
+                    () => { 
+                        $("#step3").hide(); 
+                        $("#step4").removeClass('hidden').show(); 
+                        $("#nextBtn").text("Finish Reset"); 
+                        currentStep = 4; 
+                    },
+                    (res) => { 
+                        $("#otpError").text(res.responseJSON.message || "Invalid OTP").show(); 
+                    });
+            } 
+            else if (currentStep === 4) {
+                const p1 = $("#newPassword").val();
+                const p2 = $("#confirmPassword").val();
+
+                if (p1 !== p2 || p1.length < 6) { 
+                    $("#finalError").text(p1 !== p2 ? "Passwords mismatch!" : "Too short (min 6)!").show(); 
+                    return; 
+                }
+
+                sendAjax({ action: 'reset_now', new_password: p1, user_id: uId },
+                    () => { window.location.href = "{% url 'tm_enters' %}"; },
+                    (res) => { $("#finalError").text(res.responseJSON.message || "Error!").show(); }
+                );
+            }
+        });
+    </script>
+</body>
+</html>

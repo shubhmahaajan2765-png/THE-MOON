@@ -1,0 +1,222 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Talk Room Privacy | Orbit</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #000; color: #fff; overflow-x: hidden; }
+
+        .container { padding: 25px; max-width: 500px; margin: 0 auto; min-height: 100vh; }
+        
+        header { display: flex; align-items: center; gap: 20px; margin-bottom: 40px; margin-top: 20px; }
+        header i { font-size: 22px; color: #5FBDFF; cursor: pointer; }
+        header h2 { font-size: 20px; font-weight: 800; letter-spacing: 1px; }
+
+        .security-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 30px;
+            padding: 25px;
+            backdrop-filter: blur(10px);
+        }
+
+        .input-group { margin-bottom: 25px; }
+        .input-group label { display: block; margin-bottom: 10px; font-size: 13px; color: #888; font-weight: 600; text-transform: uppercase; }
+        
+        select, input {
+            width: 100%;
+            background: #111;
+            border: 1px solid #333;
+            color: #fff;
+            padding: 15px 20px;
+            border-radius: 15px;
+            font-size: 15px;
+            outline: none;
+            transition: 0.3s;
+        }
+        select:focus, input:focus { border-color: #5FBDFF; box-shadow: 0 0 15px rgba(95, 189, 255, 0.2); }
+
+        .btn-save {
+            width: 100%;
+            background: #5FBDFF;
+            color: #000;
+            border: none;
+            padding: 18px;
+            border-radius: 18px;
+            font-weight: 800;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+        .btn-save:active { transform: scale(0.95); opacity: 0.8; }
+
+        /* 🛑 LOCK MODAL OVERLAY */
+        #lockOverlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.95);
+            z-index: 10000;
+            display: none; /* Initially Hidden */
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(15px);
+        }
+
+        .lock-box {
+            text-align: center;
+            width: 85%;
+            max-width: 350px;
+        }
+        .lock-box i { font-size: 60px; color: #5FBDFF; margin-bottom: 25px; }
+        .lock-box h3 { font-size: 22px; margin-bottom: 30px; letter-spacing: 1px; }
+
+        .orbit-pin-input {
+            width: 100%;
+            text-align: center;
+            font-size: 28px;
+            letter-spacing: 10px;
+            background: #111;
+            border: 2px solid #5FBDFF;
+            padding: 20px;
+            border-radius: 20px;
+            margin-bottom: 30px;
+        }
+
+        .modal-btns { display: flex; gap: 15px; width: 100%; }
+        .modal-btns button {
+            flex: 1;
+            padding: 15px;
+            border-radius: 15px;
+            border: none;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-unlock { background: #5FBDFF; color: #000; }
+        .btn-cancel { background: #222; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <i class="fa-solid fa-chevron-left" onclick="window.history.back()"></i>
+            <h2>PRIVACY ORBIT</h2>
+        </header>
+
+        <div class="security-card">
+            <div style="text-align: center; margin-bottom: 30px;">
+                <i class="fa-solid fa-user-shield" style="font-size: 40px; color: #5FBDFF;"></i>
+                <p style="margin-top: 10px; font-size: 14px; color: #aaa;">Secure your Talk Room with Orbit Encryption</p>
+            </div>
+
+            <div class="input-group">
+                <label>Lock Type</label>
+                <select id="lockType" onchange="toggleBox()">
+                    <option value="none" {% if user.chat_lock_type == 'unlocked' %}selected{% endif %}>Disabled (Public)</option>
+                    <option value="pin" {% if user.chat_lock_type == 'pin' %}selected{% endif %}>PIN / Password</option>
+                    <option value="pattern" {% if user.chat_lock_type == 'pattern' %}selected{% endif %}>Pattern Code</option>
+                </select>
+            </div>
+
+            <div class="input-group" id="inputBox" style="display: {% if user.chat_lock_type == 'unlocked' %}none{% else %}block{% endif %};">
+                <label>Enter Secret Orbit Key</label>
+                <input type="password" id="lockValue" placeholder="Enter PIN or Pattern Code" value="{{ user.chat_lock_value|default:'' }}">
+            </div>
+
+            <button class="btn-save" onclick="updateLock()">UPDATE SECURITY</button>
+            <p onclick="window.history.back()" style="text-align: center; margin-top: 25px; font-size: 13px; color: #555; cursor: pointer;">Cancel & Return</p>
+        </div>
+    </div>
+
+    <!-- 🛑 LOCK OVERLAY (Ye modal chat khulne par trigger hoga) -->
+    <div id="lockOverlay">
+        <div class="lock-box">
+            <i class="fa-solid fa-fingerprint"></i>
+            <h3>TALK ROOM LOCKED</h3>
+            <input type="password" id="orbitInput" class="orbit-pin-input" placeholder="••••">
+            
+            <div class="modal-btns">
+                <button class="btn-unlock" onclick="verifyAccess()">UNLOCK</button>
+                <button class="btn-cancel" onclick="closeLock()">BACK</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let pendingChatUrl = "";
+
+        // 1. Settings Toggle
+        function toggleBox() {
+            const type = document.getElementById('lockType').value;
+            document.getElementById('inputBox').style.display = (type === 'none') ? 'none' : 'block';
+        }
+
+        // 2. Save Security Settings
+        function updateLock() {
+            const type = document.getElementById('lockType').value;
+            const val = document.getElementById('lockValue').value;
+
+            if(type !== 'none' && !val) {
+                alert("Please set a key first!");
+                return;
+            }
+
+            let formData = new FormData();
+            formData.append('lock_type', type);
+            formData.append('lock_value', val);
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+            fetch('/privacy_orbit/', { method: 'POST', body: formData })
+            .then(res => res.json())
+            .then(data => {
+                alert("Orbit Lock Updated Successfully!");
+                window.location.href = "/tm_profile/";
+            })
+            .catch(err => alert("Error updating security."));
+        }
+
+        // 3. Trigger Lock Overlay (Is function ko feed me click par call karna)
+        function openLockedChat(url) {
+            pendingChatUrl = url;
+            fetch('/verify_chat_lock/')
+            .then(res => res.json())
+            .then(data => {
+                if(data.is_protected) {
+                    document.getElementById('lockOverlay').style.display = 'flex';
+                } else {
+                    window.location.href = url;
+                }
+            });
+        }
+
+        // 4. Verify Access
+        function verifyAccess() {
+            const val = document.getElementById('orbitInput').value;
+            fetch('/verify_chat_lock/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                body: JSON.stringify({ 'entered_value': val })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.status === 'unlocked') {
+                    window.location.href = pendingChatUrl;
+                } else {
+                    alert("Access Denied: Incorrect Orbit Key");
+                    document.getElementById('orbitInput').value = "";
+                }
+            });
+        }
+
+        function closeLock() {
+            document.getElementById('lockOverlay').style.display = 'none';
+        }
+    </script>
+</body>
+</html>

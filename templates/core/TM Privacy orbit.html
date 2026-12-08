@@ -1,0 +1,113 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>Privacy Orbit - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --m-blue: #5FBDFF; --m-purple: #2F0D66; --glass: rgba(255, 255, 255, 0.07); }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #000; color: #fff; padding: 20px; }
+        .section-card { background: var(--glass); border-radius: 25px; padding: 22px; margin-bottom: 25px; border: 1px solid rgba(255,255,255,0.08); }
+        h2 { color: var(--m-blue); font-size: 14px; text-transform: uppercase; border-left: 4px solid var(--m-blue); padding-left: 12px; margin-bottom: 20px; }
+        .option { display: flex; align-items: center; gap: 12px; font-size: 14px; cursor: pointer; margin-bottom: 15px; }
+        input[type="radio"] { appearance: none; width: 22px; height: 22px; border: 2px solid #333; border-radius: 50%; position: relative; outline: none; }
+        input[type="radio"]:checked { border-color: var(--m-blue); background: var(--m-blue); box-shadow: 0 0 10px var(--m-blue); }
+        input[type="radio"]:checked::after { content: ''; position: absolute; top: 5px; left: 5px; width: 8px; height: 8px; background: #000; border-radius: 50%; }
+        .btn-save { background: linear-gradient(135deg, var(--m-blue), var(--m-purple)); color: #fff; border: none; padding: 20px; border-radius: 22px; width: 100%; font-weight: bold; cursor: pointer; box-shadow: 0 10px 20px rgba(95, 189, 255, 0.2); }
+    </style>
+</head>
+<body>
+    <div class="header" style="margin-bottom: 30px;"><i class="fa-solid fa-arrow-left" onclick="history.back()"></i><b style="font-size: 20px; margin-left: 15px;">Orbit Privacy</b></div>
+
+    <div class="section-card">
+        <h2>Visibility Mode</h2>
+        <div class="radio-group">
+            <label class="option"><input type="radio" name="visibility" value="visible" {% if not user.is_private %}checked{% endif %}> Public Orbit</label>
+            <label class="option"><input type="radio" name="visibility" value="invisible" {% if user.is_private %}checked{% endif %}> Private Orbit</label>
+        </div>
+    </div>
+
+    <div class="section-card">
+        <h2>Security Guard (2FA)</h2>
+        <div class="radio-group">
+            <label class="option"><input type="radio" name="tfa" value="on" {% if user.two_factor_auth %}checked{% endif %}> Enable Guard</label>
+            <label class="option"><input type="radio" name="tfa" value="off" {% if not user.two_factor_auth %}checked{% endif %}> Disable Guard</label>
+        </div>
+    </div>
+
+    <button class="btn-save" id="save-btn" onclick="saveSettings()">SYNC & LOCK SETTINGS</button>
+
+    <script>
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1)); break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+async function saveSettings() {
+    const btn = document.getElementById('save-btn');
+    const csrf = getCookie('csrftoken');
+    
+    btn.disabled = true;
+    btn.innerText = 'SYNCING SIGNAL...';
+
+    const formData = new FormData();
+    formData.append('action', 'update_privacy');
+    formData.append('visibility', document.querySelector('input[name="visibility"]:checked').value);
+    formData.append('tfa', document.querySelector('input[name="tfa"]:checked').value);
+    
+    // ✅ Fix: Agar ye radio buttons HTML mein nahi hain, toh "all_over" default bhej do
+    const storyEl = document.querySelector('input[name="story"]:checked');
+    const commentEl = document.querySelector('input[name="comment"]:checked');
+    
+    formData.append('story', storyEl ? storyEl.value : 'all_over');
+    formData.append('comment', commentEl ? commentEl.value : 'all_over');
+
+    try {
+        const response = await fetch(window.location.href, {
+            method: 'POST',
+            body: formData,
+            headers: { 
+                'X-CSRFToken': csrf, 
+                'X-Requested-With': 'XMLHttpRequest' 
+            }
+        });
+
+        if (!response.ok) throw new Error('Network response was not ok');
+
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            // ✅ Seedha profile par bhej dega
+            window.location.href = data.redirect_url || '/tm_profile/';
+        } else if (data.status === 'redirect') {
+            window.location.href = data.url;
+        } else {
+            alert(data.message || 'Sync failed.');
+            resetBtn();
+        }
+    } catch (err) {
+        console.error('Error:', err);
+        alert("Server Error! Check Terminal.");
+        resetBtn();
+    }
+
+    function resetBtn() {
+        btn.disabled = false;
+        btn.innerText = 'SYNC & LOCK SETTINGS';
+    }
+}
+    </script>
+</body>
+</html>

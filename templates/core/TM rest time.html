@@ -1,0 +1,65 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+   <title>Take a Break - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { background: #000; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+        
+        .rest-card { 
+            background: rgba(255,255,255,0.05); padding: 30px; border-radius: 30px; 
+            width: 90%; max-width: 350px; border: 1px solid rgba(255,255,255,0.1); 
+            text-align: center; backdrop-filter: blur(10px);
+        }
+        .moon-icon { font-size: 45px; color: #5FBDFF; margin-bottom: 15px; filter: drop-shadow(0 0 10px rgba(95, 189, 255, 0.3)); }
+        
+        .options-container { margin: 25px 0; text-align: left; }
+        .radio-option { 
+            background: rgba(255,255,255,0.03); margin-bottom: 12px; padding: 18px; 
+            border-radius: 20px; display: flex; align-items: center; cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.05); transition: 0.3s;
+        }
+        /* Check hone par border blue ho jayega */
+        .radio-option:has(input:checked) { border-color: #5FBDFF; background: rgba(95, 189, 255, 0.08); }
+        
+        input[type="radio"] { width: 22px; height: 22px; accent-color: #5FBDFF; margin-right: 15px; }
+        
+        .btn-submit { 
+            background: linear-gradient(135deg, #5FBDFF, #2F0D66); color: #fff; 
+            border: none; padding: 18px; width: 100%; border-radius: 20px; 
+            font-weight: bold; font-size: 16px; cursor: pointer; 
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3); margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="rest-card">
+        <div class="moon-icon"><i class="fa-solid fa-moon"></i></div>
+        <h2 style="letter-spacing: 1px;">Orbit Rest</h2>
+        <p style="color: #666; font-size: 13px; margin-top: 5px;">How long should the Moon wait?</p>
+
+        <form action="{% url 'set_rest_time' %}" method="POST">
+            {% csrf_token %}
+            <div class="options-container">
+                <label class="radio-option">
+                    <input type="radio" name="rest_option" value="15" required>
+                    <span>15 Minutes</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="rest_option" value="25">
+                    <span>25 Minutes</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="rest_option" value="35">
+                    <span>35 Minutes</span>
+                </label>
+            </div>
+            <button type="submit" class="btn-submit">START RESTING 🌙</button>
+        </form>
+    </div>
+</body>
+</html>

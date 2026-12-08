@@ -1,0 +1,437 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>The Moon - Add Identity</title>
+    <link rel="icon" type="image/x-icon" href="{% static 'TMimage1/Moon01.ico' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --moon-blue: #5FBDFF;
+            --moon-pink: #ff1493;
+            --bg-dark: #000000;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { width: 100%; min-height: 100vh; font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg-dark); color: white; overflow-x: hidden; }
+
+        .bg-anim { position: fixed; inset: -20vmax; z-index: -1; pointer-events: none; background: radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%), radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%); animation: hue 28s linear infinite; }
+        @keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+
+        header { position: relative; height: 95px; width: 100%; background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); background-size: cover; background-position: center; border-bottom: 2px solid rgba(255,255,255,0.1); }
+        .back-btn { position: absolute; left: 15px; top: 15px; background: rgba(0, 0, 0, 0.6); border: 1px solid var(--moon-blue); color: var(--moon-blue); width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(5px); transition: transform 0.25s ease, box-shadow 0.25s ease; }
+        .back-btn:hover { transform: scale(1.06); box-shadow: 0 0 12px rgba(95, 189, 255, 0.45); }
+        .back-btn:active { transform: scale(0.94); }
+
+        /* 🟢 Multiple Saved Accounts Section (List View) */
+        .saved-accounts-container {
+            display: none; flex-direction: column; gap: 15px;
+            margin: 20px auto 10px; width: 100%; max-width: 400px; padding: 0 20px;
+        }
+        .section-title { font-size: 0.85rem; color: #888; text-transform: uppercase; font-weight: bold; letter-spacing: 0.5px; margin-bottom: 5px; }
+
+        .account-card-item {
+            display: flex; align-items: center; justify-content: space-between;
+            background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 12px 18px; border-radius: 22px; backdrop-filter: blur(10px);
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease, border-color 0.25s ease, box-shadow 0.28s ease;
+            opacity: 0;
+            animation: cardPopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation-delay: calc(var(--i, 0) * 65ms);
+        }
+        .account-card-item:hover {
+            transform: translateY(-2px);
+            background: rgba(95, 189, 255, 0.08);
+            border-color: var(--moon-blue);
+            box-shadow: 0 8px 22px rgba(95, 189, 255, 0.14);
+        }
+        .account-card-item:active { transform: scale(0.985); }
+
+        @keyframes cardPopIn {
+            from { opacity: 0; transform: translateY(12px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .acc-info-box { display: flex; align-items: center; gap: 14px; cursor: pointer; flex: 1; }
+        .profile-circle-wrapper {
+            width: 44px; height: 66px; border-radius: 30px; padding: 2px;
+            background: linear-gradient(160deg, var(--moon-blue), var(--moon-pink));
+            box-shadow: 0 4px 12px rgba(95, 189, 255, 0.22); flex-shrink: 0;
+            animation: capsuleBreathe 3.6s ease-in-out infinite;
+            animation-delay: calc(var(--i, 0) * 220ms);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .account-card-item:hover .profile-circle-wrapper {
+            transform: scale(1.05);
+            box-shadow: 0 6px 16px rgba(95, 189, 255, 0.4);
+        }
+        .profile-circle-wrapper img {
+            width: 100%; height: 100%; border-radius: 28px; object-fit: cover; background: #111;
+        }
+
+        @keyframes capsuleBreathe {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-2.5px); }
+        }
+
+        .saved-username { font-size: 1rem; font-weight: 800; color: #fff; display: block; }
+        .tap-subtext { font-size: 0.75rem; color: var(--moon-blue); transition: opacity 0.25s ease, transform 0.25s ease; display: inline-block; }
+        .account-card-item:hover .tap-subtext { transform: translateX(3px); }
+
+        .remove-acc-icon { color: #666; font-size: 1.1rem; cursor: pointer; padding: 8px; border-radius: 10px; transition: color 0.2s ease, transform 0.2s ease, background 0.2s ease; }
+        .remove-acc-icon:hover { color: #ff4d4d; background: rgba(255, 77, 77, 0.1); transform: scale(1.1); }
+
+        /* Selection Cards */
+        .choice-container { display: flex; flex-direction: column; gap: 30px; padding: 40px 20px; align-items: center; }
+        .choice-card {
+            width: 100%; max-width: 400px; background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1); padding: 30px 20px; border-radius: 30px;
+            text-align: center; cursor: pointer; position: relative; overflow: hidden; z-index: 1;
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease;
+        }
+        .choice-card:hover { transform: translateY(-3px); border-color: rgba(255, 255, 255, 0.25); }
+        .choice-card:active { transform: scale(0.98); }
+        .choice-card::before {
+            content: ""; position: absolute; left: -50%; bottom: -150%; 
+            width: 200%; height: 300%; border-radius: 42%; z-index: -1;
+            transition: 0.8s cubic-bezier(0.4, 0, 0.2, 1); opacity: 0.5; animation: rotate-wave 7s linear infinite;
+        }
+        .card-new::before { background: var(--moon-blue); }
+        .card-exist::before { background: var(--moon-pink); }
+        .choice-card:hover::before { bottom: -60%; }
+        @keyframes rotate-wave { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        .choice-card i { font-size: 28px; color: #888; margin-bottom: 12px; transition: 0.3s; }
+        .choice-card:hover i { color: #fff; transform: scale(1.1); }
+        .choice-card h3 { font-size: 1.2rem; letter-spacing: 1px; }
+
+        .form-container { display: none; padding: 20px; width: 100%; max-width: 450px; margin: 0 auto; animation: slideUp 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+        .form-box { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1); padding: 35px 25px; border-radius: 35px; backdrop-filter: blur(25px); }
+        
+        .input-group { margin-bottom: 18px; }
+        .input-group input { width: 100%; padding: 16px 22px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 18px; color: white; font-size: 1rem; outline: none; transition: border-color 0.25s ease, box-shadow 0.25s ease; }
+        .input-group input:focus { border-color: var(--moon-blue); box-shadow: 0 0 0 3px rgba(95, 189, 255, 0.14); }
+
+        /* 🔴 Instant Error Box */
+        #instantError { 
+            display: none; color: var(--moon-pink); font-size: 0.85rem; font-weight: bold; 
+            text-align: center; margin-bottom: 15px; background: rgba(255, 20, 147, 0.1); 
+            padding: 12px; border-radius: 12px; border: 1px solid var(--moon-pink);
+            animation: shake 0.3s ease;
+        }
+
+        .submit-btn { width: 100%; padding: 16px; border-radius: 18px; border: none; background: var(--moon-blue); color: black; font-weight: 800; font-size: 1.1rem; cursor: pointer; text-transform: uppercase; transition: transform 0.2s ease, box-shadow 0.25s ease; }
+        .submit-btn:hover { box-shadow: 0 6px 20px rgba(95, 189, 255, 0.35); }
+        .submit-btn:active { transform: scale(0.98); }
+
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+            .account-card-item { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="bg-anim"></div>
+
+<header>
+    <button onclick="goBack()" class="back-btn"><i class="fa-solid fa-chevron-left"></i></button>
+</header>
+
+<!-- 🟢 Device Accounts (Sirf is device par open/add kiye gaye accounts dikhenge) -->
+<div class="saved-accounts-container" id="savedAccountsSection">
+    <div class="section-title">Accounts on this device</div>
+    <div id="savedAccountsList"></div>
+</div>
+
+<!-- Choice Container (Create / Already Exists) -->
+<div class="choice-container" id="choicePanel">
+   <div class="choice-card card-new" onclick="showForm('create')">
+        <i class="fa-solid fa-user-plus"></i>
+        <h3>CREATE NEW ONE</h3>
+    </div>
+    <div class="choice-card card-exist" onclick="showForm('login')">
+        <i class="fa-solid fa-right-to-bracket"></i>
+        <h3>ALREADY EXISTS</h3>
+    </div>
+</div>
+
+<!-- Form Container -->
+<div class="form-container" id="formPanel">
+    <div class="form-box">
+        <h2 id="formTitle" style="margin-bottom: 30px; color: var(--moon-blue); text-align: center;"></h2>
+        
+        <form id="identityForm" onsubmit="handleFormSubmission(event)">
+            {% csrf_token %}
+            <input type="hidden" name="action_type" id="actionType">
+            
+            <div id="registerFields">
+                <div class="input-group"><input type="text" name="first_name" placeholder="First Name"></div>
+                <div class="input-group"><input type="text" name="last_name" placeholder="Last Name"></div>
+            </div>
+
+            <div class="input-group"><input type="text" id="username" name="username" placeholder="Username (@id)" required></div>
+            <div class="input-group"><input type="password" id="password" name="password" placeholder="Password" required></div>
+
+            <div id="instantError"></div>
+
+            <button type="submit" class="submit-btn" id="btnText"></button>
+            <p onclick="resetView()" style="text-align: center; margin-top: 20px; font-size: 0.9rem; color: #888; cursor: pointer;">Cancel</p>
+        </form>
+    </div>
+</div>
+
+<script>
+    const DEVICE_STORAGE_KEY = 'moon_device_accounts';
+    const CURRENT_USER_ID = "{{ request.session.user_id|default:''|escapejs }}";
+    const CURRENT_USER_FULL_NAME = "{{ request.session.user_full_name|default:''|escapejs }}";
+    const CURRENT_USER_PIC = "{{ request.session.user_profile_pic|default:''|escapejs }}";
+
+    function goBack() { window.history.back(); }
+
+    window.onload = function() {
+        ensureCurrentUserInDeviceList();
+        syncSavedAccounts().finally(renderSavedAccounts);
+    };
+
+    function getSavedAccounts() {
+        try {
+            const accounts = JSON.parse(localStorage.getItem(DEVICE_STORAGE_KEY) || '[]');
+            return Array.isArray(accounts) ? accounts : [];
+        } catch (error) {
+            console.error('Could not read saved accounts:', error);
+            return [];
+        }
+    }
+
+    function setSavedAccounts(accounts) {
+        const uniqueAccounts = Array.from(
+            new Map((accounts || []).map(account => [account.userId, account])).values()
+        );
+        localStorage.setItem(DEVICE_STORAGE_KEY, JSON.stringify(uniqueAccounts));
+    }
+
+    function upsertAccountInDeviceList(accountInfo) {
+        if (!accountInfo || !accountInfo.userId) return;
+        const currentList = getSavedAccounts();
+        const existing = currentList.find(item => item.userId === accountInfo.userId) || {};
+        const merged = {
+            userId: accountInfo.userId,
+            fullName: accountInfo.fullName || existing.fullName || '',
+            profilePic: accountInfo.profilePic || existing.profilePic || ''
+        };
+        const updated = [merged, ...currentList.filter(item => item.userId !== accountInfo.userId)];
+        setSavedAccounts(updated);
+    }
+
+    // Current active session user ko is device ki list mein hamesha surakshit rakhein
+    function ensureCurrentUserInDeviceList() {
+        if (!CURRENT_USER_ID) return;
+        upsertAccountInDeviceList({
+            userId: CURRENT_USER_ID,
+            fullName: CURRENT_USER_FULL_NAME,
+            profilePic: CURRENT_USER_PIC
+        });
+    }
+
+    async function syncSavedAccounts() {
+        const savedAccounts = getSavedAccounts();
+        if (!savedAccounts.length) return;
+        try {
+            const response = await fetch('/sync_saved_accounts/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify({
+                    user_ids: savedAccounts.map(account => account.userId)
+                })
+            });
+            const data = await response.json();
+            if (!response.ok || data.status !== 'success') {
+                throw new Error(data.message || 'Could not refresh saved accounts.');
+            }
+            const previousAccounts = new Map(
+                savedAccounts.map(account => [account.userId, account])
+            );
+            const refreshedAccounts = data.accounts.map(account => {
+                const previous = previousAccounts.get(account.previous_user_id) || {};
+                return {
+                    userId: account.user_id,
+                    fullName: account.full_name || previous.fullName || '',
+                    profilePic: account.profile_picture || previous.profilePic || ''
+                };
+            });
+            setSavedAccounts(refreshedAccounts);
+        } catch (error) {
+            console.error('Could not refresh saved accounts:', error);
+        }
+    }
+
+    function renderSavedAccounts() {
+        const savedAccounts = getSavedAccounts();
+        const container = document.getElementById('savedAccountsSection');
+        const listDiv = document.getElementById('savedAccountsList');
+
+        if (savedAccounts.length > 0) {
+            container.style.display = 'flex';
+            listDiv.replaceChildren();
+            savedAccounts.forEach((acc, index) => {
+                const card = document.createElement('div');
+                card.className = 'account-card-item';
+                card.style.setProperty('--i', index);
+                const info = document.createElement('div');
+                info.className = 'acc-info-box';
+                info.addEventListener('click', () => quickSwitchAccount(acc.userId));
+
+                const pictureWrapper = document.createElement('div');
+                pictureWrapper.className = 'profile-circle-wrapper';
+                pictureWrapper.style.setProperty('--i', index);
+                const picture = document.createElement('img');
+                picture.src = acc.profilePic || '{% static "TMimage1/dd.png" %}';
+                picture.alt = '';
+                pictureWrapper.appendChild(picture);
+
+                const details = document.createElement('div');
+                const fullName = document.createElement('span');
+                fullName.className = 'saved-username';
+                fullName.textContent = acc.fullName || '';
+                const userId = document.createElement('span');
+                userId.className = 'saved-username';
+                userId.textContent = `@${acc.userId}`;
+                const hint = document.createElement('span');
+                hint.className = 'tap-subtext';
+                hint.textContent = acc.userId === CURRENT_USER_ID ? 'Active on this device' : 'Tap to enter directly';
+                details.append(fullName, userId, hint);
+                info.append(pictureWrapper, details);
+
+                const remove = document.createElement('i');
+                remove.className = 'fa-solid fa-trash-can remove-acc-icon';
+                remove.title = 'Remove account from this device';
+                remove.addEventListener('click', () => removeAccountFromLocal(acc.userId));
+                card.append(info, remove);
+                listDiv.appendChild(card);
+            });
+        } else {
+            container.style.display = 'none';
+        }
+    }
+
+    async function quickSwitchAccount(userId) {
+        try {
+            const response = await fetch('/switch_account/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify({ user_id: userId })
+            });
+            const data = await response.json();
+            if (data.status === 'success') {
+                upsertAccountInDeviceList({
+                    userId: data.user_id || userId,
+                    fullName: data.full_name || '',
+                    profilePic: data.profile_picture || ''
+                });
+                window.location.href = data.url;
+            } else {
+                alert(data.message || "Failed to switch.");
+                removeAccountFromLocal(userId);
+            }
+        } catch (e) {
+            alert("Connection error.");
+        }
+    }
+
+    function removeAccountFromLocal(userId) {
+        let savedAccounts = getSavedAccounts();
+        savedAccounts = savedAccounts.filter(acc => acc.userId !== userId);
+        setSavedAccounts(savedAccounts);
+        renderSavedAccounts();
+    }
+
+    function showForm(mode) {
+        document.getElementById('choicePanel').style.display = 'none';
+        document.getElementById('savedAccountsSection').style.display = 'none';
+        document.getElementById('formPanel').style.display = 'block';
+        document.getElementById('actionType').value = mode;
+        document.getElementById('formTitle').innerText = mode === 'create' ? "New Identity" : "Login Moon";
+        document.getElementById('btnText').innerText = mode === 'create' ? "Create & Launch" : "Verify & Enter";
+        document.getElementById('registerFields').style.display = mode === 'create' ? 'block' : 'none';
+        document.getElementById('instantError').style.display = 'none';
+    }
+
+    function resetView() {
+        document.getElementById('choicePanel').style.display = 'flex';
+        document.getElementById('formPanel').style.display = 'none';
+        renderSavedAccounts();
+    }
+
+    async function handleFormSubmission(event) {
+        event.preventDefault();
+        const form = event.target;
+        const formData = new FormData(form);
+        const mode = document.getElementById('actionType').value;
+        const u_id = document.getElementById('username').value.trim();
+
+        if (mode === 'create') {
+            if (u_id !== u_id.toLowerCase() && u_id !== u_id.toUpperCase()) {
+                showInstantError("Sorry went wrong: Use only caps or small!");
+                return;
+            }
+            if (!/[^a-zA-Z]/.test(u_id)) {
+                showInstantError("Identity must have a number or special character!");
+                return;
+            }
+        }
+
+        try {
+            const response = await fetch('/handle_account/', {
+                method: 'POST',
+                body: formData,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await response.json();
+
+            if (data.status === 'success') {
+                // Pehle active user (A) ko is device ki list mein surakshit rakhein
+                ensureCurrentUserInDeviceList();
+
+                // Naye/logged-in account (C) ko bhi is device ki list mein jodein (A gayab nahi hoga)
+                upsertAccountInDeviceList({
+                    userId: data.user_id || u_id,
+                    fullName: data.full_name || '',
+                    profilePic: data.profile_picture || ''
+                });
+
+                window.location.href = data.url;
+            } else if (data.status === '2fa_required') {
+                window.location.href = data.url;
+            } else if (data.status === 'waiting_approval') {
+                window.location.href = data.url;
+            } else {
+                showInstantError(data.message);
+            }
+        } catch (err) {
+            showInstantError("Connection lost in lunar orbit!");
+        }
+    }
+
+    function showInstantError(msg) {
+        const errorDiv = document.getElementById('instantError');
+        errorDiv.innerText = msg;
+        errorDiv.style.display = 'block';
+        errorDiv.style.animation = 'none';
+        errorDiv.offsetHeight; 
+        errorDiv.style.animation = 'shake 0.3s ease';
+    }
+</script>
+</body>
+</html>

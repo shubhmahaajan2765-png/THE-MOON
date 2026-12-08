@@ -1,0 +1,195 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Moon Event Editor</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon: #5FBDFF; --bg: #000; --card: #121212; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: var(--bg); color: #fff; font-family: sans-serif; overflow: hidden; }
+
+        /* Header */
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 15px; border-bottom: 1px solid #222; }
+        .header b { color: #fff; letter-spacing: 1px; font-size: 18px; }
+
+        /* Workspace */
+        .canvas-wrapper { width: 100vw; height: 50vh; display: flex; justify-content: center; align-items: center; background: #050505; }
+        canvas { border: 1px solid #333; }
+
+        /* Tools (2x2 Grid) */
+        .tools-container { height: 40vh; background: var(--card); border-top-left-radius: 25px; border-top-right-radius: 25px; padding: 20px; }
+        .tool-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+        .tool-item { text-align: center; cursor: pointer; }
+        .tool-item i { font-size: 22px; color: var(--moon); background: #1a1a1a; padding: 18px; border-radius: 20px; margin-bottom: 8px; }
+        .tool-item span { font-size: 12px; color: #bbb; }
+
+        /* Panel */
+        .panel { position: fixed; bottom: -100%; left: 0; width: 100%; height: 75%; background: #000; transition: 0.4s; z-index: 1000; padding: 20px; border-top: 2px solid var(--moon); border-radius: 25px 25px 0 0; }
+        .panel.active { bottom: 0; }
+        .grid-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; overflow-y: auto; height: 85%; }
+        .option-box { background: #111; aspect-ratio: 3/4; border-radius: 8px; border: 1px solid #222; overflow: hidden; }
+        .option-box img { width: 100%; height: 100%; object-fit: contain; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <i class="fa-solid fa-chevron-left" onclick="history.back()"></i>
+        <b>MOON EVENT</b>
+        <span style="color: var(--moon); font-weight: bold; cursor: pointer;" onclick="goHead()">Go Ahead</span>
+    </div>
+
+    <div class="canvas-wrapper">
+        <canvas id="moon-canvas"></canvas>
+    </div>
+
+    <div class="tools-container">
+        <div class="tool-grid">
+            <div class="tool-item" onclick="openPanel('frames-panel')">
+                <i class="fa-solid fa-wand-magic-sparkles"></i><span>Frames</span>
+            </div>
+            <div class="tool-item" onclick="document.getElementById('add-pic-input').click()">
+                <i class="fa-solid fa-circle-plus"></i><span>Add Pic</span>
+            </div>
+            <div class="tool-item" onclick="changePostShape()">
+                <i class="fa-solid fa-shapes"></i><span>Tap Shape</span>
+            </div>
+            <div class="tool-item" onclick="undo()">
+                <i class="fa-solid fa-rotate-left"></i><span>Undo</span>
+            </div>
+        </div>
+        <input type="file" id="add-pic-input" style="display:none" onchange="addNewImage(this)">
+    </div>
+
+    <div id="frames-panel" class="panel">
+        <div style="display:flex; justify-content:space-between; margin-bottom:20px;">
+            <b>Select Frame</b> <i class="fa-solid fa-xmark" onclick="closePanels()"></i>
+        </div>
+        <div class="grid-options">
+            {% for i in "12345678" %}
+            <div class="option-box" onclick="applyLockedFrame('{% static 'frames/frame' %}{{forloop.counter}}.png')">
+                <img src="{% static 'frames/frame' %}{{forloop.counter}}.png" onerror="this.src='https://placehold.co/100x133?text=F{{forloop.counter}}'">
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <script>
+        const canvas = new fabric.Canvas('moon-canvas', { 
+            width: 330, height: 420, backgroundColor: '#000',
+            preserveObjectStacking: true 
+        });
+        
+        let currentFrame = null;
+        let mainPost = null;
+        let shapeIndex = 0;
+        const shapes = ['Square', 'Circle', 'Capsule', 'Triangle'];
+
+        // 🟢 Undo System Variables
+        let history = [];
+        let isRedoing = false;
+
+        // Save State Function
+        function saveState() {
+            if (isRedoing) return;
+            if (history.length > 15) history.shift(); // Limit to 15 steps
+            history.push(JSON.stringify(canvas.toJSON(['name', 'selectable', 'evented', 'clipPath'])));
+        }
+
+        // Canvas Events for Undo
+        canvas.on('object:added', saveState);
+        canvas.on('object:modified', saveState);
+        canvas.on('object:removed', saveState);
+
+        window.onload = function() {
+            fabric.Image.fromURL('{{ selected_media_url }}', function(img) {
+                img.scaleToWidth(330);
+                img.name = "main_post";
+                mainPost = img;
+                canvas.add(img);
+                canvas.centerObject(img);
+                saveState(); // Initial state save
+            });
+        };
+
+        function openPanel(id) { document.getElementById(id).classList.add('active'); }
+        function closePanels() { document.querySelectorAll('.panel').forEach(p => p.classList.remove('active')); }
+
+        // Undo Function
+        function undo() {
+            if (history.length <= 1) return; // Pehla state wahi rahega
+            
+            isRedoing = true;
+            history.pop(); // Current state hatao
+            const lastState = history[history.length - 1];
+            
+            canvas.loadFromJSON(lastState, function() {
+                canvas.renderAll();
+                // Objects ko wapas identify karna
+                canvas.getObjects().forEach(obj => {
+                    if (obj.name === 'main_post') mainPost = obj;
+                    if (obj.name === 'locked_frame') currentFrame = obj;
+                });
+                isRedoing = false;
+            });
+        }
+
+        function applyLockedFrame(url) {
+            if(currentFrame) canvas.remove(currentFrame);
+            fabric.Image.fromURL(url, function(img) {
+                img.set({
+                    scaleX: canvas.width / img.width, scaleY: canvas.height / img.height,
+                    selectable: false, evented: false, originX: 'left', originY: 'top', name: 'locked_frame'
+                });
+                currentFrame = img;
+                canvas.add(img);
+                img.bringToFront(); 
+                canvas.renderAll();
+            });
+            closePanels();
+        }
+
+        function changePostShape() {
+            if(!mainPost) return;
+            shapeIndex = (shapeIndex + 1) % shapes.length;
+            const type = shapes[shapeIndex];
+            const w = mainPost.width; const h = mainPost.height;
+            let clip;
+
+            if(type === 'Circle') clip = new fabric.Circle({ radius: w/2, originX: 'center', originY: 'center' });
+            else if(type === 'Capsule') clip = new fabric.Rect({ width: w, height: h/1.6, rx: 120, ry: 120, originX: 'center', originY: 'center' });
+            else if(type === 'Triangle') clip = new fabric.Triangle({ width: w, height: h, originX: 'center', originY: 'center' });
+            else clip = null;
+
+            mainPost.set('clipPath', clip);
+            if(currentFrame) currentFrame.bringToFront();
+            canvas.renderAll();
+            saveState(); // Explicitly save for shape changes
+        }
+
+        function addNewImage(input) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                fabric.Image.fromURL(e.target.result, (img) => {
+                    img.scaleToWidth(150);
+                    canvas.add(img);
+                    img.bringToFront();
+                    if(currentFrame) currentFrame.bringToFront();
+                    canvas.renderAll();
+                });
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+
+        function goHead() {
+            const dataURL = canvas.toDataURL({ format: 'png' });
+            localStorage.setItem('tm_final_post', dataURL);
+            window.location.href = "/tm_go_ahead/";
+        }
+    </script>
+</body>
+</html>

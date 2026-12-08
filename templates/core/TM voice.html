@@ -1,0 +1,215 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>The Ⲙ∞Ꮑ - Voice Note</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { 
+            --moon-blue: #5FBDFF; --moon-pink: #ff1493; --moon-red: #ff4c4c; --moon-green: #2ecc71; --moon-purple: #2F0D66;
+        }
+
+        /* 🟢 Global Fixes */
+        * { margin: 0; padding: 0; box-sizing: border-box; scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; outline: none !important; }
+        body { font-family: 'Roboto', sans-serif; background: black; color: #fff; min-height: 100vh; overflow-x: hidden; }
+        
+        .no-scroll { overflow: hidden !important; height: 100vh !important; }
+
+        /* 🟢 Background Logic */
+        .bg-anim { position: fixed; inset: -20vmax; z-index: -2; background: radial-gradient(55vmax 45vmax at 20% 30%, var(--moon-purple) 0%, transparent 60%), radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%); animation: hue 28s linear infinite; }
+        @keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+        .stars { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5; background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat; }
+
+        /* ✨ Blur Wrapper */
+        #main-wrapper { transition: filter 0.3s ease; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .blur-only-bg { filter: blur(12px) brightness(0.4); pointer-events: none; }
+
+        /* ⬅️ Header with Conditional Logic */
+        header { width: 100%; padding: 20px; display: flex; align-items: center; justify-content: space-between; position: absolute; top: 0; z-index: 100; }
+        .back-btn { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); color: white; width: 45px; height: 45px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; backdrop-filter: blur(10px); }
+
+        /* 💊 Capsule DP Section */
+        .capsule-session { position: relative; width: 140px; height: 210px; display: flex; align-items: center; justify-content: center; margin-bottom: 30px; }
+        .capsule-dp { width: 100%; height: 100%; border-radius: 70px; border: 3px solid var(--moon-blue); background: url('{% if user.profile_picture %}{{ user.profile_picture.url }}{% else %}{% static "TMimage1/dd.png" %}{% endif %}') center/cover; position: relative; z-index: 5; transition: 0.4s; }
+
+        /* 💬 Popup */
+        .speak-popup { position: absolute; top: -60px; left: 50%; transform: translateX(-50%); background: white; color: black; padding: 8px 18px; border-radius: 20px; font-weight: 900; font-size: 13px; white-space: nowrap; display: none; z-index: 10; animation: bounce 0.6s infinite alternate; }
+        @keyframes bounce { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(-5px); } }
+
+        /* ✨ Recording Rings */
+        .ring { position: absolute; width: 100%; height: 100%; border-radius: 70px; border: 2px solid var(--moon-pink); opacity: 0; z-index: 1; }
+        .recording .ring { animation: pulseRing 1.5s infinite linear; }
+        .recording .ring:nth-child(2) { animation-delay: 0.5s; }
+        .recording .speak-popup { display: block; }
+        .recording .capsule-dp { border-color: var(--moon-pink); transform: scale(1.05); }
+
+        @keyframes pulseRing { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(1.6); opacity: 0; } }
+
+        /* 🎮 Controls */
+        .timer { font-size: 26px; font-weight: bold; margin-bottom: 25px; color: var(--moon-blue); letter-spacing: 2px; }
+        .btn-group { display: flex; align-items: center; gap: 30px; }
+        .record-btn { width: 85px; height: 85px; border-radius: 50%; border: none; background: var(--moon-red); color: white; font-size: 32px; cursor: pointer; box-shadow: 0 10px 30px rgba(255, 76, 76, 0.3); transition: 0.3s; }
+        .send-btn { width: 65px; height: 65px; border-radius: 50%; border: none; background: var(--moon-green); color: black; font-size: 24px; cursor: pointer; display: none; animation: popIn 0.3s ease; }
+        @keyframes popIn { from { transform: scale(0); } to { transform: scale(1); } }
+
+        /* 🟢 Action Panels (Header logic) */
+        .action-panel { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 310px; background: rgba(15, 15, 25, 0.98); border: 2px solid var(--moon-blue); border-radius: 30px; padding: 30px; z-index: 10005; text-align: center; }
+        #menu-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 9999; backdrop-filter: blur(4px); }
+    </style>
+</head>
+<body>
+
+    <div class="bg-anim"></div>
+    <div class="stars"></div>
+    <div id="menu-overlay" onclick="closeAllMenus()"></div>
+
+    <header>
+        <button class="back-btn" onclick="history.back()"><i class="fa-solid fa-chevron-left"></i></button>
+        <div style="font-weight: bold; color: var(--moon-blue); font-size: 1.2rem;">Ⲙ∞Ꮑ Voice</div>
+        <button class="back-btn" onclick="toggleAction('infoPanel')"><i class="fa-solid fa-circle-info"></i></button>
+    </header>
+
+    <div id="main-wrapper">
+        <div class="capsule-session" id="session">
+            <div class="speak-popup">Start to speak...</div>
+            <div class="capsule-dp"></div>
+            <div class="ring"></div>
+            <div class="ring"></div>
+        </div>
+
+        <div class="timer" id="timer">00:00</div>
+
+        <div class="btn-group">
+            <button class="record-btn" id="recordBtn" onclick="handleVoice()">
+                <i class="fa-solid fa-microphone" id="micIcon"></i>
+            </button>
+            
+            <button class="send-btn" id="sendBtn" onclick="uploadVoice()">
+                <i class="fa-solid fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+
+    <div id="infoPanel" class="action-panel">
+        <h3 style="color:var(--moon-blue); margin-bottom:15px;">Voice Guide</h3>
+        <p style="font-size:14px; line-height:1.6;">Tap mic to record. Speak clearly. Tap stop when done. 🌙</p>
+        <button class="record-btn" onclick="closeAllMenus()" style="width:100%; height:45px; font-size:16px; margin-top:20px;">Got it!</button>
+    </div>
+
+    <script>
+        let mediaRecorder;
+        let chunks = [];
+        let timerInterval;
+
+        // 🛑 BROWSER PERMISSION FIX
+        async function handleVoice() {
+            const session = document.getElementById('session');
+            const icon = document.getElementById('micIcon');
+            const btn = document.getElementById('recordBtn');
+
+            if (!mediaRecorder || mediaRecorder.state === "inactive") {
+                try {
+                    // Check if Secure Context (IP fix)
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                        alert("⚠️ MICROPHONE BLOCKED!\n\n📍 Current URL: " + window.location.href + "\n\n✅ SOLUTIONS:\n1. Use: http://localhost:8000\n2. OR: Use HTTPS\n3. Close other browser tabs\n4. Restart browser\n\n🌙 Then try again");
+                        console.error("navigator.mediaDevices:", navigator.mediaDevices);
+                        return;
+                    }
+
+                    console.log("Requesting microphone permission...");
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    console.log("✅ Microphone access granted!");
+                    mediaRecorder = new MediaRecorder(stream);
+                    
+                    mediaRecorder.ondataavailable = e => { if(e.data.size > 0) chunks.push(e.data); };
+                    
+                    mediaRecorder.onstop = () => {
+                        window.finalAudio = new Blob(chunks, { type: 'audio/wav' });
+                        document.getElementById('sendBtn').style.display = 'flex';
+                        stream.getTracks().forEach(t => t.stop()); // Release Mic
+                    };
+
+                    chunks = [];
+                    mediaRecorder.start(1000); // 1-sec interval
+                    
+                    session.classList.add('recording');
+                    icon.className = 'fa-solid fa-stop';
+                    btn.style.background = '#333';
+                    startTimer();
+                    console.log("Recording started...");
+
+                } catch (err) {
+                    // Handle different error types
+                    console.error("❌ Microphone Error:", err.name, err.message);
+                    
+                    let errorMsg = err.message;
+                    
+                    if (err.name === 'NotAllowedError') {
+                        errorMsg = "❌ PERMISSION DENIED!\n\n📱 Device Settings → Apps → Moon → Permissions → Microphone\n\n✅ Select: Allow\n\nThen try again";
+                    } else if (err.name === 'NotFoundError') {
+                        errorMsg = "❌ NO MICROPHONE FOUND!\n\nPlease check:\n✅ Microphone is connected\n✅ Microphone is working\n✅ No other app is using it";
+                    } else if (err.name === 'SecurityError') {
+                        errorMsg = "🔒 SECURITY ERROR!\n\n⚠️ Microphone blocked on insecure context\n\n✅ SOLUTIONS:\n1. Use: http://localhost:8000\n2. NOT: http://172.21.21.11:8000\n3. OR: Use HTTPS";
+                    } else if (err.name === 'NotSupportedError') {
+                        errorMsg = "❌ NOT SUPPORTED!\n\nYour browser doesn't support microphone recording.\n\nTry: Chrome, Firefox, Safari, or Edge";
+                    }
+                    
+                    alert(errorMsg + "\n\n🌙 Moon Voice");
+                    console.error("Mic Error:", err.name, err.message);
+                }
+            } else {
+                mediaRecorder.stop();
+                session.classList.remove('recording');
+                icon.className = 'fa-solid fa-microphone';
+                btn.style.background = 'var(--moon-red)';
+                stopTimer();
+            }
+        }
+
+        function startTimer() {
+            let s = 0, m = 0;
+            timerInterval = setInterval(() => {
+                s++; if(s==60){ s=0; m++; }
+                document.getElementById('timer').innerText = `${m<10?'0'+m:m}:${s<10?'0'+s:s}`;
+            }, 1000);
+        }
+
+        function stopTimer() { clearInterval(timerInterval); }
+
+        async function uploadVoice() {
+            if (!window.finalAudio) return;
+            const fd = new FormData();
+            fd.append('audio', window.finalAudio, 'voice.wav');
+            fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+            const res = await fetch('/save_voice_note/', { method: 'POST', body: fd });
+            if (res.ok) {
+                alert("Voice Note Sent! 🌙");
+                window.location.href = "/tm_profile/";
+            } else {
+                alert("Failed to send. Check server status.");
+            }
+        }
+
+        // 🟢 UI Logic
+        function toggleAction(id) {
+            const p = document.getElementById(id);
+            const w = document.getElementById('main-wrapper');
+            const o = document.getElementById('menu-overlay');
+            p.style.display = 'block';
+            w.classList.add('blur-only-bg');
+            o.style.display = 'block';
+            document.body.classList.add('no-scroll');
+        }
+
+        function closeAllMenus() {
+            document.querySelectorAll('.action-panel').forEach(p => p.style.display = 'none');
+            document.getElementById('main-wrapper').classList.remove('blur-only-bg');
+            document.getElementById('menu-overlay').style.display = 'none';
+            document.body.classList.remove('no-scroll');
+        }
+    </script>
+</body>
+</html>

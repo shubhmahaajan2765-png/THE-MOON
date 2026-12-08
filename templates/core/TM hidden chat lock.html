@@ -1,0 +1,38 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>Hidden Chat</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { box-sizing:border-box; }
+        body { min-height:100vh; min-height:100dvh; margin:0; display:grid; place-items:center; padding:24px; background:radial-gradient(ellipse at top,#172b40,#05070b 65%); color:#f5f8fc; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+        .lock-card { width:min(100%,390px); padding:28px 22px; border:1px solid #5fbdff60; border-radius:24px; background:rgba(10,15,22,.92); box-shadow:0 24px 80px #000b,0 0 42px #5fbdff12; text-align:center; }
+        .lock-icon { width:64px; height:64px; margin:0 auto 15px; display:grid; place-items:center; border:1px solid #5fbdff65; border-radius:20px; background:#5fbdff12; color:#83d5ff; font-size:25px; }
+        h1 { margin:0; font-size:22px; }
+        .description { margin:10px 0 20px; color:#aab8c7; font-size:13px; line-height:1.55; }
+        .lock-card input { width:100%; min-height:48px; padding:12px 14px; border:1px solid #ffffff30; border-radius:12px; outline:none; background:#080d14; color:#fff; font-size:15px; }
+        .lock-card input:focus { border-color:#83d5ff; box-shadow:0 0 0 3px #5fbdff20; }
+        .error { margin:12px 0 0; color:#ff9b9b; font-size:12px; }
+        .unlock-button { width:100%; min-height:48px; margin-top:12px; border:0; border-radius:12px; background:linear-gradient(100deg,#5fbdff,#7984ff); color:#07101b; font-size:14px; font-weight:750; cursor:pointer; }
+        .back-link { display:inline-block; margin-top:20px; color:#8db7d2; font-size:13px; text-decoration:none; }
+    </style>
+</head>
+<body>
+    <main class="lock-card">
+        <div class="lock-icon" aria-hidden="true"><i class="fa-solid fa-lock"></i></div>
+        <h1>Hidden chat</h1>
+        <p class="description">Enter the passcode created for your chat with @{{ partner.user_id }} to reveal all messages for this visit. Both participants must enter the code each time they open the conversation.</p>
+        <form method="post">
+            {% csrf_token %}
+            <input type="password" name="hide_code" minlength="6" maxlength="64" autocomplete="current-password" placeholder="Enter chat passcode" aria-label="Chat passcode" required autofocus>
+            {% if error_message %}<p class="error" role="alert">{{ error_message }}</p>{% endif %}
+            <button type="submit" class="unlock-button">Open Chat</button>
+        </form>
+        <a class="back-link" href="/chat_mate/"><i class="fa-solid fa-arrow-left"></i> Back to Chat Mate</a>
+    </main>
+</body>
+</html>

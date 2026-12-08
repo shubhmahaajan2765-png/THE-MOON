@@ -1,0 +1,223 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>Account Center - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { 
+            --moon-blue: #5FBDFF; 
+            --glass: rgba(255, 255, 255, 0.05); 
+            --orbit-speed: 8s;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: #000; color: #fff; padding: 20px; overflow-x: hidden; }
+
+        .header { display: flex; align-items: center; gap: 15px; margin-bottom: 30px; }
+        .header i { font-size: 20px; color: var(--moon-blue); cursor: pointer; }
+        
+        /* 💊 Capsule DP Design */
+        .main-card { 
+            background: var(--glass); 
+            border-radius: 30px; 
+            padding: 20px 25px; 
+            border: 1px solid rgba(255,255,255,0.1); 
+            margin-bottom: 20px;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .main-card:hover { background: rgba(255, 255, 255, 0.08); transform: translateY(-3px); border-color: var(--moon-blue); }
+
+        .profile-strip { display: flex; align-items: center; justify-content: space-between; }
+        .profile-info { display: flex; align-items: center; gap: 18px; }
+        
+/* 🔵 Advanced Capsule DP Container */
+.dp-capsule { 
+    position: relative; 
+    width: 58px; 
+    height: 78px; 
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dp-capsule img { 
+    width: 48px; 
+    height: 68px; 
+    border-radius: 50px; 
+    border: 2px solid rgba(255,255,255,0.1); 
+    object-fit: cover; 
+    z-index: 3;
+    transition: 0.3s;
+}
+
+/* ✨ Outer Glowing Ring (Clockwise) */
+.dp-capsule::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50px;
+    border: 1.5px solid transparent;
+    border-top: 1.5px solid var(--moon-blue);
+    border-bottom: 1.5px solid var(--moon-blue);
+    animation: moonOrbit 3s linear infinite;
+    z-index: 2;
+    filter: drop-shadow(0 0 5px var(--moon-blue));
+}
+
+/* 🌑 Inner Dotted Ring (Anti-Clockwise) */
+.dp-capsule::after {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border-radius: 50px;
+    border: 1px dashed rgba(95, 189, 255, 0.4);
+    animation: moonOrbitAnti 5s linear infinite;
+    z-index: 1;
+}
+
+/* Animations Logic */
+@keyframes moonOrbit {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes moonOrbitAnti {
+    from { transform: rotate(360deg); }
+    to { transform: rotate(0deg); }
+}
+
+/* Hover Effect */
+.main-card:hover .dp-capsule img {
+    border-color: var(--moon-blue);
+    transform: scale(1.02);
+}
+
+        .profile-info h3 { font-size: 16px; margin-bottom: 4px; letter-spacing: 0.5px; }
+        .profile-info p { font-size: 12px; color: #777; }
+
+        /* 🚀 Menu List & Hover Animations */
+        .section-title { font-size: 13px; color: #555; text-transform: uppercase; letter-spacing: 1.5px; margin: 25px 0 15px 10px; }
+
+        .menu-list { display: flex; flex-direction: column; gap: 12px; }
+        
+        .menu-item { 
+            display: flex; align-items: center; justify-content: space-between; 
+            background: rgba(255,255,255,0.03); 
+            padding: 18px 20px; 
+            border-radius: 22px; 
+            cursor: pointer; 
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255,255,255,0.02);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Hover Animation: Slide Effect */
+        .menu-item:hover {
+            background: rgba(95, 189, 255, 0.08);
+            transform: translateX(8px);
+            border-color: rgba(95, 189, 255, 0.3);
+        }
+
+        .menu-item::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 4px;
+            background: var(--moon-blue);
+            transform: scaleY(0);
+            transition: transform 0.3s ease;
+        }
+        .menu-item:hover::after { transform: scaleY(1); }
+
+        .menu-left { display: flex; align-items: center; gap: 15px; }
+        .menu-left i { font-size: 18px; color: var(--moon-blue); width: 25px; text-align: center; transition: 0.3s; }
+        .menu-item:hover .menu-left i { transform: scale(1.2); filter: drop-shadow(0 0 5px var(--moon-blue)); }
+        
+        .menu-left span { font-size: 14px; font-weight: 500; }
+        .menu-item i.fa-chevron-right { font-size: 12px; color: #444; transition: 0.3s; }
+        .menu-item:hover i.fa-chevron-right { color: var(--moon-blue); transform: translateX(3px); }
+
+        .meta-logo { text-align: center; margin-top: 50px; padding-bottom: 20px; }
+        .meta-logo h3 { letter-spacing: 3px; font-size: 14px; color: var(--moon-blue); opacity: 0.6; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <i class="fa-solid fa-xmark" onclick="history.back()"></i>
+        <h2 style="font-size: 20px; letter-spacing: 1px;">Account Center</h2>
+    </div>
+
+    <p style="font-size: 13px; color: #888; margin-bottom: 25px; padding: 0 10px; line-height: 1.5;">
+        Manage your connected experiences and account settings across <b>The Ⲙ∞Ꮑ</b> technologies.
+    </p>
+
+    <div class="main-card">
+        <div class="profile-strip">
+            <div class="profile-info">
+               <div class="dp-capsule">
+                    {% if user.profile_pic %}
+						 <img src="{% if user.profile_picture %}{{ user.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" onerror="this.src='{% static 'TMimage1/dd.png' %}'">
+             		{% else %}
+                        <img src="{% static 'TMimage1/dd.png' %}" alt="DP">
+                    {% endif %}
+                </div>
+                <div>
+                    <h3>{{ user.name|default:"Moon Traveler" }}</h3>
+                    <p>The Ⲙ∞Ꮑ, Instagram</p>
+                </div>
+            </div>
+            <i class="fa-solid fa-chevron-right" style="color:#444"></i>
+        </div>
+    </div>
+
+    <div class="section-title">Account Settings</div>
+
+    <div class="menu-list">
+        <div class="menu-item" onclick="location.href='/personal_details/'">
+            <div class="menu-left">
+                <i class="fa-solid fa-user-gear"></i>
+                <span>Personal Details</span>
+            </div>
+            <i class="fa-solid fa-chevron-right"></i>
+        </div>
+
+        <div class="menu-item" onclick="location.href='/security_orbit/'">
+            <div class="menu-left">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span>Password and Security</span>
+            </div>
+            <i class="fa-solid fa-chevron-right"></i>
+        </div>
+
+        <div class="menu-item" onclick="location.href='/your_info/'">
+            <div class="menu-left">
+                <i class="fa-solid fa-database"></i>
+                <span>Information and Permissions</span>
+            </div>
+            <i class="fa-solid fa-chevron-right"></i>
+        </div>
+
+        <!--div class="menu-item" onclick="location.href='/moon_payments/'">
+            <div class="menu-left">
+                <i class="fa-solid fa-wallet"></i>
+                <span>Payments</span>
+            </div>
+            <i class="fa-solid fa-chevron-right"></i>
+        </div-->
+    </div>
+
+    <div class="meta-logo">
+        <h3>THE Ⲙ∞Ꮑ</h3>
+        <p style="font-size: 10px; color: #444; margin-top: 5px;">Meta Experience Parallel</p>
+    </div>
+
+</body>
+</html>

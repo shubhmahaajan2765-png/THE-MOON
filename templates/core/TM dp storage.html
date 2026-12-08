@@ -1,0 +1,70 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>Orbit History - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background: #000; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; padding: 20px; }
+        .header { display: flex; align-items: center; gap: 15px; margin-bottom: 30px; }
+        .header i { color: #5FBDFF; font-size: 20px; }
+        
+        .dp-grid { 
+            display: grid; 
+            grid-template-columns: repeat(3, 1fr); /* 3 column grid for clean look */
+            gap: 10px; 
+        }
+        
+        .dp-item {
+            aspect-ratio: 1/1;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.1);
+            position: relative;
+        }
+        
+        .dp-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .date-tag {
+            position: absolute;
+            bottom: 0; width: 100%;
+            background: rgba(0,0,0,0.6);
+            font-size: 8px; text-align: center; padding: 2px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <i class="fa-solid fa-chevron-left" onclick="history.back()"></i>
+        <h2>DP Storage</h2>
+    </div>
+
+    <div class="dp-grid">
+        {% for dp in history %}
+        <div class="dp-item" onclick="viewFullImage('{{ dp.image.url }}')">
+            <img src="{{ dp.image.url }}">
+            <div class="date-tag">{{ dp.saved_at|date:"d M" }}</div>
+        </div>
+        {% empty %}
+        <p style="grid-column: span 3; text-align: center; color: #444; margin-top: 50px;">
+            No past orbits found.
+        </p>
+        {% endfor %}
+    </div>
+
+    <script>
+        function viewFullImage(url) {
+            // Aap yahan full image modal ka logic bhi dal sakte ho
+            window.open(url, '_blank');
+        }
+    </script>
+</body>
+</html>

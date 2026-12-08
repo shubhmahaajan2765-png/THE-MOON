@@ -1,0 +1,1084 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Ⲙ∞Ꮑ Creative Studio</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <style>
+        :root { --moon-blue: #5FBDFF; --bg: #000; --card: #0a0a0a; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: var(--bg); color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 20px; background: #000; z-index: 100; }
+        .header-title { font-size: 14px; font-weight: 700; color: #555; letter-spacing: 2px; }
+        .container { flex: 1; display: flex; flex-direction: column; position: relative; }
+        .preview-section { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; padding: 10px; }
+        #storyCanvas { border-radius: 20px; border: 1px solid #1a1a1a; touch-action: none; position: absolute; }
+        .canvas-container { max-width: 100%; max-height: 100%; }
+        .preview-hint { color: #888; font-size: 12px; text-align: center; padding: 0 12px 10px; }
+        #sticker-panel, #draw-panel, #filter-panel, #privacy-panel, #text-color-panel, #music-panel, #mention-panel { position: fixed; bottom: -100%; left: 0; width: 100%; height: 70%; background: #111; z-index: 500; transition: 0.4s; padding: 20px; overflow-y: auto; border-top-left-radius: 25px; border-top-right-radius: 25px; border-top: 1px solid #222; }
+        #music-panel { z-index: 600; }
+        .music-clip-editor { display: none; margin-top: 16px; padding: 18px; border: 1px solid rgba(95,189,255,.25); border-radius: 22px; background: radial-gradient(circle at 10% 0%, rgba(95,189,255,.2), transparent 55%), linear-gradient(145deg,#171d27,#101114); animation: clip-enter .35s ease-out both; }
+        .music-clip-editor.visible { display: block; }
+        @keyframes clip-enter { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .clip-song-title { color: #fff; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+        .clip-song-artist { color: #9da8b7; font-size: 12px; margin-top: 4px; }
+        .clip-duration-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 18px 0; }
+        .clip-duration { border: 1px solid #353d49; border-radius: 14px; padding: 11px 6px; background: rgba(255,255,255,.035); color: #b6c0cd; font-weight: 700; cursor: pointer; transition: transform .2s, background .2s, border-color .2s, color .2s; }
+        .clip-duration:active { transform: scale(.94); }
+        .clip-duration.active { border-color: var(--moon-blue); color: #08111a; background: linear-gradient(120deg,#5FBDFF,#a5e1ff); box-shadow: 0 0 18px rgba(95,189,255,.3); }
+        .clip-duration:disabled { opacity: .35; cursor: not-allowed; }
+        .clip-start-row { display: flex; justify-content: space-between; color: #c8d2df; font-size: 12px; margin: 17px 0 8px; }
+        .clip-waveform { position: relative; display: flex; align-items: center; height: 70px; padding: 8px; overflow: hidden; border: 1px solid #303a47; border-radius: 14px; background: rgba(0,0,0,.3); touch-action: none; user-select: none; cursor: crosshair; }
+        .clip-waveform-bars { position: absolute; inset: 8px; display: flex; align-items: center; justify-content: space-between; gap: 2px; pointer-events: none; }
+        .clip-waveform-bar { flex: 1 1 0; min-width: 2px; max-width: 5px; height: var(--bar-height); border-radius: 4px; background: #617283; transition: background .12s, transform .12s; }
+        .clip-waveform-selection { position: absolute; top: 4px; bottom: 4px; left: 8px; width: 34%; min-width: 30px; border: 2px solid #8cdbff; border-radius: 10px; background: linear-gradient(110deg,rgba(95,189,255,.35),rgba(95,189,255,.18)); box-shadow: 0 0 18px rgba(95,189,255,.3); cursor: grab; touch-action: none; }
+        .clip-waveform-selection:active { cursor: grabbing; }
+        .clip-waveform-selection::before, .clip-waveform-selection::after { content: ''; position: absolute; top: 50%; width: 3px; height: 24px; border-radius: 3px; background: #d6f3ff; transform: translateY(-50%); }
+        .clip-waveform-selection::before { left: 4px; }
+        .clip-waveform-selection::after { right: 4px; }
+        .clip-waveform-playhead { position: absolute; top: 2px; bottom: 2px; left: 8px; width: 2px; border-radius: 2px; background: #fff; box-shadow: 0 0 8px #fff; pointer-events: none; }
+        .clip-waveform-bar.in-range { background: #8cdbff; opacity: .95; }
+        .clip-waveform.playing .clip-waveform-bar.in-range { background: #d6f3ff; transform: scaleY(1.12); }
+        .clip-waveform-hint { margin-top: 6px; color: #8491a1; font-size: 11px; }
+        #music-start-slider { width: 100%; accent-color: var(--moon-blue); }
+        .clip-preview-button, .clip-confirm-button, .clip-back-button { width: 100%; border: 0; border-radius: 14px; padding: 12px; margin-top: 10px; font-weight: 700; cursor: pointer; }
+        .clip-preview-button, .clip-back-button { color: #fff; background: #252b35; }
+        .clip-confirm-button { color: #06121c; background: linear-gradient(110deg,#5FBDFF,#a5e1ff); }
+        .clip-confirm-button:disabled { opacity: .45; cursor: not-allowed; }
+        #music-clip-status { min-height: 16px; margin-top: 6px; color: #ffb6b6; font-size: 12px; text-align: center; }
+        .user-item, .music-item { display: flex; justify-content: space-between; align-items: center; padding: 15px; border-bottom: 1px solid #222; cursor: pointer; }
+        .tab-bar { display: flex; justify-content: space-around; margin-bottom: 15px; border-bottom: 1px solid #333; padding-bottom: 10px; }
+        .tab-btn { color: #888; cursor: pointer; font-weight: bold; }
+        .tab-btn.active { color: var(--moon-blue); }
+        #sticker-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        #sticker-grid img, #sticker-grid video { width: 100%; border-radius: 10px; cursor: pointer; border: 1px solid #333; }
+        #draw-panel { height: auto; min-height: 82px; bottom: -180px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 12px; background: rgba(17,17,17,0.68); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+        #draw-panel h3 { font-size: 12px; white-space: nowrap; }
+        #draw-panel .color-grid { margin: 0; gap: 5px; flex-wrap: nowrap; }
+        #draw-panel .color-btn { width: 26px; height: 26px; margin: 0; flex: 0 0 auto; }
+        #draw-panel button { width: auto !important; flex: 0 0 auto; margin: 0 !important; padding: 10px 14px !important; }
+        #loading-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 9999; display: none; flex-direction: column; align-items: center; justify-content: center; }
+        .spinner { width: 50px; height: 50px; border: 4px solid #333; border-top: 4px solid var(--moon-blue); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .color-grid { display: flex; justify-content: center; gap: 15px; margin-top: 20px; flex-wrap: wrap; }
+        .color-btn { width: 40px; height: 40px; border-radius: 50%; cursor: pointer; border: 2px solid #333; display:inline-block; margin: 5px; }
+        .filter-btn { padding: 12px; background: #222; color: #fff; border: none; border-radius: 10px; cursor: pointer; width: 30%; }
+        .editor-panel { padding: 20px; background: var(--card); border-top-left-radius: 30px; border-top-right-radius: 30px; border: 1px solid #111; }
+        .tools-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+        .tool-icon { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; color: #888; transition: 0.3s; }
+        .tool-icon:hover { color: var(--moon-blue); }
+        .tool-icon i { font-size: 18px; background: #1a1a1a; padding: 12px; border-radius: 50%; }
+        .footer { display: flex; gap: 15px; padding-bottom: 20px; }
+        .action-btn { flex: 1; padding: 16px; border: none; border-radius: 18px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .share-btn { background: var(--moon-blue); color: #000; }
+        .discard-btn { background: #111; color: #ff4d4d; border: 1px solid #222; }
+    </style>
+</head>
+<body>
+    <div id="loading-overlay"><div class="spinner"></div><p style="letter-spacing: 2px; color: var(--moon-blue);">POSTING TO MOON...</p></div>
+    
+    <div id="privacy-panel"><h3 style="text-align:center; margin-bottom:20px;">Hide Story From</h3><div id="user-list-container"></div><button style="width:100%; margin-top:20px; padding:12px; border-radius:15px; border:none; background:#222; color:#fff;" onclick="closePrivacyPanel()">Done</button></div>
+    <div id="music-panel"><h3 style="text-align:center; margin-bottom:10px;">Add Music</h3><input type="text" placeholder="Search songs..." style="width:100%; padding:10px; background:#222; color:#fff; border:none; border-radius:10px;" onkeyup="searchMusic(this.value)">
+        <div style="margin-top:12px; display:flex; gap:10px; align-items:center;">
+            <select id="music-line-select" style="flex:1; padding:10px; background:#222; color:#fff; border:none; border-radius:10px;">
+                <option value="track">Track Title</option>
+                <option value="artist">Artist Name</option>
+            </select>
+        </div>
+        <div id="music-list"></div>
+        <section id="music-clip-editor" class="music-clip-editor" aria-live="polite">
+            <div class="clip-song-title" id="clip-song-title"></div>
+            <div class="clip-song-artist" id="clip-song-artist"></div>
+            <div class="clip-duration-options" aria-label="Choose song clip duration">
+                <button class="clip-duration active" type="button" data-duration="10" onclick="chooseClipDuration(10)">10 sec</button>
+                <button class="clip-duration" type="button" data-duration="20" onclick="chooseClipDuration(20)">20 sec</button>
+                <button class="clip-duration" type="button" data-duration="30" onclick="chooseClipDuration(30)">30 sec</button>
+            </div>
+            <div class="clip-start-row"><span>Choose a song section</span><span id="music-start-label">0:00–0:10</span></div>
+            <div id="clip-waveform" class="clip-waveform" role="slider" aria-label="Move the highlighted song section" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" tabindex="0">
+                <div id="clip-waveform-bars" class="clip-waveform-bars"></div>
+                <div id="clip-waveform-selection" class="clip-waveform-selection" aria-hidden="true"></div>
+                <div id="clip-waveform-playhead" class="clip-waveform-playhead" aria-hidden="true"></div>
+            </div>
+            <div class="clip-waveform-hint">Drag the glowing section to choose the beginning, middle, or end of the available song preview.</div>
+            <input id="music-start-slider" type="range" min="0" max="0" step="0.1" value="0" aria-label="Song clip start point" oninput="setClipStart(this.value)" disabled>
+            <div id="music-clip-status"></div>
+            <button id="music-preview-button" class="clip-preview-button" type="button" disabled onclick="toggleClipPreview()">Loading preview…</button>
+            <button id="music-confirm-button" class="clip-confirm-button" type="button" disabled onclick="confirmMusicSelection()">Add song to story</button>
+            <button class="clip-back-button" type="button" onclick="chooseAnotherSong()">Choose another song</button>
+        </section>
+        <button id="music-close-button" style="width:100%; margin-top:20px; padding:12px; background:#222; color:#fff; border:none; border-radius:15px;" onclick="closeMusicPanel()">Close</button></div>
+    <div id="mention-panel"><h3 style="text-align:center; margin-bottom:10px;">Mention User</h3><input type="text" id="mention-search" placeholder="Type user id..." style="width:100%; padding:10px; background:#222; color:#fff; border:none; border-radius:10px;" onkeyup="searchMention(this.value)">
+        <div id="mention-list" style="margin-top:12px;"></div><button style="width:100%; margin-top:20px; padding:12px; background:#222; color:#fff; border:none; border-radius:15px;" onclick="closeMentionPanel()">Close</button></div>
+    <div id="sticker-panel"><div class="tab-bar"><div class="tab-btn active" onclick="loadStickers('emoji', this)">EMOJI</div><div class="tab-btn" onclick="loadStickers('gif', this)">GIF</div><div class="tab-btn" onclick="loadStickers('seens', this)">SEENS</div></div><div id="sticker-grid"></div><button style="width:100%; margin-top:20px; padding:12px; border-radius:15px; border:none; background:#222; color:#fff;" onclick="closeStickerPanel()">Close</button></div>
+    <div id="draw-panel"><h3>Brush</h3><div class="color-grid"><div class="color-btn" style="background:#fff" onclick="changeDrawColor('#fff')"></div><div class="color-btn" style="background:#5FBDFF" onclick="changeDrawColor('#5FBDFF')"></div><div class="color-btn" style="background:#ff4d4d" onclick="changeDrawColor('#ff4d4d')"></div><div class="color-btn" style="background:#2ecc71" onclick="changeDrawColor('#2ecc71')"></div><div class="color-btn" style="background:#f1c40f" onclick="changeDrawColor('#f1c40f')"></div><div class="color-btn" style="background:#9b59b6" onclick="changeDrawColor('#9b59b6')"></div></div><button style="border-radius:15px; border:none; background:#222; color:#fff;" onclick="toggleDraw()">Done</button></div>
+ <div id="text-color-panel">
+    <h3 style="text-align:center;">Select Text Color</h3>
+    <div class="color-grid">
+        <div class="color-btn" style="background:#fff" onclick="selectColor('#fff')"></div>
+        <div class="color-btn" style="background:#5FBDFF" onclick="selectColor('#5FBDFF')"></div>
+        <div class="color-btn" style="background:#ff4d4d" onclick="selectColor('#ff4d4d')"></div>
+        <div class="color-btn" style="background:#2ecc71" onclick="selectColor('#2ecc71')"></div>
+        <div class="color-btn" style="background:#f1c40f" onclick="selectColor('#f1c40f')"></div>
+        <div class="color-btn" style="background:#9b59b6" onclick="selectColor('#9b59b6')"></div>
+        <div class="color-btn" style="background:#e67e22" onclick="selectColor('#e67e22')"></div>
+        <div class="color-btn" style="background:#3498db" onclick="selectColor('#3498db')"></div>
+    </div>
+    <button style="width:100%; margin-top:20px; padding:12px; border-radius:15px; border:none; background:#222; color:#fff;" onclick="closeTextPanel()">Done</button>
+</div>
+
+<div id="filter-panel">
+    <h3 style="text-align:center; margin-bottom:20px;">Filters</h3>
+    <div class="color-grid">
+        <button class="filter-btn" onclick="applyFilter('none')">Normal</button>
+        <button class="filter-btn" onclick="applyFilter('grayscale')">Grayscale</button>
+        <button class="filter-btn" onclick="applyFilter('sepia')">Sepia</button>
+        <button class="filter-btn" onclick="applyFilter('invert')">Invert</button>
+        <button class="filter-btn" onclick="applyFilter('brownie')">Brownie</button>
+        <button class="filter-btn" onclick="applyFilter('vintage')">Vintage</button>
+    </div>
+    <button style="width:100%; margin-top:20px; padding:12px; border-radius:15px; border:none; background:#222; color:#fff;" onclick="closeFilterPanel()">Done</button>
+</div>
+    <div class="header"><i class="fa-solid fa-chevron-left" onclick="history.back()"></i><span class="header-title">THE MOON STUDIO</span></div>
+    <div class="container">
+        <div class="preview-section" id="previewArea"><canvas id="storyCanvas"></canvas></div>
+        <div class="editor-panel">
+            <div class="preview-hint">Drag the photo to move it; drag a corner handle to resize.</div>
+            <div class="tools-grid">
+                <div class="tool-icon" onclick="openTextPanel()"><i class="fa-solid fa-text-height"></i><span>Text</span></div>
+                <div class="tool-icon" onclick="addPicTrigger()"><i class="fa-solid fa-image"></i><span>Pic</span></div>
+                <div class="tool-icon" onclick="openStickerPanel()"><i class="fa-solid fa-face-smile"></i><span>Sticker</span></div>
+                <div class="tool-icon" onclick="document.getElementById('music-panel').style.bottom='0'"><i class="fa-solid fa-music"></i><span>Music</span></div>
+                <div class="tool-icon" onclick="openFilterPanel()"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Filter</span></div>
+                <div class="tool-icon" onclick="toggleDraw()"><i class="fa-solid fa-pen"></i><span>Draw</span></div>
+                <div class="tool-icon" onclick="addLocation()"><i class="fa-solid fa-location-dot"></i><span>Loc</span></div>
+                <div class="tool-icon" onclick="openMentionPanel()"><i class="fa-solid fa-at"></i><span>User</span></div>
+            </div>
+            <div class="footer"><button class="action-btn discard-btn" onclick="history.back()">Discard</button><button class="action-btn share-btn" onclick="shareMedia()">Share Story</button></div>
+        </div>
+    </div>
+    <input type="file" id="img-input" accept="image/*,video/*" style="display:none;" onchange="addPic(this)">
+
+   <script>
+    // 1. Initial Setup
+    const canvas = new fabric.Canvas('storyCanvas', { width: 300, height: 400, backgroundColor: '#000' });
+    let pressTimer, hiddenUsers = [], activeColor = '#fff', selectedMusic = null, pendingMusic = null, audioPreview = null, currentMusicText = null;
+    let clipDuration = 10, previewDuration = 0, clipPreviewPlaying = false, clipDrag = null;
+
+    // 2. Animation Loop (GIFs and Live Elements)
+    let gifObjects = [];
+    
+  function animate() {
+    gifObjects.forEach(obj => {
+        obj.dirty = true;
+    });
+    canvas.renderAll();
+    fabric.util.requestAnimFrame(animate);
+}
+animate();
+
+    // 3. Load Preview
+    window.onload = () => {
+        const previewArea = document.getElementById('previewArea');
+        const stageWidth = Math.min(
+            previewArea.clientWidth,
+            previewArea.clientHeight * 9 / 16
+        );
+        const stageHeight = stageWidth * 16 / 9;
+        canvas.setDimensions({ width: stageWidth, height: stageHeight });
+
+        const mediaData = localStorage.getItem('tm_preview_media');
+        if (mediaData) {
+            fabric.Image.fromURL(mediaData, (img) => {
+                const scale = Math.min(
+                    canvas.width / img.width,
+                    canvas.height / img.height
+                );
+                img.set({
+                    left: (canvas.width - img.width * scale) / 2,
+                    top: (canvas.height - img.height * scale) / 2,
+                    scaleX: scale,
+                    scaleY: scale,
+                    isStoryBaseImage: true
+                });
+                canvas.add(img);
+                img.sendToBack();
+                canvas.setActiveObject(img);
+                canvas.renderAll();
+            });
+        }
+    };
+
+    // 4. Interaction (Remove on long press)
+    canvas.on('mouse:down', function(e) {
+        if (e.target && !e.target.isStoryBaseImage) pressTimer = setTimeout(() => {
+            if (e.target.isMusicText) {
+                if (confirm('Remove song and stop playback?')) {
+                    stopCurrentMusic();
+                    if (currentMusicText) {
+                        canvas.remove(currentMusicText);
+                        currentMusicText = null;
+                    }
+                    canvas.renderAll();
+                }
+            } else if (e.target.isMentionText) {
+                if (confirm('Remove this mention?')) {
+                    canvas.remove(e.target);
+                    canvas.renderAll();
+                }
+            } else {
+                removeAnimatedObject(e.target);
+                canvas.remove(e.target);
+                canvas.renderAll();
+            }
+        }, 800);
+    });
+    canvas.on('mouse:up', function(e) { clearTimeout(pressTimer); });
+
+    function stopCurrentMusic() {
+        if (audioPreview) {
+            audioPreview.pause();
+            audioPreview.currentTime = 0;
+            audioPreview.src = '';
+            audioPreview.load();
+            audioPreview = null;
+        }
+        removeCurrentMusicText();
+        selectedMusic = null;
+    }
+
+    function handleAppHidden() {
+        if (document.hidden || document.visibilityState === 'hidden') {
+            stopCurrentMusic();
+        }
+    }
+
+    function handleAppVisible() {
+        if (document.visibilityState === 'visible') {
+            stopCurrentMusic();
+        }
+    }
+
+    window.addEventListener('visibilitychange', () => {
+        handleAppHidden();
+        handleAppVisible();
+    });
+    window.addEventListener('blur', stopCurrentMusic);
+    window.addEventListener('pagehide', stopCurrentMusic);
+    window.addEventListener('pageshow', stopCurrentMusic);
+    window.addEventListener('beforeunload', () => {
+        stopCurrentMusic();
+        gifObjects.slice().forEach(removeAnimatedObject);
+    });
+
+    // 5. Music Functions
+    function searchMusic(query) {
+        if (query.length < 3) return;
+        // Hindi songs ke liye "hindi" add karo search mein
+        const hindiQuery = query + " hindi";
+        fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(hindiQuery)}&limit=10&media=music`)
+        .then(r => r.json()).then(data => {
+            const list = document.getElementById('music-list'); list.innerHTML = '';
+            // Pehle 5 results dikha do
+            const results = data.results.slice(0, 5);
+            results.forEach(song => {
+                // Filter: sirf woh songs jo hindi artist ke hain
+                let div = document.createElement('div'); div.className = 'music-item';
+                div.innerHTML = `<img src="${song.artworkUrl60}" width="40" style="border-radius:5px;"> <div><b>${song.trackName}</b><br><span style="color:#888; font-size:12px;">🎤 ${song.artistName}</span></div>`;
+                div.onclick = () => selectMusic(song);
+                list.appendChild(div);
+            });
+        });
+    }
+
+    function selectMusic(song) {
+        stopCurrentMusic();
+        pendingMusic = song;
+        clipDuration = 10;
+        previewDuration = 0;
+        clipPreviewPlaying = false;
+
+        document.getElementById('clip-song-title').textContent = song.trackName;
+        document.getElementById('clip-song-artist').textContent = song.artistName;
+        document.getElementById('music-list').style.display = 'none';
+        document.getElementById('music-clip-editor').classList.add('visible');
+        document.getElementById('music-clip-status').textContent = '';
+        document.getElementById('music-start-slider').value = '0';
+        document.getElementById('music-start-slider').disabled = true;
+        document.getElementById('music-preview-button').disabled = true;
+        document.getElementById('music-preview-button').textContent = 'Loading preview…';
+        document.getElementById('music-confirm-button').disabled = true;
+
+        document.querySelectorAll('.clip-duration').forEach(button => {
+            button.classList.toggle('active', Number(button.dataset.duration) === clipDuration);
+            button.disabled = true;
+        });
+
+        const selectedAudio = new Audio(song.previewUrl);
+        audioPreview = selectedAudio;
+        selectedAudio.preload = 'metadata';
+        selectedAudio.addEventListener('loadedmetadata', () => {
+            if (audioPreview === selectedAudio) onClipPreviewReady();
+        }, { once: true });
+        selectedAudio.addEventListener('error', () => {
+            if (audioPreview === selectedAudio) onClipPreviewError();
+        }, { once: true });
+        selectedAudio.load();
+    }
+
+    function formatClipTime(seconds) {
+        const wholeSeconds = Math.max(0, Math.floor(seconds));
+        return `${Math.floor(wholeSeconds / 60)}:${String(wholeSeconds % 60).padStart(2, '0')}`;
+    }
+
+    function renderClipWaveform() {
+        const bars = document.getElementById('clip-waveform-bars');
+        bars.replaceChildren();
+        const barCount = 56;
+        for (let index = 0; index < barCount; index += 1) {
+            const wave = Math.abs(
+                Math.sin(index * 1.73) * 0.48 +
+                Math.cos(index * 0.47) * 0.32 +
+                Math.sin(index * 0.19) * 0.2
+            );
+            const bar = document.createElement('span');
+            bar.className = 'clip-waveform-bar';
+            bar.style.setProperty('--bar-height', `${18 + wave * 72}%`);
+            bars.appendChild(bar);
+        }
+    }
+
+    function updateClipWaveform(playheadTime) {
+        const waveform = document.getElementById('clip-waveform');
+        const selection = document.getElementById('clip-waveform-selection');
+        const playhead = document.getElementById('clip-waveform-playhead');
+        const innerWidth = Math.max(0, waveform.clientWidth - 16);
+        const start = Number(document.getElementById('music-start-slider').value) || 0;
+        const maxStart = Math.max(0, previewDuration - clipDuration);
+        const left = previewDuration ? (start / previewDuration) * innerWidth : 0;
+        const width = previewDuration ? (clipDuration / previewDuration) * innerWidth : innerWidth;
+        selection.style.left = `${8 + left}px`;
+        selection.style.width = `${Math.max(0, width)}px`;
+
+        const activeTime = Number.isFinite(playheadTime) ? playheadTime : start;
+        const playheadLeft = previewDuration
+            ? (Math.min(activeTime, previewDuration) / previewDuration) * innerWidth
+            : 0;
+        playhead.style.left = `${8 + playheadLeft}px`;
+        waveform.setAttribute('aria-valuemax', String(maxStart));
+        waveform.setAttribute('aria-valuenow', String(start));
+        waveform.setAttribute(
+            'aria-valuetext',
+            `${formatClipTime(start)} to ${formatClipTime(start + clipDuration)}`
+        );
+
+        const bars = document.querySelectorAll('.clip-waveform-bar');
+        bars.forEach((bar, index) => {
+            const barTime = (index / bars.length) * previewDuration;
+            bar.classList.toggle(
+                'in-range',
+                barTime >= start && barTime < start + clipDuration
+            );
+        });
+    }
+
+    function setClipStart(value) {
+        if (clipPreviewPlaying && audioPreview) {
+            audioPreview.pause();
+            audioPreview.ontimeupdate = null;
+            clipPreviewPlaying = false;
+            document.getElementById('clip-waveform').classList.remove('playing');
+            document.getElementById('music-preview-button').textContent = '▶ Preview selected clip';
+        }
+        const maxStart = Math.max(0, previewDuration - clipDuration);
+        const start = Math.max(0, Math.min(maxStart, Number(value) || 0));
+        document.getElementById('music-start-slider').value = String(start);
+        updateClipStartRange();
+    }
+
+    function positionClipFromPointer(event) {
+        const waveform = document.getElementById('clip-waveform');
+        const rect = waveform.getBoundingClientRect();
+        const innerWidth = Math.max(1, rect.width - 16);
+        const pointerFraction = Math.max(
+            0,
+            Math.min(1, (event.clientX - rect.left - 8) / innerWidth)
+        );
+        const maxStart = Math.max(0, previewDuration - clipDuration);
+        const pointerTime = pointerFraction * previewDuration;
+        const start = clipDrag.moving
+            ? clipDrag.initialStart + ((event.clientX - clipDrag.startX) / innerWidth) * previewDuration
+            : pointerTime - clipDuration / 2;
+        setClipStart(Math.max(0, Math.min(maxStart, start)));
+    }
+
+    function startClipDrag(event) {
+        if (!previewDuration || !event.isPrimary) return;
+        event.preventDefault();
+        clipDrag = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            initialStart: Number(document.getElementById('music-start-slider').value) || 0,
+            moving: event.target === document.getElementById('clip-waveform-selection')
+        };
+        const waveform = document.getElementById('clip-waveform');
+        waveform.setPointerCapture(event.pointerId);
+        if (!clipDrag.moving) positionClipFromPointer(event);
+    }
+
+    function moveClipDrag(event) {
+        if (clipDrag && clipDrag.pointerId === event.pointerId) {
+            positionClipFromPointer(event);
+        }
+    }
+
+    function endClipDrag(event) {
+        const waveform = document.getElementById('clip-waveform');
+        if (clipDrag?.pointerId === event.pointerId && waveform.hasPointerCapture(event.pointerId)) {
+            waveform.releasePointerCapture(event.pointerId);
+        }
+        clipDrag = null;
+    }
+
+    function moveClipWithKeyboard(event) {
+        if (!previewDuration) return;
+        const currentStart = Number(document.getElementById('music-start-slider').value) || 0;
+        const maxStart = Math.max(0, previewDuration - clipDuration);
+        const step = event.shiftKey ? 5 : 1;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            setClipStart(Math.max(0, currentStart - step));
+        } else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            setClipStart(Math.min(maxStart, currentStart + step));
+        } else if (event.key === 'Home') {
+            event.preventDefault();
+            setClipStart(0);
+        } else if (event.key === 'End') {
+            event.preventDefault();
+            setClipStart(maxStart);
+        }
+    }
+
+    document.getElementById('clip-waveform').addEventListener('pointerdown', startClipDrag);
+    document.getElementById('clip-waveform').addEventListener('pointermove', moveClipDrag);
+    document.getElementById('clip-waveform').addEventListener('pointerup', endClipDrag);
+    document.getElementById('clip-waveform').addEventListener('pointercancel', endClipDrag);
+    document.getElementById('clip-waveform').addEventListener('keydown', moveClipWithKeyboard);
+
+    function onClipPreviewReady() {
+        if (!audioPreview || !Number.isFinite(audioPreview.duration)) {
+            onClipPreviewError();
+            return;
+        }
+
+        previewDuration = audioPreview.duration;
+        const availableDurations = [10, 20, 30].filter(duration => duration <= previewDuration);
+        const durationButtons = document.querySelectorAll('.clip-duration');
+        durationButtons.forEach(button => {
+            button.disabled = !availableDurations.includes(Number(button.dataset.duration));
+        });
+
+        if (!availableDurations.length) {
+            document.getElementById('music-clip-status').textContent = 'This preview is too short to create a 10-second clip.';
+            document.getElementById('music-preview-button').textContent = 'Preview unavailable';
+            return;
+        }
+
+        renderClipWaveform();
+        if (!availableDurations.includes(clipDuration)) {
+            clipDuration = availableDurations[availableDurations.length - 1];
+        }
+        updateClipDurationButtons();
+        updateClipStartRange();
+        document.getElementById('music-preview-button').disabled = false;
+        document.getElementById('music-preview-button').textContent = '▶ Preview selected clip';
+        document.getElementById('music-confirm-button').disabled = false;
+        document.getElementById('music-clip-status').textContent = 'Drag the highlighted section to select the start, middle, or end of the available preview.';
+    }
+
+    function onClipPreviewError() {
+        clipPreviewPlaying = false;
+        document.getElementById('clip-waveform').classList.remove('playing');
+        document.getElementById('music-clip-status').textContent = 'Could not load this song preview. Choose another song.';
+        document.getElementById('music-preview-button').disabled = true;
+        document.getElementById('music-preview-button').textContent = 'Preview unavailable';
+        document.getElementById('music-confirm-button').disabled = true;
+    }
+
+    function updateClipDurationButtons() {
+        document.querySelectorAll('.clip-duration').forEach(button => {
+            button.classList.toggle('active', Number(button.dataset.duration) === clipDuration);
+        });
+    }
+
+    function updateClipStartRange() {
+        const slider = document.getElementById('music-start-slider');
+        const maxStart = Math.max(0, previewDuration - clipDuration);
+        slider.max = String(maxStart);
+        slider.value = String(Math.min(Number(slider.value) || 0, maxStart));
+        const start = Number(slider.value);
+        document.getElementById('music-start-label').textContent =
+            `${formatClipTime(start)}–${formatClipTime(start + clipDuration)}`;
+        updateClipWaveform(clipPreviewPlaying && audioPreview ? audioPreview.currentTime : start);
+        if (audioPreview && !clipPreviewPlaying) {
+            audioPreview.currentTime = start;
+        }
+    }
+
+    function chooseClipDuration(duration) {
+        if (duration > previewDuration) return;
+        if (audioPreview) {
+            audioPreview.pause();
+            audioPreview.ontimeupdate = null;
+            clipPreviewPlaying = false;
+        }
+        document.getElementById('clip-waveform').classList.remove('playing');
+        clipDuration = duration;
+        updateClipDurationButtons();
+        updateClipStartRange();
+        document.getElementById('music-preview-button').textContent = '▶ Preview selected clip';
+    }
+
+    async function toggleClipPreview() {
+        if (!audioPreview || !previewDuration) return;
+        if (clipPreviewPlaying) {
+            audioPreview.pause();
+            clipPreviewPlaying = false;
+            document.getElementById('clip-waveform').classList.remove('playing');
+            document.getElementById('music-preview-button').textContent = '▶ Preview selected clip';
+            return;
+        }
+
+        const start = Number(document.getElementById('music-start-slider').value);
+        audioPreview.currentTime = start;
+        clipPreviewPlaying = true;
+        document.getElementById('clip-waveform').classList.add('playing');
+        document.getElementById('music-preview-button').textContent = '❚❚ Pause preview';
+        try {
+            await audioPreview.play();
+        } catch (error) {
+            clipPreviewPlaying = false;
+            document.getElementById('clip-waveform').classList.remove('playing');
+            document.getElementById('music-preview-button').textContent = '▶ Preview selected clip';
+            document.getElementById('music-clip-status').textContent = 'Tap Preview again to allow audio playback.';
+            return;
+        }
+        audioPreview.ontimeupdate = () => {
+            const startTime = Number(document.getElementById('music-start-slider').value);
+            updateClipWaveform(audioPreview.currentTime);
+            if (audioPreview.currentTime >= startTime + clipDuration) {
+                audioPreview.pause();
+                audioPreview.currentTime = startTime;
+                clipPreviewPlaying = false;
+                document.getElementById('clip-waveform').classList.remove('playing');
+                updateClipWaveform(startTime);
+                document.getElementById('music-preview-button').textContent = '▶ Preview selected clip';
+            }
+        };
+    }
+
+    function confirmMusicSelection() {
+        if (!pendingMusic || !audioPreview || !previewDuration) return;
+        audioPreview.pause();
+        audioPreview.ontimeupdate = null;
+        clipPreviewPlaying = false;
+
+        const selectedLineType = document.getElementById('music-line-select').value;
+        const selectedLine = selectedLineType === 'artist' ? pendingMusic.artistName : pendingMusic.trackName;
+        const start = Number(document.getElementById('music-start-slider').value);
+        selectedMusic = {
+            title: pendingMusic.trackName,
+            artist: pendingMusic.artistName,
+            preview: pendingMusic.previewUrl,
+            line: selectedLine,
+            start,
+            duration: clipDuration
+        };
+        currentMusicText = new fabric.IText(`🎵 ${selectedLine}`, {
+            left: canvas.width / 2,
+            top: 24,
+            originX: 'center',
+            fontSize: 16,
+            fill: '#5FBDFF',
+            backgroundColor: 'rgba(0,0,0,0.65)',
+            padding: 8,
+            textAlign: 'center'
+        });
+        currentMusicText.isMusicText = true;
+        canvas.add(currentMusicText);
+        canvas.bringToFront(currentMusicText);
+        currentMusicText.setCoords();
+        canvas.renderAll();
+        pendingMusic = null;
+        document.getElementById('music-panel').style.bottom = '-100%';
+    }
+
+    function chooseAnotherSong() {
+        if (audioPreview) {
+            audioPreview.pause();
+            audioPreview.ontimeupdate = null;
+            audioPreview = null;
+        }
+        pendingMusic = null;
+        clipPreviewPlaying = false;
+        document.getElementById('clip-waveform').classList.remove('playing');
+        document.getElementById('music-clip-editor').classList.remove('visible');
+        document.getElementById('music-list').style.display = '';
+    }
+
+    function closeMusicPanel() {
+        if (audioPreview) {
+            audioPreview.pause();
+            audioPreview.ontimeupdate = null;
+        }
+        clipPreviewPlaying = false;
+        document.getElementById('music-panel').style.bottom = '-100%';
+    }
+
+    function removeCurrentMusicText() {
+        if (currentMusicText) {
+            canvas.remove(currentMusicText);
+            currentMusicText = null;
+        }
+    }
+
+    // 6. UI & Editor Functions
+    function openTextPanel() { document.getElementById('text-color-panel').style.bottom = '0'; }
+    function closeTextPanel() { document.getElementById('text-color-panel').style.bottom = '-100%'; addText(); }
+    function selectColor(c) { activeColor = c; const a = canvas.getActiveObject(); if(a && a.type === 'i-text') { a.set('fill', c); canvas.renderAll(); } }
+    
+    function openPrivacyPanel() { 
+        document.getElementById('privacy-panel').style.bottom = '0'; 
+        fetch('/get-moon-users/').then(r=>r.json()).then(d=>{
+            const cont=document.getElementById('user-list-container'); cont.innerHTML=''; 
+            d.users.forEach(u=>{ cont.innerHTML+=`<div class="user-item"><span>${u.username}</span> <input type="checkbox" onchange="toggleHidden('${u.id}', this.checked)"></div>`; }); 
+        }); 
+    }
+    function toggleHidden(uId, iC) { if(iC) hiddenUsers.push(uId); else hiddenUsers = hiddenUsers.filter(id=>id!==uId); }
+    function closePrivacyPanel() { document.getElementById('privacy-panel').style.bottom = '-100%'; }
+
+    function changeDrawColor(c) { canvas.freeDrawingBrush.color = c; }
+    function openFilterPanel() { document.getElementById('filter-panel').style.bottom = '0'; }
+    function closeFilterPanel() { document.getElementById('filter-panel').style.bottom = '-100%'; }
+
+// Advanced Filter System
+function applyFilter(f) {
+    const image = canvas.getObjects().find(object => object.isStoryBaseImage);
+    if (!image) return;
+    
+    image.filters = [];
+
+    if (f === 'grayscale') image.filters.push(new fabric.Image.filters.Grayscale());
+    else if (f === 'sepia') image.filters.push(new fabric.Image.filters.Sepia());
+    else if (f === 'invert') image.filters.push(new fabric.Image.filters.Invert());
+    else if (f === 'brownie') image.filters.push(new fabric.Image.filters.Brownie());
+    else if (f === 'vintage') image.filters.push(new fabric.Image.filters.Vintage());
+    else if (f === 'brightness') image.filters.push(new fabric.Image.filters.Brightness({ brightness: 0.1 }));
+
+    image.applyFilters();
+    canvas.renderAll();
+}
+
+function toggleDraw() {
+    canvas.isDrawingMode = !canvas.isDrawingMode;
+    document.getElementById('draw-panel').style.bottom = canvas.isDrawingMode ? '0' : '-100%';
+    canvas.freeDrawingBrush.width = 5;
+    if (!canvas.freeDrawingBrush.color) canvas.freeDrawingBrush.color = '#5FBDFF';
+}
+
+    function addPicTrigger() { document.getElementById('img-input').click(); }
+
+function addVideoToCanvas(src) {
+    let v = document.createElement('video');
+    v.src = src;
+    v.preload = 'auto';
+    v.loop = true;
+    v.muted = true;
+    v.autoplay = true;
+    v.playsInline = true;
+    v.setAttribute('playsinline', 'true');
+    v.setAttribute('webkit-playsinline', 'true');
+    v.crossOrigin = 'anonymous';
+    v.style.position = 'absolute';
+    v.style.left = '-9999px';
+    v.style.width = '1px';
+    v.style.height = '1px';
+    v.style.opacity = '0';
+    document.body.appendChild(v);
+
+    v.addEventListener('loadeddata', function() {
+        let videoObject = new fabric.Image(v, {
+            left: 50,
+            top: 50,
+            scaleX: 0.5,
+            scaleY: 0.5
+        });
+        videoObject._element = v;
+        videoObject.objectCaching = false;
+        videoObject.disposeAnimation = () => {
+            v.pause();
+            v.removeAttribute('src');
+            v.load();
+            v.remove();
+        };
+        canvas.add(videoObject);
+        gifObjects.push(videoObject);
+        v.play();
+        canvas.renderAll();
+    }, { once: true });
+    v.addEventListener('error', () => alert('Could not load this video.'));
+
+    v.load();
+    return v;
+}
+
+function removeAnimatedObject(object) {
+    const index = gifObjects.indexOf(object);
+    if (index !== -1) gifObjects.splice(index, 1);
+    if (object.disposeAnimation) object.disposeAnimation();
+}
+
+async function addAnimatedFrames(frames) {
+    const loadedFrames = await Promise.all(frames.map(frame => new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve({ image, duration: frame.duration });
+        image.onerror = () => reject(new Error('Could not load an animation frame.'));
+        image.src = frame.image;
+    })));
+    if (loadedFrames.length < 2) throw new Error('Sticker has no animation frames.');
+
+    const frameCanvas = document.createElement('canvas');
+    frameCanvas.width = loadedFrames[0].image.naturalWidth;
+    frameCanvas.height = loadedFrames[0].image.naturalHeight;
+    const context = frameCanvas.getContext('2d');
+    if (!context) throw new Error('Could not create the animated sticker canvas.');
+    context.drawImage(loadedFrames[0].image, 0, 0);
+
+    const scale = Math.min(1, 150 / frameCanvas.width, 150 / frameCanvas.height);
+    const animatedObject = new fabric.Image(frameCanvas, {
+        left: 50,
+        top: 50,
+        scaleX: scale,
+        scaleY: scale,
+        objectCaching: false
+    });
+    animatedObject._element = frameCanvas;
+
+    let isDisposed = false;
+    let frameIndex = 0;
+    let frameTimer;
+    animatedObject.disposeAnimation = () => {
+        isDisposed = true;
+        clearTimeout(frameTimer);
+        loadedFrames.forEach(frame => {
+            frame.image.onload = null;
+            frame.image.onerror = null;
+            frame.image.src = '';
+        });
+    };
+    canvas.add(animatedObject);
+    gifObjects.push(animatedObject);
+
+    const drawNextFrame = () => {
+        if (isDisposed) return;
+        frameIndex = (frameIndex + 1) % loadedFrames.length;
+        context.clearRect(0, 0, frameCanvas.width, frameCanvas.height);
+        context.drawImage(loadedFrames[frameIndex].image, 0, 0);
+        canvas.requestRenderAll();
+        frameTimer = setTimeout(drawNextFrame, loadedFrames[frameIndex].duration);
+    };
+    frameTimer = setTimeout(drawNextFrame, loadedFrames[0].duration);
+    canvas.requestRenderAll();
+}
+
+async function addGifToCanvas(src, category, filename) {
+    try {
+        const params = new URLSearchParams({ cat: category, name: filename });
+        const response = await fetch(`/get-sticker-frames/?${params}`);
+        const result = await response.json();
+        if (!response.ok || !result.frames) {
+            throw new Error(result.message || 'Could not load animated sticker frames.');
+        }
+        await addAnimatedFrames(result.frames);
+    } catch (error) {
+        alert(error.message || 'Could not play this animated sticker.');
+    }
+}
+
+async function addLocalAnimatedImage(file) {
+    const formData = new FormData();
+    formData.append('sticker_file', file);
+    try {
+        const response = await fetch('/get-sticker-frames/', {
+            method: 'POST',
+            body: formData,
+            headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+        });
+        const result = await response.json();
+        if (!response.ok || !result.frames) {
+            throw new Error(result.message || 'Could not load animated image frames.');
+        }
+        await addAnimatedFrames(result.frames);
+    } catch (error) {
+        alert(error.message || 'Could not play this animated image.');
+    }
+}
+
+function addPic(input) {
+    if (!input.files[0]) return;
+    const file = input.files[0];
+    if (file.type === "image/gif" || file.type === "image/webp") {
+        addLocalAnimatedImage(file);
+    } else if (file.type.startsWith("video/")) {
+        addVideoToCanvas(URL.createObjectURL(file));
+    } else {
+        fabric.Image.fromURL(URL.createObjectURL(file), i => {
+            i.scaleToWidth(150);
+            canvas.add(i);
+            i.sendToBack();
+            canvas.renderAll();
+        });
+    }
+}
+
+    function loadStickers(c, b) {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active')); b.classList.add('active');
+        fetch(`/get-stickers/?cat=${c}`).then(r=>r.json()).then(d=>{
+            const g = document.getElementById('sticker-grid'); g.innerHTML='';
+            d.stickers.forEach(n=>{
+                const src = "/static/stickers/" + encodeURIComponent(c) + "/" + encodeURIComponent(n);
+                const extension = n.toLowerCase().split('.').pop();
+                const isAnimated = extension === 'gif' || extension === 'webp';
+                let container = document.createElement('div');
+                container.style.borderRadius = '10px';
+                container.style.overflow = 'hidden';
+                container.style.border = '1px solid #333';
+                container.style.cursor = 'pointer';
+                container.style.aspectRatio = '1';
+                container.style.display = 'flex';
+                container.style.alignItems = 'center';
+                container.style.justifyContent = 'center';
+                container.style.backgroundColor = '#111';
+                
+                const elem = document.createElement('img');
+                elem.src = src;
+                elem.alt = n;
+                elem.loading = 'lazy';
+                elem.style.width = '100%';
+                elem.style.height = '100%';
+                elem.style.objectFit = 'cover';
+                
+                container.appendChild(elem);
+                container.onclick = (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (isAnimated) {
+                        addGifToCanvas(src, c, n);
+                    } else {
+                        fabric.Image.fromURL(src, o => { canvas.add(o.scaleToWidth(80)); canvas.renderAll(); });
+                    }
+                    document.getElementById('sticker-panel').style.bottom='-100%';
+                };
+                g.appendChild(container);
+            });
+        });
+    }
+    function openStickerPanel() { document.getElementById('sticker-panel').style.bottom='0'; loadStickers('emoji', document.querySelector('.tab-btn')); }
+    function closeStickerPanel() { document.getElementById('sticker-panel').style.bottom='-100%'; }
+
+    function addText() { canvas.add(new fabric.IText('Tap here', { left: 50, top: 50, fontSize: 20, fill: activeColor })); }
+    function addLocation() { let loc = prompt("Location:"); if(loc) canvas.add(new fabric.IText('📍 ' + loc, { left: 50, top: 150, fontSize: 20 })); }
+    function openMentionPanel() { document.getElementById('mention-panel').style.bottom = '0'; document.getElementById('mention-search').focus(); fetchMentionUsers(''); }
+    function closeMentionPanel() { document.getElementById('mention-panel').style.bottom = '-100%'; }
+    async function fetchMentionUsers(query) {
+        let url = '/get-moon-users/';
+        if (query && query.trim().length > 0) {
+            url += '?search=' + encodeURIComponent(query.trim());
+        }
+        const res = await fetch(url);
+        const data = await res.json();
+        const list = document.getElementById('mention-list');
+        list.innerHTML = '';
+        if (!data.users || data.users.length === 0) {
+            list.innerHTML = '<p style="color:#888; text-align:center;">No users found</p>';
+            return;
+        }
+        data.users.slice(0, 15).forEach(u => {
+            const item = document.createElement('div');
+            item.className = 'user-item';
+            item.style.justifyContent = 'space-between';
+            item.innerHTML = `<div><strong>@${u.username}</strong></div><button style="padding:8px 12px; border:none; border-radius:12px; background:var(--moon-blue); color:#000; font-weight:700; cursor:pointer;">Mention</button>`;
+            item.querySelector('button').onclick = (event) => {
+                event.stopPropagation();
+                selectMention(u.username);
+            };
+            item.onclick = () => selectMention(u.username);
+            list.appendChild(item);
+        });
+    }
+    function searchMention(query) { fetchMentionUsers(query); }
+    function selectMention(userId) {
+        closeMentionPanel();
+        const mentionText = new fabric.IText('@' + userId, { left: 50, top: 200, fontSize: 22, fill: '#5FBDFF', backgroundColor: 'rgba(0,0,0,0.4)' });
+        mentionText.isMentionText = true;
+        mentionText.mentionUserId = userId;
+        canvas.add(mentionText);
+        canvas.renderAll();
+    }
+
+    async function recordAnimatedStory() {
+        const storyCanvas = canvas.lowerCanvasEl;
+        if (!storyCanvas.captureStream || !window.MediaRecorder) {
+            return Promise.reject(new Error('This browser cannot record animated story stickers.'));
+        }
+
+        const stream = storyCanvas.captureStream(30);
+        let recordingAudio = null;
+        let audioContext = null;
+        let audioObjectUrl = null;
+        if (selectedMusic) {
+            try {
+                const response = await fetch(selectedMusic.preview, { mode: 'cors' });
+                if (!response.ok) throw new Error('Could not load the selected song preview.');
+                const audioBlob = await response.blob();
+                if (!audioBlob.size || audioBlob.size > 20 * 1024 * 1024) {
+                    throw new Error('The selected song preview is empty or too large to record.');
+                }
+                audioObjectUrl = URL.createObjectURL(audioBlob);
+                recordingAudio = new Audio(audioObjectUrl);
+                recordingAudio.preload = 'auto';
+                await new Promise((resolve, reject) => {
+                    const timeout = setTimeout(
+                        () => reject(new Error('Song preview loading timed out.')),
+                        15000
+                    );
+                    recordingAudio.addEventListener('loadedmetadata', () => {
+                        clearTimeout(timeout);
+                        resolve();
+                    }, { once: true });
+                    recordingAudio.addEventListener('error', () => {
+                        clearTimeout(timeout);
+                        reject(new Error('Could not prepare the song preview for recording.'));
+                    }, { once: true });
+                    recordingAudio.load();
+                });
+                recordingAudio.currentTime = Math.min(
+                    selectedMusic.start,
+                    Math.max(0, recordingAudio.duration - 0.1)
+                );
+                audioContext = new AudioContext();
+                const audioDestination = audioContext.createMediaStreamDestination();
+                const audioSource = audioContext.createMediaElementSource(recordingAudio);
+                audioSource.connect(audioDestination);
+                audioSource.connect(audioContext.destination);
+                stream.addTrack(audioDestination.stream.getAudioTracks()[0]);
+                await audioContext.resume();
+                await recordingAudio.play();
+            } catch (error) {
+                stream.getTracks().forEach(track => track.stop());
+                if (recordingAudio) recordingAudio.pause();
+                if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+                if (audioContext) await audioContext.close();
+                throw new Error(error.message || 'Could not include the song in the story video.');
+            }
+        }
+
+        const supportedTypes = [
+            'video/webm;codecs=vp9,opus',
+            'video/webm;codecs=vp8,opus',
+            'video/webm;codecs=vp9',
+            'video/webm;codecs=vp8',
+            'video/webm'
+        ];
+        const mimeType = supportedTypes.find(type => MediaRecorder.isTypeSupported(type));
+        let recorder;
+        try {
+            recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        } catch (error) {
+            stream.getTracks().forEach(track => track.stop());
+            if (recordingAudio) recordingAudio.pause();
+            if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+            if (audioContext) await audioContext.close();
+            return Promise.reject(new Error('Could not start recording the animated story.'));
+        }
+
+        return new Promise((resolve, reject) => {
+            const chunks = [];
+            const recordingDuration = selectedMusic ? selectedMusic.duration : 15;
+            const cleanup = () => {
+                stream.getTracks().forEach(track => track.stop());
+                if (recordingAudio) recordingAudio.pause();
+                if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+                if (audioContext) audioContext.close();
+            };
+            const stopTimer = setTimeout(() => {
+                if (recorder.state === 'recording') recorder.stop();
+            }, recordingDuration * 1000);
+
+            recorder.ondataavailable = event => {
+                if (event.data && event.data.size > 0) chunks.push(event.data);
+            };
+            recorder.onerror = event => {
+                clearTimeout(stopTimer);
+                cleanup();
+                reject(event.error || new Error('Animated story recording failed.'));
+            };
+            recorder.onstop = () => {
+                clearTimeout(stopTimer);
+                cleanup();
+                if (!chunks.length) {
+                    reject(new Error('The animated story recording was empty.'));
+                    return;
+                }
+                resolve(new Blob(chunks, { type: recorder.mimeType || mimeType || 'video/webm' }));
+            };
+            recorder.start(250);
+        });
+    }
+
+    // 7. Final Share
+    async function shareMedia() {
+        const loadingOverlay = document.getElementById('loading-overlay');
+        loadingOverlay.style.display = 'flex';
+        try {
+            const isAnimated = gifObjects.length > 0;
+            const isRecordedVideo = isAnimated || Boolean(selectedMusic);
+            const blob = isRecordedVideo
+                ? await recordAnimatedStory()
+                : await new Promise(resolve => canvas.lowerCanvasEl.toBlob(resolve, 'image/jpeg', 0.9));
+            if (!blob) throw new Error('Could not prepare the story media.');
+
+            const fd = new FormData();
+            fd.append('story_file', blob, isRecordedVideo ? 'story.webm' : 'story.jpg');
+            fd.append('hidden_users', JSON.stringify(hiddenUsers));
+
+            const mentionUsers = canvas.getObjects()
+                .filter(obj => obj.isMentionText && obj.mentionUserId)
+                .map(obj => obj.mentionUserId);
+            fd.append('mentions', JSON.stringify([...new Set(mentionUsers)]));
+
+            if (selectedMusic) fd.append('music_data', JSON.stringify(selectedMusic));
+            if (selectedMusic) fd.append('music_embedded', '1');
+            const response = await fetch('/upload_story_url/', {
+                method: 'POST',
+                body: fd,
+                headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+            });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') {
+                throw new Error(result.message || 'Story upload failed.');
+            }
+            window.location.href = '/tm_feed_area/';
+        } catch (error) {
+            alert(error.message || 'Story upload failed.');
+        } finally {
+            loadingOverlay.style.display = 'none';
+        }
+    }
+</script>
+</body>
+</html>

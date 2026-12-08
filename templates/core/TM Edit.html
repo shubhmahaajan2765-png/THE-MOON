@@ -1,0 +1,357 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+	<link rel="icon" type="image/x-icon" href="{% static 'TMimage1/Moon01.ico' %}">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Edit Profile | The Ⲙ∞Ꮑ</title>
+<style>
+        :root { --speed: 2s; }
+        * { margin: 0; padding: 0; box-sizing: border-box; scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: black;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        /* Background animation */
+        .bg-anim {
+            position: fixed;
+            inset: -20vmax;
+            z-index: -1;
+            filter: saturate(1.15) contrast(1.05);
+            background:
+                radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%),
+                radial-gradient(55vmax 55vmax at 80% 25%, #123030 0%, transparent 60%),
+                radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%);
+            animation: hue 28s linear infinite;
+        }
+
+        @keyframes hue {
+            0% { filter: saturate(1.15) contrast(1.05) hue-rotate(0deg); }
+            100% { filter: saturate(1.15) contrast(1.05) hue-rotate(360deg); }
+        }
+
+        .stars {
+            position: absolute;
+            width: 100%;
+            height: 250%;
+            background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat;
+            z-index: 0;
+        }
+
+        header {
+            position: relative;
+            height: 180px;
+            width: 100%;
+            background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif');
+            background-size: cover;
+            background-position: center;
+            border-bottom: 2px solid rgba(255,255,255,0.1);
+            z-index: 10;
+        }
+
+        .header-bg {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.4);
+            z-index: 1;
+        }
+
+        /* Container Design - Width Fixed */
+        .edit-container { 
+            max-width: 500px; 
+            width: 90%;
+            position: relative; 
+            z-index: 10;  
+            margin: 35px auto 50px; 
+            padding: 30px; 
+            background: rgba(255, 255, 255, 0.05); 
+            border-radius: 30px; 
+            backdrop-filter: blur(15px); 
+            border: 1px solid rgba(255,255,255,0.1); 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
+        }
+
+        .profile-pic-section { 
+			display: flex;         /* 🟢 Flexbox apply kiya */
+			flex-direction: column; /* Sab vertical rahega */
+			align-items: center;    /* 🟢 Content horizontally center rahega */
+			justify-content: center; 
+			margin-bottom: 25px; 
+			width: 100%;           /* Container full width pakdega */
+		}
+        .edit-avatar { 
+			width: 50px;          /* थोड़ा सा साइज एडजस्ट किया */
+			height: 85px;         /* कैप्सूल शेप के लिए */
+			border-radius: 40px;  /* परफेक्ट कैप्सूल कर्व */
+			border: 2px solid #fff;
+			background: black;
+			cursor: pointer;
+			position: relative;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			/* overflow: visible; यहाँ से हटा दिया ताकि इमेज अंदर रहे */
+			transition: transform 0.3s;  }
+		
+        .edit-pic-btn { color: #5FBDFF; font-weight: bold; cursor: pointer; display: block; margin-top: 10px; font-size: 14px; }
+
+        /* Input Group - Left Aligned */
+        .input-group { 
+            margin-bottom: 18px; 
+            background: rgba(255, 255, 255, 0.08); 
+            border: 1px solid rgba(255, 255, 255, 0.1); 
+            border-radius: 15px; 
+            padding: 10px 18px; /* Padding kam kiya side se touch karne ke liye */
+        }
+
+        .input-group label { 
+            width: 100%; 
+            display: block; 
+            font-size: 11px; 
+            color: #b0b0b0; 
+            text-transform: uppercase; 
+            margin-bottom: 4px; 
+            text-align: left; /* Label left aligned */
+        }
+
+        .input-group input, .input-group textarea { 
+            width: 100%; 
+            background: transparent; 
+            border: none; 
+            color: white; 
+            font-size: 15px; 
+            outline: none; 
+            text-align: left; /* Text left side se touch hoga */
+            padding: 5px 0;
+        }
+
+        .save-btn { width: 100%; padding: 14px; border-radius: 15px; background: #5FBDFF; color: black; font-weight: bold; border: none; cursor: pointer; transition: 0.3s; }
+        .save-btn:hover { background: #7B66FF; color: white; box-shadow: 0 0 15px #7B66FF; }
+  
+	
+		/* ✅ Back Button Styling */
+        .back-container { position: absolute; top: 20px; left: 20px; z-index: 30; }
+        .back-btn {
+            background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #5FBDFF; width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; backdrop-filter: blur(5px); font-size: 18px; transition: 0.3s;
+        }
+        .back-btn:hover { background: #5FBDFF; color: black; box-shadow: 0 0 15px rgba(95, 189, 255, 0.5); transform: scale(1.1); }	
+	
+	/* 🔄 Pull to Refresh Moon Styling */
+#pull-to-refresh {
+    position: fixed;
+    top: -80px; /* Screen ke upar chupa rahega */
+    left: 50%;
+    transform: translateX(-50%);
+    width: 50px;
+    height: 50px;
+    background: rgba(15, 12, 41, 0.9);
+    border: 2px solid var(--moon-blue);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    box-shadow: 0 0 20px var(--moon-blue);
+    transition: top 0.2s ease, transform 0.1s linear; /* Smooth movement */
+}
+
+#pull-to-refresh i {
+    color: var(--moon-blue);
+    font-size: 22px;
+    filter: drop-shadow(0 0 5px var(--moon-blue));
+}
+
+/* 🟢 Refreshing Spin Animation */
+.refreshing-spin {
+    animation: moon-spin 0.8s linear infinite;
+}
+
+@keyframes moon-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+	</style>
+</head>
+<body>
+<div id="pull-to-refresh" style="position: fixed; top: -60px; left: 50%; transform: translateX(-50%); z-index: 9999; transition: transform 0.1s ease;">
+    <i class="fa-solid fa-moon" style="font-size: 30px; color: #5FBDFF; filter: drop-shadow(0 0 10px #5FBDFF);"></i>
+</div>
+    <div class="bg-anim"></div>
+    <div class="stars"></div>
+    
+    <header>
+        <div class="header-bg"></div>
+		 <div class="back-container">
+			<button onclick="goBackWithRefresh()" class="back-btn">
+				<i class="fa-solid fa-chevron-left"></i>
+			</button>
+		</div>
+    </header>
+
+    <div class="edit-container">
+        <form method="POST" enctype="multipart/form-data" id="editForm">
+            {% csrf_token %}
+            <div class="profile-pic-section">
+                <img src="{% if user.profile_picture %}{{ user.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" class="edit-avatar" id="previewImg">
+                <label for="fileInput" class="edit-pic-btn">Edit picture</label>
+                <input type="file" name="profile_pic" id="fileInput" accept="image/*" style="display:none;">
+            </div>
+
+            <div class="input-group">
+                <label>Name</label>
+                <input type="text" name="first_name" value="{{ user.first_name }}">
+            </div>
+
+            <div class="input-group">
+                <label>Username</label>
+                <input type="text" name="user_id" value="{{ user.user_id }}" maxlength="50" required>
+            </div>
+
+            <div class="input-group">
+                <label>Bio</label>
+                <textarea name="bio" rows="2">{{ user.user_expectation }}</textarea>
+            </div>
+			<div class="input-group">
+				<label>Location</label>
+				<input type="text" name="location" value="{{ user.location|default:'' }}">
+			</div>
+
+			<div class="input-group">
+				<label>Birthday</label>
+				<input type="date" name="birthday" value="{{ user.birthday|date:'Y-m-d'|default:'' }}">
+			</div>
+
+			<div class="input-group">
+				<label>Website / Link</label>
+				<input type="url" name="website_link" value="{{ user.website_link|default:'' }}">
+			</div>
+			<!-- Nayi Fields -->
+			<div class="input-group">
+				<label>Email Address</label>
+				<input type="email" name="email" value="{{ user.email|default:user.email_address|default:'' }}">
+			</div>
+
+			<div class="input-group">
+				<label>Phone Number</label>
+				<input type="tel" name="phone" value="{{ user.phone|default:user.phone_number|default:'' }}">
+			</div>
+
+			<div class="input-group">
+				<label>Other Info</label>
+				<input type="text" name="other_info" value="{{ user.other_info|default:'' }}" placeholder="Something else...">
+			</div>
+            <button type="submit" class="save-btn" id="saveBtn">Save Changes</button>
+        </form>
+    </div>
+
+    <script>
+	
+	let startY = 0;
+const refreshElement = document.getElementById('pull-to-refresh');
+const pullThreshold = 150; // Kitna niche khinchna hai (pixels)
+
+window.addEventListener('touchstart', (e) => {
+    // Sirf tab shuru karein jab user page ke ekdum top par ho
+    if (window.scrollY === 0) startY = e.touches[0].pageY;
+});
+
+window.addEventListener('touchmove', (e) => {
+    const currentY = e.touches[0].pageY;
+    const diff = currentY - startY;
+
+    if (diff > 0 && window.scrollY === 0) {
+        // Slide down animation logic
+        let moveY = Math.min(diff * 0.5, pullThreshold); 
+        refreshElement.style.top = `${moveY - 60}px`;
+        refreshElement.style.transform = `translateX(-50%) rotate(${diff * 2}deg)`;
+    }
+});
+
+window.addEventListener('touchend', (e) => {
+    const diff = e.changedTouches[0].pageY - startY;
+
+    if (diff > pullThreshold && window.scrollY === 0) {
+        // Refresh action
+        refreshElement.style.top = '20px';
+        location.reload(); 
+    } else {
+        // Cancel refresh, wapas upar bhej do
+        refreshElement.style.top = '-60px';
+    }
+});
+
+        // Instant Preview
+        const fileInput = document.getElementById('fileInput');
+        fileInput.addEventListener('change', function() {
+            const file = this.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('previewImg').src = e.target.result;
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Redirect Fix
+        document.getElementById('editForm').onsubmit = function(e) {
+		e.preventDefault(); 
+		const formData = new FormData(this);
+		const btn = document.getElementById('saveBtn');
+		btn.innerText = "Saving...";
+		btn.disabled = true;
+
+		fetch('/edit_profile/', {
+			method: 'POST',
+			body: formData,
+			// FormData use karte waqt headers mein Content-Type nahi likhte
+			headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+		})
+		.then(response => response.json()) // Pehle response check karein
+		.then(data => {
+			if(data.status === 'success') {
+				const savedAccounts = JSON.parse(localStorage.getItem('moon_all_device_accounts')) || [];
+				const oldUserId = data.old_user_id || '{{ user.user_id|escapejs }}';
+				if (savedAccounts.some(account => account.userId === oldUserId || account.userId === data.user_id)) {
+					const updatedAccounts = savedAccounts.filter(
+						account => account.userId !== oldUserId && account.userId !== data.user_id
+					);
+					updatedAccounts.unshift({
+						userId: data.user_id,
+						fullName: data.full_name || '',
+						profilePic: `${data.profile_picture}?v=${Date.now()}`
+					});
+					localStorage.setItem('moon_all_device_accounts', JSON.stringify(updatedAccounts));
+				}
+				window.location.href = '/tm_profile/'; 
+			} else {
+				alert("Error: " + data.message);
+				btn.innerText = "Save Changes";
+				btn.disabled = false;
+			}
+		})
+		.catch(error => {
+			console.error("Error:", error);
+			window.location.href = '/tm_profile/';
+		});
+	};
+			
+		 // ✅ Back & Refresh Feed Logic
+        function goBackWithRefresh() {
+            if (document.referrer) { window.location.href = document.referrer; } 
+            else { window.location.href = "/tm_feed_area/"; }
+        }
+    </script>
+</body>
+</html>

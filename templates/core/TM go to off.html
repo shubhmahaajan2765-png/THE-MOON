@@ -1,0 +1,90 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Ⲙ∞Ꮑ Control - Exit</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background: #000; color: #fff; font-family: 'serif'; height: 100vh; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        .stars { position: fixed; inset: 0; background: url("https://www.transparenttextures.com/patterns/stardust.png"); opacity: 0.3; z-index: -1; }
+        
+        .control-card {
+            width: 90%; max-width: 380px; background: rgba(255,255,255,0.03); 
+            border: 1px solid rgba(95, 189, 255, 0.2); border-radius: 35px; 
+            padding: 40px 25px; text-align: center; backdrop-filter: blur(20px);
+        }
+        
+        .icon-circle { width: 80px; height: 80px; border-radius: 50%; background: rgba(95, 189, 255, 0.1); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; border: 1px solid var(--moon-blue); }
+        
+        .btn-action {
+            display: block; width: 100%; padding: 16px; margin: 12px 0; border-radius: 18px;
+            font-weight: bold; border: none; cursor: pointer; transition: 0.3s; font-size: 15px;
+        }
+        .btn-temp { background: #5FBDFF; color: #000; }
+        .btn-perm { background: transparent; color: #ff4c4c; border: 1px solid #ff4c4c; margin-top: 30px; }
+
+        /* Confirmation Overlay */
+        .confirm-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.95);
+            z-index: 1000; flex-direction: column; align-items: center; justify-content: center; padding: 20px;
+        }
+        .warning-text { color: #ff4c4c; margin-bottom: 20px; font-size: 18px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="stars"></div>
+
+    <div class="control-card">
+        <div class="icon-circle">
+            <i class="fa-solid fa-power-off" style="font-size: 35px; color: #5FBDFF;"></i>
+        </div>
+        <h2 style="letter-spacing: 2px;">ORBIT EXIT</h2>
+        <p style="color: #666; font-size: 13px; margin: 15px 0 35px;">Manage your identity status on the Moon.</p>
+
+        <button onclick="handleExit('logout')" class="btn-action btn-temp">
+            Temporary Go Off (Logout)
+        </button>
+
+        <button onclick="showDeactivate()" class="btn-action btn-perm">
+            Deactivate Identity (Delete)
+        </button>
+    </div>
+
+    <div id="confirmBox" class="confirm-overlay">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size: 50px; color: #ff4c4c; margin-bottom: 20px;"></i>
+        <div class="warning-text">ARE YOU ABSOLUTELY SURE?</div>
+        <p style="text-align: center; color: #888; font-size: 14px; margin-bottom: 30px;">
+            This action will erase your identity, posts, and products from the Moon database forever.
+        </p>
+        
+        <button onclick="handleExit('deactivate')" class="btn-action" style="background:#ff4c4c; color:white;">Yes, Erase My Orbit</button>
+        <button onclick="hideDeactivate()" class="btn-action" style="background:#222; color:white;">Cancel</button>
+    </div>
+
+    <script>
+        function showDeactivate() { document.getElementById('confirmBox').style.display = 'flex'; }
+        function hideDeactivate() { document.getElementById('confirmBox').style.display = 'none'; }
+
+        function handleExit(actionType) {
+            const csrftoken = "{{ csrf_token }}";
+            
+            fetch('/go_to_off/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': csrftoken
+                },
+                body: `action=${actionType}`
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    window.location.href = data.url;
+                }
+            });
+        }
+    </script>
+</body>
+</html>

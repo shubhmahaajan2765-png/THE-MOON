@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>Waiting for Login Approval</title>
+    <style>
+        body { margin:0; min-height:100vh; display:grid; place-items:center; padding:20px; box-sizing:border-box; background:#050505; color:#fff; font-family:Arial,sans-serif; text-align:center; }
+        main { width:min(100%,390px); padding:30px; border:1px solid #5FBDFF66; border-radius:24px; background:#111; }
+        h1 { color:#5FBDFF; font-size:22px; }
+        p { color:#bbb; line-height:1.55; }
+        .spinner { width:32px; height:32px; margin:24px auto; border:3px solid #333; border-top-color:#5FBDFF; border-radius:50%; animation:spin .8s linear infinite; }
+        #status { color:#5FBDFF; min-height:22px; }
+        @keyframes spin { to { transform:rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Approval requested</h1>
+        <p>Check the Moon Alerts on a device where you are already signed in. Your account opens here only after you allow this login.</p>
+        <div class="spinner" id="spinner"></div>
+        <div id="status" role="status">Waiting for account owner approval…</div>
+    </main>
+    <script>
+        let finished = false;
+        async function checkApproval() {
+            if (finished) return;
+            try {
+                const response = await fetch('/login_approval_status/', {
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                const data = await response.json();
+                if (data.status === 'approved') {
+                    finished = true;
+                    window.location.replace(data.url);
+                    return;
+                }
+                if (data.status === 'denied' || data.status === 'expired') {
+                    finished = true;
+                    document.getElementById('spinner').style.display = 'none';
+                    document.getElementById('status').textContent =
+                        data.status === 'denied' ? 'Login was denied.' : 'This request expired. Please sign in again.';
+                    return;
+                }
+                if (!response.ok) throw new Error(data.message || 'Unable to check approval status.');
+            } catch (error) {
+                document.getElementById('status').textContent = error.message;
+            }
+            if (!finished) window.setTimeout(checkApproval, 3000);
+        }
+        checkApproval();
+    </script>
+</body>
+</html>

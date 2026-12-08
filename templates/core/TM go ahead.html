@@ -1,0 +1,317 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Finalize Post - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --moon-pink: #ff1493; }
+        body { background: #000; color: #fff; font-family: 'Roboto', sans-serif; margin: 0; overflow-x: hidden; }
+        .header { display: flex; align-items: center; padding: 15px; border-bottom: 1px solid #222; position: sticky; top: 0; background: #000; z-index: 10; }
+        .header i { font-size: 20px; margin-right: 20px; cursor: pointer; }
+        .post-preview-section { display: flex; padding: 15px; gap: 15px; border-bottom: 1px solid #222; align-items: flex-start; }
+        .thumb-container { width: 90px; height: 120px; background: #111; border-radius: 8px; overflow: hidden; border: 1px solid #333; flex-shrink: 0; }
+        #final-thumb { width: 100%; height: 100%; object-fit: contain; }
+        .caption-area { flex: 1; position: relative; }
+        textarea { width: 100%; background: transparent; border: none; color: white; resize: none; outline: none; font-size: 15px; padding-top: 5px; }
+        
+        .options-list { list-style: none; padding: 0; margin: 0; }
+        .option-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; border-bottom: 1px solid #111; cursor: pointer; }
+        .option-item:active { background: #0a0a0a; }
+        .option-item span { font-size: 14px; font-weight: 500; }
+        .option-item small { color: var(--moon-blue); display: block; margin-top: 2px; }
+        .option-item i { color: var(--moon-blue); font-size: 18px; }
+
+        /* Toggle Switch for Stars */
+        .switch { position: relative; display: inline-block; width: 46px; height: 24px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: .4s; border-radius: 24px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--moon-blue); }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        /* Modals */
+        .modal { display: none; position: fixed; bottom: 0; width: 100%; height: 65%; background: #111; z-index: 1000; border-top-left-radius: 25px; border-top-right-radius: 25px; padding: 20px; box-shadow: 0 -5px 20px rgba(0,0,0,0.5); overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .modal-search { width: 100%; padding: 12px 15px; background: #222; border: none; border-radius: 12px; color: #fff; font-size: 14px; outline: none; margin-bottom: 15px; }
+        
+        .list-suggestion-item { padding: 12px 15px; border-bottom: 1px solid #222; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+        .list-suggestion-item:hover { background: #1a1a1a; }
+
+        /* Suggestions Popup for Hashtags & Join Orbit */
+        .popup-dropdown { display: none; position: absolute; background: #1a1a1a; border: 1px solid #333; width: 100%; max-height: 150px; overflow-y: auto; border-radius: 10px; z-index: 100; box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
+        .popup-item { padding: 10px 15px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #222; display: flex; justify-content: space-between; }
+        .popup-item:hover { background: #252525; }
+
+        .footer { position: fixed; bottom: 0; width: 100%; display: flex; border-top: 1px solid #222; background: #000; z-index: 99; }
+        .footer-btn { flex: 1; padding: 18px; text-align: center; font-weight: bold; cursor: pointer; }
+        .cancel-btn { background: #111; color: #ff4d4d; }
+        .share-btn { background: var(--moon-blue); color: #000; }
+        .share-btn.loading { opacity: 0.6; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <i class="fa-solid fa-arrow-left" onclick="history.back()"></i>
+        <b style="font-size: 18px;">New Post</b>
+    </div>
+
+    <div class="post-preview-section">
+        <div class="thumb-container">
+            <img id="final-thumb" src="" alt="Post Preview">
+        </div>
+        <div class="caption-area">
+            <textarea id="caption-input" rows="5" placeholder="Write a caption... Use # for tags or @ for Join Orbit" oninput="handleCaptionInput(this)"></textarea>
+            <div id="suggestion-popup" class="popup-dropdown"></div>
+        </div>
+    </div>
+
+    <div class="options-list">
+        <div class="option-item" onclick="openLocationModal()">
+            <div>
+                <span>Add Location</span>
+                <small id="location-text">Select country, city or village</small>
+            </div>
+            <i class="fa-solid fa-location-dot"></i>
+        </div>
+
+        <div class="option-item">
+            <div>
+                <span>Allow Given Stars</span>
+                <small>Let other users give stars to this post</small>
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="star-toggle" checked>
+                <span class="slider"></span>
+            </label>
+        </div>
+    </div>
+
+    <!-- Location Modal -->
+    <div id="location-modal" class="modal">
+        <div class="modal-header">
+            <b>Choose Location</b>
+            <i class="fa-solid fa-xmark" style="font-size: 20px; cursor: pointer;" onclick="closeLocationModal()"></i>
+        </div>
+        <input type="text" class="modal-search" id="loc-search-input" placeholder="Search world, country, city, village..." oninput="filterLocations(this.value)">
+        <div class="list-suggestion-item" onclick="fetchGPSLocation()">
+            <div><i class="fa-solid fa-crosshairs" style="color:var(--moon-blue); margin-right:8px;"></i> Use Current GPS Location</div>
+        </div>
+        <div id="location-results-list">
+            <div class="list-suggestion-item" onclick="selectLocation('Ahmedabad, Gujarat, India')">Ahmedabad, Gujarat, India</div>
+            <div class="list-suggestion-item" onclick="selectLocation('Mumbai, Maharashtra, India')">Mumbai, Maharashtra, India</div>
+            <div class="list-suggestion-item" onclick="selectLocation('New York, United States')">New York, United States</div>
+            <div class="list-suggestion-item" onclick="selectLocation('London, United Kingdom')">London, United Kingdom</div>
+            <div class="list-suggestion-item" onclick="selectLocation('Tokyo, Japan')">Tokyo, Japan</div>
+            <div class="list-suggestion-item" onclick="selectLocation('Paris, France')">Paris, France</div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <div class="footer-btn cancel-btn" onclick="cancelPost()">Post Cancel</div>
+        <div class="footer-btn share-btn" id="share-btn" onclick="uploadFinalPost()">Share Post</div>
+    </div>
+
+    <script>
+        let selectedLocation = "";
+        let mockGlobalLocations = [
+            "Ahmedabad, Gujarat, India", "Surat, Gujarat, India", "Vadodara, Gujarat, India", "Rajkot, Gujarat, India",
+            "Mumbai, Maharashtra, India", "Delhi, India", "New York, United States", "London, United Kingdom",
+            "Tokyo, Japan", "Paris, France", "Sydney, Australia", "Toronto, Canada", "Berlin, Germany",
+            "Dubai, United Arab Emirates", "Singapore", "Seoul, South Korea", "Rome, Italy"
+        ];
+
+        // 🟢 LOAD REAL DATABASE HASHTAGS (Passed dynamically from view, NO defaults)
+        let globalHashtags = JSON.parse('{{ real_hashtags_json|safe }}' || '[]');
+
+        // Mock Users for Join Orbit (Mentions)
+        let globalOrbitUsers = ["@shubh_2765", "@moon_queen", "@admin_orbit", "@cosmic_user", "@stellar_dev"];
+
+        window.onload = function() {
+            const imageData = localStorage.getItem('tm_final_post');
+            const serverMedia = "{{ temp_post_url|default:'' }}";
+            const serverType = "{{ temp_post_type|default:'' }}";
+
+            if (serverMedia) {
+                if (serverType === 'video') {
+                    const thumb = document.getElementById('final-thumb');
+                    const container = thumb.parentElement;
+                    container.innerHTML = `<video id="final-video" src="${serverMedia}" controls muted loop style="width:100%;height:100%;object-fit:contain"></video>`;
+                } else {
+                    document.getElementById('final-thumb').src = serverMedia;
+                }
+            } else if(imageData) {
+                document.getElementById('final-thumb').src = imageData;
+            } else {
+                alert("No image data found. Please edit again.");
+                history.back();
+                return;
+            }
+
+            const savedCaption = localStorage.getItem('tm_post_caption');
+            if (savedCaption) document.getElementById('caption-input').value = savedCaption;
+
+            const savedLocation = localStorage.getItem('tm_post_location');
+            if (savedLocation) {
+                document.getElementById('location-text').innerText = savedLocation;
+                selectedLocation = savedLocation;
+            }
+        };
+
+        function openLocationModal() { document.getElementById('location-modal').style.display = 'block'; }
+        function closeLocationModal() { document.getElementById('location-modal').style.display = 'none'; }
+        
+        function selectLocation(loc) {
+            selectedLocation = loc;
+            document.getElementById('location-text').innerText = loc;
+            closeLocationModal();
+        }
+
+        function filterLocations(query) {
+            const listDiv = document.getElementById('location-results-list');
+            const filtered = mockGlobalLocations.filter(l => l.toLowerCase().includes(query.toLowerCase()));
+            let html = filtered.map(l => `<div class="list-suggestion-item" onclick="selectLocation('${l}')">${l}</div>`).join('');
+            if (query.trim().length > 0 && !filtered.includes(query)) {
+                html += `<div class="list-suggestion-item" onclick="selectLocation('${query}')">Add custom location: <b>${query}</b></div>`;
+            }
+            listDiv.innerHTML = html;
+        }
+
+        function fetchGPSLocation() {
+            const locText = document.getElementById('location-text');
+            locText.innerText = "Fetching GPS...";
+            closeLocationModal();
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((pos) => {
+                    selectedLocation = `Lat: ${pos.coords.latitude.toFixed(2)}, Lon: ${pos.coords.longitude.toFixed(2)}`;
+                    locText.innerText = selectedLocation;
+                }, () => { locText.innerText = "Location access denied."; });
+            }
+        }
+
+        // Caption Input & Real Hashtag Suggestions Handler
+        function handleCaptionInput(textarea) {
+            const val = textarea.value;
+            const cursorPos = textarea.selectionStart;
+            const textBeforeCursor = val.substring(0, cursorPos);
+            const words = textBeforeCursor.split(/\s+/);
+            const currentWord = words[words.length - 1];
+            const popup = document.getElementById('suggestion-popup');
+
+            if (currentWord.startsWith('#') && currentWord.length > 0) {
+                const query = currentWord.substring(1).toLowerCase();
+                const matchedTags = globalHashtags.filter(h => h.tag.substring(1).toLowerCase().includes(query));
+                
+                if (matchedTags.length > 0) {
+                    popup.innerHTML = matchedTags.map(h => `
+                        <div class="popup-item" onclick="insertSuggestion('${h.tag}')">
+                            <span>${h.tag}</span>
+                            <small style="color:var(--moon-blue);">${h.count}</small>
+                        </div>
+                    `).join('');
+                    popup.style.display = 'block';
+                } else {
+                    // Agar database me naya hashtag hai jo abhi tak save nahi hua, toh user ko naya create karne ka option dikhega
+                    popup.innerHTML = `
+                        <div class="popup-item" onclick="insertSuggestion('${currentWord}')">
+                            <span>Use new tag: <b>${currentWord}</b></span>
+                            <small style="color:#888;">1 post</small>
+                        </div>
+                    `;
+                    popup.style.display = 'block';
+                }
+            } else if (currentWord.startsWith('@') && currentWord.length >= 0) {
+                const query = currentWord.substring(1).toLowerCase();
+                const matchedUsers = globalOrbitUsers.filter(u => u.substring(1).toLowerCase().includes(query));
+                
+                if (matchedUsers.length > 0) {
+                    popup.innerHTML = matchedUsers.map(u => `
+                        <div class="popup-item" onclick="insertSuggestion('${u}')">
+                            <span><b>Join Orbit:</b> ${u}</span>
+                        </div>
+                    `).join('');
+                    popup.style.display = 'block';
+                } else {
+                    popup.style.display = 'none';
+                }
+            } else {
+                popup.style.display = 'none';
+            }
+        }
+
+        function insertSuggestion(sugText) {
+            const textarea = document.getElementById('caption-input');
+            const val = textarea.value;
+            const cursorPos = textarea.selectionStart;
+            const textBeforeCursor = val.substring(0, cursorPos);
+            const textAfterCursor = val.substring(cursorPos);
+            
+            const lastSpaceIdx = textBeforeCursor.lastIndexOf(' ');
+            const newTextBefore = (lastSpaceIdx === -1) ? sugText + ' ' : textBeforeCursor.substring(0, lastSpaceIdx + 1) + sugText + ' ';
+            
+            textarea.value = newTextBefore + textAfterCursor;
+            document.getElementById('suggestion-popup').style.display = 'none';
+            textarea.focus();
+        }
+
+        function cancelPost() {
+            if(confirm("Discard this post?")) {
+                localStorage.removeItem('tm_final_post');
+                window.location.href = '/tm_feed_area/';
+            }
+        }
+
+        function uploadFinalPost() {
+            const imageData = localStorage.getItem('tm_final_post');
+            const caption = document.getElementById('caption-input').value;
+            const allowStars = document.getElementById('star-toggle').checked;
+            const shareBtn = document.getElementById('share-btn');
+            const serverMedia = "{{ temp_post_url|default:'' }}";
+
+            if (!imageData && !serverMedia) return alert("Image missing!");
+
+            shareBtn.innerText = "Sharing...";
+            shareBtn.classList.add('loading');
+
+            const formData = new FormData();
+            if (serverMedia) {
+                formData.append('caption', caption);
+                formData.append('location', selectedLocation);
+                formData.append('allow_stars', allowStars);
+            } else {
+                formData.append('image_data', imageData);
+                formData.append('caption', caption);
+                formData.append('location', selectedLocation);
+                formData.append('allow_stars', allowStars);
+            }
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}'); 
+
+            fetch('/save_final_post/', {
+                method: 'POST',
+                body: formData,
+                headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    localStorage.removeItem('tm_final_post'); 
+                    window.location.href = '/tm_feed_area/';
+                } else {
+                    alert("Error: " + data.message);
+                    shareBtn.innerText = "Share Post";
+                    shareBtn.classList.remove('loading');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert("Server issue. Try again.");
+                shareBtn.innerText = "Share Post";
+                shareBtn.classList.remove('loading');
+            });
+        }
+    </script>
+</body>
+</html>

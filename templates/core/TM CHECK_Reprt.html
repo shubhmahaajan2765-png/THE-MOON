@@ -1,0 +1,82 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>Reported Orbits - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { 
+            --moon-blue: #5FBDFF; 
+            --moon-purple: #2F0D66; 
+            --glass: rgba(255, 255, 255, 0.05); 
+        }
+        body { 
+            background: #000; color: #fff; font-family: 'Roboto', sans-serif; 
+            margin: 0; min-height: 100vh; padding-top: 80px; /* Header ke liye space */
+        }
+
+        /* 🟢 Sticky Animated Header */
+        .header { 
+            position: fixed; top: 10px; left: 10px; right: 10px; z-index: 1000;
+            display: flex; align-items: center; gap: 15px; 
+            padding: 10px 15px;
+            background: rgba(0, 0, 0, 0.8); border-radius: 25px;
+            backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1);
+        }
+        .header i { font-size: 18px; color: var(--moon-blue); cursor: pointer; padding: 10px; }
+        
+        .moon-spin-box { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+        .moon-spin-box img { 
+            width: 35px; height: 35px; 
+            animation: spinMoon 10s linear infinite; 
+            filter: drop-shadow(0 0 5px var(--moon-blue)); 
+        }
+        @keyframes spinMoon { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        /* 🟢 Report Cards Container */
+        .container { padding: 0 20px; }
+        .report-card { 
+            background: var(--glass); border: 1px solid rgba(255,255,255,0.1); 
+            padding: 20px; border-radius: 25px; margin-bottom: 15px; 
+            backdrop-filter: blur(10px); transition: 0.3s;
+            animation: fadeIn 0.5s ease;
+        }
+        .report-card:hover { border-color: var(--moon-blue); box-shadow: 0 0 15px rgba(95, 189, 255, 0.2); }
+        
+        .orbit-id { color: var(--moon-blue); font-weight: bold; font-size: 1rem; margin-bottom: 5px; }
+        .reason-text { font-size: 13px; color: #aaa; margin: 8px 0; }
+        .timestamp { font-size: 10px; color: #666; text-transform: uppercase; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <i class="fa-solid fa-arrow-left" onclick="history.back()"></i>
+        <div class="moon-spin-box">
+            <img src="{% static 'TMimage1/Moon01.ico' %}" alt="Moon">
+        </div>
+        <h2 style="font-size: 1.1rem; color: #fff; margin: 0;">Reported Orbits</h2>
+    </div>
+
+    <div class="container">
+        {% for r in reports %}
+        <div class="report-card">
+            <div class="orbit-id"><i class="fa-solid fa-user-slash"></i> @{{ r.reported_user.user_id }}</div>
+            <div class="reason-text"><i class="fa-solid fa-circle-exclamation"></i> Reason: {{ r.reason }}</div>
+            <div class="timestamp">{{ r.created_at|date:"d M, Y" }} • {{ r.created_at|date:"H:i" }}</div>
+        </div>
+        {% empty %}
+        <div style="text-align:center; margin-top:100px; color:#555;">
+            <i class="fa-solid fa-check-circle" style="font-size: 40px; margin-bottom: 10px;"></i>
+            <p>No reports in your orbit.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+</body>
+</html>

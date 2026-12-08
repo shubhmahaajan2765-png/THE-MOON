@@ -1,0 +1,105 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>{{ heading }} - The Moon</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --dark-moon: #00457E; }
+        body { background: black; color: white; font-family: 'Roboto', sans-serif; margin:0; }
+        
+        /* Loader Overlay */
+        #moon-loader {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 10000; backdrop-filter: blur(10px);
+        }
+        
+        .list-header { display: flex; align-items: center; padding: 20px; background: rgba(0,0,0,0.8); border-bottom: 1px solid #222; position: sticky; top:0; z-index: 100; }
+        .user-item { 
+            display: flex; align-items: center; padding: 15px; background: rgba(255,255,255,0.03); 
+            margin: 10px; border-radius: 15px; cursor: pointer; border: 1px solid #111;
+            transition: 0.3s;
+        }
+        .user-item:active { transform: scale(0.98); background: rgba(255,255,255,0.08); }
+        
+        .user-dp { 		
+			width: 50px;          
+			height: 70px;         
+			border-radius: 40px;  
+			border: 2px solid #fff;
+			background: black;
+			cursor: pointer;
+			position: relative;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			/* overflow: visible; यहाँ से हटा दिया ताकि इमेज अंदर रहे */
+			transition: transform 0.3s; }
+        .user-info b { margin-left:10px; color: var(--moon-blue); display: block; }
+        .user-info small {margin-left:10px; color: #aaa; }
+        .btn-talk-anim { background: var(--moon-blue); border:none; padding: 5px 15px; border-radius: 15px; font-weight: bold; margin-left: auto; color: black; }
+    </style>
+</head>
+<body>
+
+<div id="moon-loader">
+    <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 40px; color: var(--moon-blue);"></i>
+    <p id="loader-text" style="margin-top: 15px; color: var(--moon-blue); letter-spacing: 1px;">Searching Orbit...</p>
+</div>
+
+<div class="list-header">
+    <div onclick="history.back()" style="margin-right: 15px; cursor: pointer;"><i class="fa-solid fa-chevron-left"></i></div>
+    <h3 style="margin:0;">{{ heading }}</h3>
+</div>
+
+<div class="list-container">
+    {% for friend in friends %}
+    <div class="user-item" onclick="handleUserClick('{{ friend.user_id }}', '{{ friend.is_blocked|yesno:'true,false' }}')">
+        
+        <img src="{% if friend.profile_picture %}{{ friend.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" class="user-dp">
+        
+        <div class="user-info">
+            <b>@{{ friend.user_id }}</b>
+            <small>{{ friend.first_name }}</small>
+        </div>
+
+       
+    </div>
+    {% empty %}
+    <p style="text-align: center; margin-top: 50px; color: #555;">No one found in this orbit.</p>
+    {% endfor %}
+</div>
+
+<script>
+function handleUserClick(uId, isBlocked) {
+    const loader = document.getElementById('moon-loader');
+    const loaderText = document.getElementById('loader-text');
+
+    if (isBlocked === 'true') {
+        // Step 1: Show Loader
+        loader.style.display = 'flex';
+        loaderText.innerText = "Checking Connection...";
+
+        // Step 2: Delay and Redirect
+        setTimeout(() => {
+            // Aapka requested redirect
+            window.location.href = '/Blocked_error.html'; 
+        }, 2500); // 2.5 seconds wait for dramatic effect
+    } else {
+        // Normal profile redirect
+        window.location.href = '/tm_profile/' + uId + '/';
+    }
+}
+
+// Function for 'Talk' button (optional/placeholder)
+function openQuickChat(uId) {
+    window.location.href = '/chat/' + uId + '/';
+}
+</script>
+
+</body>
+</html>

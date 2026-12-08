@@ -1,0 +1,88 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>Ⲙ∞Ꮑ Open Chat</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --bg-dark: #000000; }
+        body { background: var(--bg-dark); color: white; font-family: 'Plus Jakarta Sans', sans-serif; height: 100vh; display: flex; flex-direction: column; }
+        
+        /* Modal & UI */
+        #startModal { position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 9999; padding: 30px; display: flex; flex-direction: column; justify-content: center; }
+        .vis-option { padding: 15px; margin: 5px 0; background: #222; border-radius: 10px; cursor: pointer; }
+        
+        .chat-container { flex: 1; overflow-y: auto; padding: 20px; }
+        .input-area { padding: 20px; border-top: 1px solid #333; display: flex; gap: 10px; }
+        input, select, textarea { width: 100%; padding: 12px; background: #1a1a1a; color: white; border: 1px solid #333; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="startModal">
+        <h2 style="color:var(--moon-blue); text-align:center;">Start Open Chat</h2>
+        <select id="visType" onchange="toggleCustom(this.value)" style="margin: 20px 0;">
+            <option value="everyone">Everyone</option>
+            <option value="tracking">Only Tracking</option>
+            <option value="trackers">Only Trackers</option>
+            <option value="custom">Custom Selection</option>
+        </select>
+        
+        <div id="userList" style="display:none; max-height: 200px; overflow-y: scroll; margin-bottom: 20px;">
+            {% for mate in chat_mates %}
+            <div class="vis-option"><input type="checkbox" class="user-check" value="{{ mate.user_id }}"> {{ mate.user_id }}</div>
+            {% endfor %}
+        </div>
+        
+        <button onclick="startChat()" style="padding:15px; background:var(--moon-blue); border:none; border-radius:10px;">Start Chat</button>
+    </div>
+
+    <div id="chatInterface" style="display:none; flex:1; display:flex; flex-direction:column;">
+        <header style="padding:20px; border-bottom:1px solid #333; display:flex; align-items:center;">
+            <i class="fa-solid fa-chevron-left" onclick="location.href='/chat_mate/'" style="margin-right:15px;"></i>
+            <h2>Moon Open Chat</h2>
+        </header>
+        
+        <div class="chat-container" id="messages"></div>
+        
+        <form class="input-area" id="msgForm">
+            <textarea id="msgBody" placeholder="Type something..." style="resize:none;"></textarea>
+            <button type="submit" style="background:var(--moon-blue); border:none; padding:0 20px; border-radius:10px;">Send</button>
+        </form>
+    </div>
+
+    <script>
+        function toggleCustom(val) { document.getElementById('userList').style.display = (val === 'custom') ? 'block' : 'none'; }
+        
+        function startChat() {
+            document.getElementById('startModal').style.display = 'none';
+            document.getElementById('chatInterface').style.display = 'flex';
+        }
+
+        document.getElementById('msgForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const body = document.getElementById('msgBody').value;
+            const visibility = document.getElementById('visType').value;
+            const allowed = Array.from(document.querySelectorAll('.user-check:checked')).map(cb => cb.value);
+            
+            await fetch('/send_open_msg/', {
+                method: 'POST',
+                headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
+                body: JSON.stringify({ body, visibility, allowed_users: allowed })
+            });
+            document.getElementById('msgBody').value = '';
+            loadMessages();
+        };
+
+        async function loadMessages() {
+            const res = await fetch('/get_open_msgs/');
+            const msgs = await res.json();
+            document.getElementById('messages').innerHTML = msgs.map(m => `<div style="padding:10px;"><b>${m.sender}:</b> ${m.body}</div>`).join('');
+        }
+        setInterval(loadMessages, 5000); // 5 sec auto refresh
+    </script>
+</body>
+</html>

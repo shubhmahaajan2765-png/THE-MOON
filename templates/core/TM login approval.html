@@ -1,0 +1,67 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Approve Login</title>
+    <style>
+        body { margin:0; min-height:100vh; display:grid; place-items:center; padding:20px; box-sizing:border-box; background:#050505; color:#fff; font-family:Arial,sans-serif; }
+        .card { position:relative; width:min(100%,420px); padding:48px 28px 28px; border:1px solid #5FBDFF66; border-radius:24px; background:#111; box-shadow:0 12px 45px #000; }
+        .close-btn { position:absolute; top:14px; right:14px; display:grid; place-items:center; width:34px; height:34px; border:1px solid #444; border-radius:50%; color:#ddd; text-decoration:none; font-size:20px; }
+        .close-btn:hover { color:#fff; border-color:#5FBDFF; background:#1b2730; }
+        h1 { margin:0 0 12px; color:#5FBDFF; font-size:22px; }
+        p { color:#bbb; line-height:1.55; }
+        .device { margin:20px 0; padding:16px; border-radius:14px; background:#080808; overflow-wrap:anywhere; }
+        .actions { display:flex; gap:12px; margin-top:22px; }
+        button { flex:1; padding:14px; border:0; border-radius:12px; color:#fff; font-weight:bold; cursor:pointer; }
+        #allow { background:#087f3d; } #deny { background:#a80e45; }
+        button:disabled { opacity:.55; }
+        #status { min-height:20px; color:#5FBDFF; font-size:14px; }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <a class="close-btn" href="{% url 'tm_notify' %}" aria-label="Close approval request" title="Back to notifications">&times;</a>
+        <h1>Login approval request</h1>
+        <p>A login passed the security question and is waiting for your approval. Allow only if you recognize this device.</p>
+        <div class="device">
+            <strong>Device details</strong>
+            <p>{{ approval_request.device_info }}</p>
+            <small>Request expires: {{ approval_request.expires_at|date:"M j, Y H:i" }}</small>
+        </div>
+        <div id="status" role="status"></div>
+        {% if approval_request.status == 'pending' %}
+        <div class="actions">
+            <button id="deny" type="button" onclick="respondToLogin('deny')">DENY</button>
+            <button id="allow" type="button" onclick="respondToLogin('approve')">ALLOW</button>
+        </div>
+        {% else %}
+        <p>This request is {{ approval_request.status }}.</p>
+        {% endif %}
+    </main>
+    <script>
+        async function respondToLogin(action) {
+            const buttons = document.querySelectorAll('.actions button');
+            buttons.forEach(button => button.disabled = true);
+            const form = new FormData();
+            form.append('action', action);
+            try {
+                const response = await fetch(window.location.href, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+                    body: form
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Unable to update login request.');
+                document.getElementById('status').textContent =
+                    data.status === 'approved' ? 'Login approved.' : 'Login denied.';
+                document.querySelector('.actions').remove();
+            } catch (error) {
+                document.getElementById('status').textContent = error.message;
+                buttons.forEach(button => button.disabled = false);
+            }
+        }
+    </script>
+</body>
+</html>

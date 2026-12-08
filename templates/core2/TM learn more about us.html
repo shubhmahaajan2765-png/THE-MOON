@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+     <title>About Moon | Connectivity Redefined</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --bg-dark: #000; }
+        body { background: var(--bg-dark); color: white; font-family: 'Plus Jakarta Sans', sans-serif; margin: 0; overflow-x: hidden; }
+        
+        /* Premium Header */
+        header { 
+            padding: 20px; display: flex; align-items: center; justify-content: space-between; 
+            position: sticky; top: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); z-index: 100;
+        }
+        .close-btn { cursor: pointer; font-size: 1.5rem; color: var(--moon-blue); }
+
+        .container { padding: 40px 20px; max-width: 800px; margin: auto; }
+        h1 { font-size: 2.5rem; color: var(--moon-blue); margin-bottom: 30px; animation: fadeInUp 0.8s; }
+        
+        .point { 
+            margin-bottom: 40px; padding: 20px; border-left: 3px solid var(--moon-blue);
+            background: #111; border-radius: 0 15px 15px 0; animation: slideIn 0.8s ease-out;
+        }
+        h3 { color: var(--moon-blue); margin-top: 0; }
+        
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-50px); } to { opacity: 1; transform: translateX(0); } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div style="font-weight:bold; font-size: 1.2rem;">About Moon</div>
+        <i class="fa-solid fa-xmark close-btn" onclick="location.href='/about/'"></i>
+    </header>
+
+    <div class="container">
+        <h1>Connecting Worlds.</h1>
+
+        <div class="point">
+            <h3>The Vision</h3>
+            <p>The Moon gives you chance to earn something. we are promise you of your sercrity and your entertainment. We are added your 99% security, you can learn about that and apply as need you need. and we gives more security if your account have be varifyed also learn about that. If any time you feel insecure and need any help or want to connect us than please go to help view and sent us note we will read and try our best to solve your problem, or else your can go below of About view there given connect step</div>
+
+        <div class="point">
+            <h3>Why Moon?</h3>
+            <p>The Moon is not just a social media plateform, but it is a way there you can feel like homely we added new and different feature which is #PAD there user can ask question to every moon user and users have to answers them and on corrrect answers they will get reward. this is new excited feature, reward will be anthings it will know you after compalate your target point there are also added one more excited feature is that open chat.. there are you can publicly but there are also we added secrity you can sent chat with openly but you want sent for only your tracker you can if you want sent for only tracking you can and if want to sent selected person than you can custum there are you can sent msg just selected users. </p>
+        </div>
+
+        <div class="point">
+            <h3>Our Tech</h3>
+            <p>Secrity</p>
+			<p>Advance Feature</p>
+			<p>Trusted</p>
+		    <p>99% Secrity</p>
+			<p>Make sure your data will be safe</p>
+			<p>Perfect gathering point</p>
+	    </div>
+
+        <div class="point">
+            <h3>More About Secrity</h3>
+            <p>There are give you little to little secrity.</p>
+			<li>If any user search your account and you post a story but they will not see your story even if your id public just only trackres can see your story</li>
+	    	<li>If any block by you they will never found your account</li>
+       </div>
+    </div>
+
+    <script>
+        // Simple scroll reveal effect
+        const points = document.querySelectorAll('.point');
+        window.addEventListener('scroll', () => {
+            points.forEach(p => {
+                const rect = p.getBoundingClientRect();
+                if(rect.top < window.innerHeight - 100) p.style.opacity = "1";
+            });
+        });
+    </script>
+</body>
+</html>

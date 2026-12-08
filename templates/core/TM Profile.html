@@ -1,0 +1,1310 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>The Ⲙ∞Ꮑ - @{{ user.user_id }}</title>
+    <link rel="icon" type="image/x-icon" href="{% static 'TMimage1/Moon01.ico' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { 
+			--moon-blue: #5FBDFF; 
+			--moon-red: #ff4c4c; 
+			--moon-pink: #ff1493; 
+			--moon-purple: #2F0D66;
+			--moon-green: #2ecc71;
+		}
+
+	/* 🟢 Reset & Global Fixes */
+	* { 
+		margin: 0; padding: 0; box-sizing: border-box; 
+		scroll-behavior: smooth; 
+		-webkit-tap-highlight-color: transparent; 
+		outline: none !important;
+	}
+
+	body { 
+		font-family: 'Roboto', sans-serif; 
+		background: black; 
+		color: #fff; 
+		min-height: 100vh; 
+		width: 100%;
+		overflow-x: hidden;
+	}
+
+	button:focus, .nav-btn:focus, .action-btn:focus {
+		outline: none !important;
+		box-shadow: none !important;
+	}
+
+	/* 🟢 Background Animations */
+	body.panel-active { overflow: hidden; }
+	body.panel-active .main-content { 
+		filter: blur(15px); 
+		pointer-events: none; 
+		transition: filter 0.4s ease;
+	}
+
+	.bg-anim { 
+		position: fixed; inset: -20vmax; z-index: -2; 
+		background: radial-gradient(55vmax 45vmax at 20% 30%, var(--moon-purple) 0%, transparent 60%), 
+					radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%); 
+		animation: hue 28s linear infinite; 
+	}
+	@keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+
+	.stars { 
+		position: fixed; inset: 0; width: 100%; height: 100%; 
+		background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat; 
+		z-index: -1; pointer-events: none; opacity: 0.5; 
+	}
+
+	.shooting-star { 
+		position: fixed; top: 0; left: 50%; width: 150px; height: 2px; 
+		background: linear-gradient(90deg, white, rgba(255,255,255,0)); 
+		animation: shoot 4s ease-in-out infinite; opacity: 0; z-index: -1; 
+	}
+	@keyframes shoot { 
+		0% { transform: translateX(0) translateY(0) rotate(45deg); opacity: 0; }
+		10% { opacity: 1; }
+		30% { transform: translateX(-400px) translateY(400px) rotate(45deg); opacity: 0; }
+		100% { opacity: 0; }
+	}
+
+	header { 
+		position: relative; height: 180px; width: 100%; 
+		background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); 
+		background-size: cover; background-position: center; 
+		display: flex; align-items: center; justify-content: center; 
+		border-bottom: 1px solid rgba(255,255,255,0.1); 
+	}
+	.header-bg { position: absolute; inset: 0; background: rgba(0,0,0,0.4); }
+	.header-center-id { 
+		position: relative; z-index: 2; font-size: 1.8rem; 
+		font-weight: bold; text-shadow: 0 0 10px var(--moon-blue); 
+	}
+
+	.nav-group { 
+		position: absolute; right: 15px; top: 15px; 
+		display: flex; flex-direction: column; gap: 8px; z-index: 100; 
+	}
+	.action-btn { 
+		background: rgba(0,0,0,0.7); border: 1px solid rgba(255,255,255,0.2); 
+		color: white; padding: 7px 12px; border-radius: 12px; font-size: 11px; 
+		cursor: pointer; min-width: 100px; backdrop-filter: blur(8px); transition: 0.3s; 
+	}
+	.action-btn:hover { background: var(--moon-blue); color: black; }
+	.follow-btn-active { background: var(--moon-blue) !important; color: black !important; }
+
+	.profile-section { 
+		position: relative; z-index: 10; padding: 0 15px; margin-top: -55px; 
+		display: flex; flex-direction: column; width: 100%;
+	}
+	.dp-stats-container { display: flex; align-items: flex-end; gap: 15px; width: 100%; }
+
+	.dp-box { 
+		flex-shrink: 0; width: 70px; height: 100px; border-radius: 40px; 
+		position: relative; display: flex; align-items: center; justify-content: center; background: transparent; 
+	}
+	.dp-box img { 
+		width: 62px; height: 92px; object-fit: cover; border-radius: 35px; border: 2px solid #fff; z-index: 3; transition: 0.3s;
+	}
+	.dp-box::before {
+		content: ''; position: absolute; inset: 0; border-radius: 40px; border: 2px solid transparent;
+		border-top: 2px solid var(--moon-blue); border-bottom: 2px solid var(--moon-blue);
+		animation: moonOrbit 3s linear infinite; z-index: 2; filter: drop-shadow(0 0 5px var(--moon-blue));
+	}
+	.dp-box::after {
+		content: ''; position: absolute; inset: 5px; border-radius: 35px; border: 2px dashed rgba(95, 189, 255, 0.4);
+		animation: moonOrbitAnti 5s linear infinite; z-index: 1;
+	}
+
+	@keyframes moonOrbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+	@keyframes moonOrbitAnti { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+
+	.stats-row { flex-grow: 1; display: flex; justify-content: space-around; margin-bottom: 5px; }
+	.stat-item { display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: 0.2s; }
+	.stat-count { font-size: 17px; font-weight: bold; color: var(--moon-blue); }
+	.stat-label { font-size: 10px; color: #888; text-transform: uppercase; }
+
+	.profile-tabs { 
+		display: flex; width: 100%; background: rgba(255, 255, 255, 0.05); 
+		margin: 20px 0; border-radius: 10px; overflow-x: auto; scrollbar-width: none;
+	}
+	.profile-tabs::-webkit-scrollbar { display: none; }
+
+	.tab-item { 
+		flex: 1; min-width: 75px; padding: 15px 0; color: #888; cursor: pointer; 
+		font-size: 11px; font-weight: bold; text-align: center; 
+	}
+	.tab-item.active { color: var(--moon-blue); border-bottom: 2px solid var(--moon-blue); }
+
+	.grid-wrapper { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; width: 100%; }
+	.grid-item { aspect-ratio: 1 / 1; background: #111; overflow: hidden; }
+	.grid-item img, .grid-item video { width: 100%; height: 100%; object-fit: cover; }
+
+	.action-panel { 
+		display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 310px; 
+		background: rgba(10, 10, 10, 0.98); border: 1px solid var(--moon-blue); border-radius: 30px; 
+		padding: 30px; z-index: 9999; text-align: center; backdrop-filter: blur(20px); box-shadow: 0 20px 60px rgba(0,0,0,0.8); 
+	}
+	.panel-btn { background: var(--moon-blue); color: black; border: none; padding: 12px; border-radius: 12px; font-weight: bold; width: 100%; margin-top: 10px; cursor: pointer; text-decoration: none; display: block; }
+	.close-circle-btn { background: transparent; border: 2px solid var(--moon-red); color: var(--moon-red); width: 50px; height: 50px; border-radius: 50%; margin: 25px auto 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+
+	.ground { position: fixed; bottom: 0; left: 0; width: 100%; z-index: 10; pointer-events: none; }
+	.ground:before { content: ""; display: block; background: url(https://www.ortussolutions.com/__media/moon-footer-fadeout.svg) repeat-x bottom center; background-size: auto; position: absolute; bottom: 0; height: 120px; width: 100%; }
+
+	.footer-contain { position: fixed; bottom: 15px; width: 100%; display: flex; justify-content: space-around; padding: 10px 0; z-index: 100; pointer-events: auto; }
+	.footer-contain .nav-btn { font-size: 22px; color: #498F8A; background: transparent; border: none; cursor: pointer; transition: 0.3s; }
+	.footer-contain .nav-btn:hover { color: #5FBDFF; transform: translateY(-5px); }
+
+         /* Marketplace Custom Icon */
+    .market-stack {position: relative; width: 32px; height: 32px; display: flex; justify-content: center; align-items: center;}
+	.market-cart { font-size: 24px; }
+	.market-moon {position: absolute; top: 1px; right: 1px;font-size: 11px; color: var(--neon-blue); text-shadow: 0 0 8px var(--neon-blue);}
+	@media (max-width: 768px) {
+		  header { height: 130px; }
+		  .moon-extension { width: 100px; height: 100px; bottom: -50px; }
+		  .moon-extension img { width: 100px; height: 100px; }
+		}	
+    .header-top-left { position: absolute; top: 20px; left: 20px; z-index: 1000; }
+    .dropdown-wrapper { position: relative; display: inline-block; }
+    .icon-btn { background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.2); color: #5FBDFF; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 10px rgba(95, 189, 255, 0.2); }
+    .dropdown-box { display: none; position: absolute; top: 50px; left: 0; background: rgba(10, 10, 20, 0.95); min-width: 160px; border-radius: 15px; border: 1px solid #5FBDFF; box-shadow: 0 8px 25px rgba(0,0,0,0.8); overflow: hidden; z-index: 9999; }
+    .dropdown-box a { color: white; padding: 12px 18px; text-decoration: none; display: flex; align-items: center; gap: 12px; font-size: 14px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .dropdown-box a:hover { background: rgba(95, 189, 255, 0.2); color: #5FBDFF; }
+    .show-menu { display: block !important; animation: slideDown 0.3s ease; }
+
+    @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+    #pull-to-refresh { position: fixed; top: -80px; left: 50%; transform: translateX(-50%); width: 50px; height: 50px; background: rgba(15, 12, 41, 0.9); border: 2px solid var(--moon-blue); border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 9999; box-shadow: 0 0 20px var(--moon-blue); transition: top 0.2s ease, transform 0.1s linear; }
+    #pull-to-refresh i { color: var(--moon-blue); font-size: 22px; filter: drop-shadow(0 0 5px var(--moon-blue)); }
+
+	/* Mic Popup Layout */
+	.mic-menu-container { position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%); width: 320px; height: 320px; display: none; align-items: center; justify-content: center; z-index: 200; }
+	.mic-option { position: absolute; width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 22px; font-weight: bold; cursor: pointer; border: 4px solid #fff !important; box-shadow: 0 10px 20px rgba(0,0,0,0.4); transition: all 0.6s cubic-bezier(0.68, -0.6, 0.32, 1.6); transform: scale(0); opacity: 1 !important; }
+
+	.opt-1 { background: linear-gradient(45deg, #FF1493, #FF69B4); box-shadow: 0 0 20px #FF1493; } 
+	.opt-2 { background: linear-gradient(45deg, #00FF00, #32CD32); box-shadow: 0 0 20px #00FF00; } 
+	.opt-3 { background: linear-gradient(45deg, #5FBDFF, #0000FF); box-shadow: 0 0 20px #5FBDFF; } 
+	.opt-4 { background: linear-gradient(45deg, #FFD700, #FFA500); box-shadow: 0 0 20px #FFD700; } 
+	.opt-5 { background: linear-gradient(45deg, #8A2BE2, #4B0082); box-shadow: 0 0 20px #8A2BE2; } 
+
+	@keyframes bubbleFloat {
+		0% { transform: translate(var(--tx), var(--ty)) translateY(0px) rotate(0deg); }
+		50% { transform: translate(var(--tx), var(--ty)) translateY(-20px) rotate(5deg); }
+		100% { transform: translate(var(--tx), var(--ty)) translateY(0px) rotate(-5deg); }
+	}
+	.mic-menu-container.active .mic-option { transform: scale(1); animation: bubbleFloat 3s ease-in-out infinite alternate; }
+
+	.opt-1 { --tx: -110px; --ty: -20px; animation-delay: 0.1s; }
+	.opt-2 { --tx: -70px;  --ty: -110px; animation-delay: 0.3s; }
+	.opt-3 { --tx: 0px;    --ty: -150px; animation-delay: 0.5s; }
+	.opt-4 { --tx: 70px;   --ty: -110px; animation-delay: 0.2s; }
+	.opt-5 { --tx: 110px;  --ty: -20px; animation-delay: 0.4s; }
+
+	.no-scroll-menu { overflow: hidden !important; touch-action: none; }
+	.invisible-orbit-msg { text-align: center; padding: 80px 20px; margin: 20px; background: rgba(255,255,255,0.02); border-radius: 30px; border: 1px dashed rgba(95, 189, 255, 0.2); }
+    .lock-wrapper { font-size: 3.5rem; color: #1a1a1a; margin-bottom: 20px; animation: pulseLock 2s infinite ease-in-out; }
+    @keyframes pulseLock { 0%, 100% { transform: scale(1); opacity: 0.3; } 50% { transform: scale(1.1); opacity: 0.6; color: var(--moon-blue); } }
+    .invisible-orbit-msg h3 { color: #888; letter-spacing: 1px; margin-bottom: 10px; }
+    .invisible-orbit-msg p { font-size: 12px; color: #444; margin-bottom: 20px; font-style: italic; }
+    .btn-track-needed { display: inline-block; padding: 10px 20px; border-radius: 12px; background: rgba(95, 189, 255, 0.1); color: var(--moon-blue); font-size: 12px; font-weight: bold; border: 1px solid var(--moon-blue); }
+.unblock-red {
+    color: var(--moon-red) !important;
+}
+    .qa-profile-card { background: #111; border: 1px solid rgba(255,255,255,0.05); padding: 18px 20px; border-radius: 22px; position: relative; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+    .rg-modal-overlay { display:none; position:fixed; inset:0; z-index:15000; align-items:center; justify-content:center; padding:18px; background:rgba(0,0,0,.78); backdrop-filter:blur(12px); }
+    .rg-modal { width:min(100%, 430px); padding:24px; border:1px solid #5FBDFF; border-radius:24px; background:#0b0b12; box-shadow:0 15px 50px #000; }
+    .rg-choice-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:18px 0; }
+    .rg-choice { min-height:100px; border:1px solid; border-radius:18px; color:#fff; font-weight:bold; cursor:pointer; background:#111; }
+    .rg-choice.red { border-color:#ff4c4c; color:#ff7777; }
+    .rg-choice.green { border-color:#2ecc71; color:#62e895; }
+    .rg-choice.selected { box-shadow:0 0 22px currentColor; transform:translateY(-2px); }
+    #rgReasonStep { display:none; }
+    #rgReason { width:100%; min-height:100px; padding:12px; resize:vertical; border:1px solid #555; border-radius:12px; color:#fff; background:#111; }
+    #rgCardStatus { min-height:20px; color:#ff7777; font-size:13px; margin-top:8px; }
+    .voice-record-modal { position:fixed; bottom:-300px; left:0; right:0; width:100%; height:280px; background:linear-gradient(135deg,#2F0D66 0%,#1a0a3a 100%); border-radius:30px 30px 0 0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:25px; z-index:5000; box-shadow:0 -10px 40px rgba(95,189,255,.3); transition:bottom .4s cubic-bezier(.175,.885,.32,1.275); }
+    .voice-record-modal.active { bottom:0; }
+    .record-timer { font-size:56px; font-weight:900; color:#5FBDFF; text-shadow:0 0 20px rgba(95,189,255,.6); letter-spacing:3px; font-family:'Courier New',monospace; }
+    .record-controls { display:flex; gap:40px; align-items:center; }
+    .record-stop-btn { width:90px; height:90px; border-radius:50%; background:#ff4c4c; border:none; color:white; font-size:40px; cursor:pointer; box-shadow:0 0 30px rgba(255,76,76,.6); transition:.3s; display:flex; align-items:center; justify-content:center; }
+    .record-stop-btn:active { transform:scale(.9); }
+    .record-send-btn { width:90px; height:90px; border-radius:50%; background:#2ecc71; border:none; color:black; font-size:36px; cursor:pointer; box-shadow:0 0 30px rgba(46,204,113,.6); transition:.3s; display:none; align-items:center; justify-content:center; }
+    .record-send-btn.show { display:flex; }
+    .record-send-btn:active { transform:scale(.9); }
+    .recording-pulse { position:absolute; width:16px; height:16px; top:20px; left:50%; transform:translateX(-50%); background:#ff4c4c; border-radius:50%; animation:voicePulse 1s infinite; }
+    @keyframes voicePulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,76,76,.7); } 50% { box-shadow:0 0 0 20px rgba(255,76,76,0); } }
+  </style>
+</head>
+<body>
+<div id="pull-to-refresh"><i class="fa-solid fa-moon"></i></div>
+<div class="bg-anim"></div><div class="stars"></div><div class="shooting-star"></div>
+
+    <div class="main-content">
+        {% csrf_token %}
+        <header>
+            <div class="header-bg"></div>
+            <div class="header-center-id">
+    {{ user.user_id }}
+    {% if user.is_verified %}
+        <i class="fa-solid fa-circle-check" style="color: #5FBDFF; margin-left: 5px; font-size: 14px;"></i>
+    {% endif %}
+
+    {% if user.is_private %}
+        <i class="fa-solid fa-lock" style="font-size: 15px; margin-left: 5px; color: #555;"></i>
+    {% endif %}
+</div>
+<div class="nav-group">
+    {% if is_own_profile %}
+        <!-- Owner ka view -->
+        <button class="action-btn" onclick="location.href='/edit_profile/'">Edit Profile</button>
+        <button class="action-btn" onclick="openMeetMe()">Meet Me At</button>
+        <button class="action-btn" onclick="openShare()">Share Me</button>
+    {% else %}
+        <!-- Visitor ka view -->
+        <button id="follow-btn" class="action-btn {% if not is_following %}follow-btn-active{% endif %}" onclick="handleFollow('{{ user.user_id }}')">
+            {% if is_following %}
+                <i class="fa-solid fa-check"></i> Tracking
+            {% elif is_follower_of_me %}
+                <i class="fa-solid fa-rotate-left"></i> Re-Track
+            {% else %}
+                <i class="fa-solid fa-plus"></i> Track
+            {% endif %}
+        </button>
+        {% if user.website_link and can_view_content %}
+            <button class="action-btn" onclick="openMeetMe()">Meet Me At</button>
+        {% endif %}
+        <button class="action-btn" onclick="openShare()">Share Me</button>
+    {% endif %}
+</div>
+            <div class="header-top-left">
+                {% if is_own_profile %}
+                    <div class="dropdown-wrapper">
+                        <button class="icon-btn" onclick="toggleDropdown('own-menu')"><i class="fa-solid fa-circle-info"></i></button>
+                        <div id="own-menu" class="dropdown-box">
+                            <a href="{% url 'settings' %}"><i class="fa-solid fa-gear"></i> Settings</a>
+                            <a href="{% url 'y_activity' %}"><i class="fa-solid fa-chart-line"></i> Your Activity</a>
+                            <a href="{% url 'achievement_view' %}"><i class="fa-solid fa-trophy"></i> Achievement</a>
+                            <a href="{% url 'privacy' %}"><i class="fa-solid fa-text-slash"></i> Privacy Mode</a>
+                            <a href="{% url 'r-g-card' %}"><i class="fa-solid fa-award"></i> R/G Cards</a>
+                            <a href="{% url 'help' %}"><i class="fa-solid fa-circle-question"></i> Help</a>
+                            <a href="{% url 'send_profile_page' %}?target_url=/tm_profile/{{ user.user_id|urlencode }}/"><i class="fa-solid fa-share"></i> Send Profile To</a>
+                            <a href="{% url 'about' %}"><i class="fa-solid fa-circle-exclamation"></i> About Us</a>
+                            <a href="{% url 'handle_account' %}"><i class="fa-solid fa-user-plus"></i> Add More Moon Users</a>
+					
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="dropdown-wrapper">
+                        <button class="icon-btn" onclick="toggleDropdown('other-menu')"><span style="font-size: 20px;">∆</span></button>
+                        <div id="other-menu" class="dropdown-box">
+                          <a href="javascript:void(0)" onclick="openChatShare()"><i class="fa-solid fa-share"></i> Share Me</a>
+    
+    {% if not is_blocked %}
+        <a href="javascript:void(0)" onclick="toggleBlockUser('{{ user.user_id }}')" id="block-link">
+            <i class="fa-solid fa-user-slash"></i> 
+            <span id="block-text">Block</span>
+        </a>
+    {% endif %}
+
+    <a href="javascript:void(0)" onclick="openReport()"><i class="fa-solid fa-flag"></i> Report</a>
+							<a href="javascript:void(0)" onclick="openRG()"><i class="fa-solid fa-share"></i>R/G Card</a>
+                            {% if can_pick_chat %}
+							    <a href="{% url 'personal_chat' receiver_id=user.user_id %}"><i class="fa-solid fa-comment"></i>Pick a Chat</a>
+                            {% endif %}
+                            <a href="javascript:void(0)" onclick="toggleBlockUser('{{ user.user_id }}')"><i class="fa-solid fa-user-slash"></i>Mute</a>							
+						
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </header>
+
+<div class="profile-section">
+    <div style="display: flex; align-items: flex-end; gap: 20px;">
+        <div class="dp-box">
+            <img src="{% if user.profile_picture %}{{ user.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" onerror="this.src='{% static 'TMimage1/dd.png' %}'">
+        </div>
+        <div class="stats-row">
+            <div class="stat-item" {% if can_view_content %}onclick="location.href='/show_user_posts/{{ user.user_id }}/'"{% endif %}>
+                <span class="stat-count">{% if can_view_content or is_own_profile %}{{ post_count }}{% else %}0{% endif %}</span>
+                <span class="stat-label">Events</span>
+            </div>
+            <div class="stat-item" {% if can_view_content or is_own_profile %}onclick="openList('followers')"{% endif %}>
+                <span id="f-count" class="stat-count">{% if can_view_content or is_own_profile %}{{ followers_count }}{% else %}0{% endif %}</span>
+                <span class="stat-label">Trackers</span>
+            </div>
+            <div class="stat-item" {% if can_view_content or is_own_profile %}onclick="openList('following')"{% endif %}>
+                <span id="fg-count" class="stat-count">{% if can_view_content or is_own_profile %}{{ following_count }}{% else %}0{% endif %}</span>
+                <span class="stat-label">Tracking</span>
+            </div>
+        </div>
+    </div>
+    <div style="margin-top: 15px;">
+        <div style="font-size: 20px; font-weight: bold; color: var(--moon-blue);">{{ user.first_name }} {{ user.last_name }}</div>
+        <div style="font-size: 14px; color: #ddd; margin-top: 5px;">{{ user.user_expectation|default:"Exploring the Moon..." }}</div>
+        
+        <!-- 🪐 Location aur Birthday Layout (Sirf data hone par show hoga) -->
+        {% if user.location or user.birthday %}
+            <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 15px; font-size: 12px; color: #bbb;">
+                {% if user.location %}
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <i class="fa-solid fa-location-dot" style="color: var(--moon-blue);"></i>
+                        <span>{{ user.location }}</span>
+                    </div>
+                {% endif %}
+                
+                {% if user.birthday %}
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <i class="fa-solid fa-cake-candles" style="color: var(--moon-blue);"></i>
+                        <span>{{ user.birthday|date:"d M" }}</span>
+                    </div>
+                {% endif %}
+            </div>
+        {% endif %}
+		{% if user.email or user.phone or user.other_info %}
+    <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 15px; font-size: 12px; color: #bbb;">
+        {% if user.email %}
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <i class="fa-solid fa-envelope" style="color: var(--moon-blue);"></i>
+                <span>{{ user.email }}</span>
+            </div>
+        {% endif %}
+        
+        {% if user.phone %}
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <i class="fa-solid fa-phone" style="color: var(--moon-blue);"></i>
+                <span>{{ user.phone }}</span>
+            </div>
+        {% endif %}
+
+        {% if user.other_info %}
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <i class="fa-solid fa-circle-info" style="color: var(--moon-blue);"></i>
+                <span>{{ user.other_info }}</span>
+            </div>
+        {% endif %}
+    </div>
+{% endif %}
+    </div>
+</div>
+
+        <!-- Memory folders now shown inside TAGS tab -->
+        <!-- Removed upper memory pills per request -->
+
+        <div class="profile-tabs">
+            <div class="tab-item active" onclick="switchTab('posts', this)">POSTS</div>
+            <div class="tab-item" onclick="switchTab('qa', this)">Q&A</div>
+            <div class="tab-item" onclick="switchTab('radio', this)">RADIO</div>
+            <div class="tab-item" onclick="switchTab('market', this)">MARKET</div>
+            <div class="tab-item" onclick="switchTab('tags', this)">Movement memories</div>
+        </div>
+
+<div class="profile-content-area">
+    {% if can_view_content %}
+        
+        <div id="content-posts" class="tab-content">
+            <div class="grid-wrapper">
+                {% for post in posts %}
+                    <div class="grid-item" onclick="location.href='/show_user_posts/{{ user.user_id }}/?post_id={% if post.id %}{{ post.id }}{% else %}{{ post.pk }}{% endif %}'">
+                        
+                        {% if post.media_type == 'video' %}
+                            <video src="{% if post.post_image %}{{ post.post_image.url }}{% else %}{{ post.post_media.url }}{% endif %}" muted loop></video>
+                        {% else %}
+                            <img src="{% if post.post_image %}{{ post.post_image.url }}{% else %}{{ post.post_media.url }}{% endif %}" alt="Moon Post">
+                        {% endif %}
+                        
+                    </div>
+                {% empty %}
+                    <div style="grid-column: span 3; text-align: center; padding: 80px 20px; color: #555;">No events shared yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div id="content-tags" class="tab-content" style="display:none;">
+            <div class="grid-wrapper">
+                {% if memory_stories %}
+                    {% for memory in memory_stories %}
+                        <div id="memory-tile-{{ memory.id }}" class="grid-item" onclick="openMemoryPanel('{{ memory.folder.id }}', '{{ memory.id }}')" style="position:relative; cursor:pointer;">
+                            {% if memory.media_type == 'video' %}
+                                <video src="{{ memory.story_media.url }}" muted loop></video>
+                            {% else %}
+                                <img src="{{ memory.story_media.url }}" alt="Archived movement">
+                            {% endif %}
+                            {% if is_own_profile %}
+                                <button type="button" aria-label="Delete movement" onclick="deleteMemory(event, '{{ memory.id }}')" style="position:absolute; top:6px; right:6px; width:32px; height:32px; border:0; border-radius:50%; background:rgba(0,0,0,.75); color:#fff; cursor:pointer;">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div style="grid-column: span 3; text-align: center; padding: 80px 20px; color: #555;">No movements saved yet.</div>
+                {% endif %}
+            </div>
+        </div>
+<div id="content-market" class="tab-content" style="display:none; padding: 15px;">
+    {% if market_products %}
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
+            {% for product in market_products %}
+                <div class="qa-profile-card">
+   <img src="{% if product.image %}{{ product.image.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" 
+     style="width:100%; height:120px; object-fit:cover; border-radius:12px;">
+	 <h3 style="font-size: 14px; margin: 10px 0 5px;">{{ product.name }}</h3>
+                    <p style="font-size: 12px; color: var(--moon-blue);">₹{{ product.price }}</p>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div style="text-align:center; padding:50px; color:#555;">No products launched in market.</div>
+    {% endif %}
+</div>
+    {% else %}
+        
+        <div id="content-tags" class="tab-content">
+            <div class="invisible-orbit-msg">
+                <div class="lock-wrapper">
+                    <i class="fa-solid fa-lock" style="font-size: 2rem; color: #555; margin-bottom: 15px;"></i>
+                </div>
+                <h3>Orbit is Invisible</h3>
+                <p>Watch forward must need be trackers or follow orbit system rules.</p>
+                <div class="btn-track-needed">Track Each Other</div>
+            </div>
+        </div>
+
+    {% endif %} </div>
+
+	<div id="content-qa" class="tab-content" style="display: none; padding: 10px;">
+    <div class="qa-profile-list" style="display: flex; flex-direction: column; gap: 12px;">
+        {% if is_own_profile %}
+        <div class="qa-profile-card" onclick="location.href='/qa_post_logic/'" style="background: #050505; border: 1px dashed rgba(95, 189, 255, 0.4); padding: 15px; border-radius: 20px; text-align: center; cursor: pointer;">
+            <span style="color: var(--moon-blue); font-size: 13px; font-weight: bold;"><i class="fa-solid fa-plus"></i> START A Q&A SESSION</span>
+        </div>
+        {% endif %}
+
+        {% for qa in user_qa_sessions %}
+            <div class="qa-profile-card" onclick="location.href='/qa_feed/?q_id={{ q.id }}'" style="cursor: pointer;">
+                <div style="font-size: 15px; font-weight: bold; color: #fff; margin-bottom: 10px; line-height: 1.4;">{{ qa.question }}</div>
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #666;">
+                    <span>
+                        {% if qa.is_poll %}
+                            <i class="fa-solid fa-chart-simple" style="color: var(--moon-blue);"></i> Poll Session
+                        {% else %}
+                            <i class="fa-solid fa-question-circle"></i> Text Session
+                        {% endif %}
+                    </span>
+                    <span style="background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 12px; color: #aaa;">
+                        <i class="fa-solid fa-comment"></i> {{ qa.answers.count }} Orbits
+                    </span>
+                </div>
+            </div>
+        {% empty %}
+            <div style="text-align: center; padding: 40px 20px; color: #555; font-size: 13px;">No questions asked in this session.</div>
+        {% endfor %}
+    </div>
+</div>
+
+				<div id="content-radio" class="tab-content" style="display: none; padding: 18px;">
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        {% for voice in voice_notes %}
+                        <article style="padding:16px; border:1px solid #292936; border-radius:18px; background:rgba(18,18,27,.92);">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px;">
+                                <b style="color:var(--moon-blue);">@{{ voice.user.user_id }}</b>
+                                <time style="color:#777; font-size:12px;">{{ voice.created_at|date:"M j, Y · g:i A" }}</time>
+                            </div>
+                            <audio controls preload="none" style="display:block; width:100%;">
+                                <source src="{{ voice.audio_file.url }}">
+                                Your browser does not support audio playback.
+                            </audio>
+                        </article>
+                        {% empty %}
+                        <div style="text-align:center; padding:50px 20px; color:#555;">📻 No voice notes posted on this profile yet.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+				
+       <div id="content-market" class="tab-content" style="display: none; padding: 13px;">
+    <div class="market-cards-container" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        {% for product in market_products %}
+            <div class="m-profile-card" onclick="location.href='/moon_market/'" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer;">
+                <div style="width: 100%; aspect-ratio: 1/1; position: relative;">
+                    
+                    {% if product.product_image %}
+                        <img src="{{ product.product_image.url }}" style="width: 100%; height: 100%; object-fit: cover;">
+                    {% else %}
+                        <div style="width:100%; height:100%; background:#111; display:flex; align-items:center; justify-content:center; color:#444;"><i class="fa-regular fa-image" style="font-size:1.5rem;"></i></div>
+                    {% endif %}
+
+                    <div style="position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.7); color: #2ecc71; padding: 2px 8px; border-radius: 8px; font-size: 11px; font-weight: bold; border: 1px solid #2ecc71;">{{ product.price }} MC</div>
+                </div>
+                <div style="padding: 10px; flex-grow: 1;">
+                    <span style="font-size: 9px; color: #5FBDFF; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 4px;"><i class="fa-solid fa-store"></i> {{ product.shop_name }}</span>
+                    <div style="font-size: 12px; font-weight: bold; color: #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ product.product_name }}</div>
+                    <button style="width: 100%; margin-top: 10px; background: rgba(95, 189, 255, 0.1); border: 1px solid #5FBDFF; color: #5FBDFF; padding: 6px; border-radius: 10px; font-size: 10px; font-weight: bold;">View Detail</button>
+                </div>
+            </div>
+        {% empty %}
+            <div style="grid-column: span 2; text-align: center; padding: 80px 20px; color: #555;">No products launched in this orbit yet.</div>
+        {% endfor %}
+    </div>
+</div>			
+	
+
+    {% if can_view_content or is_own_profile %}
+    <div id="meet-panel" class="action-panel">
+    <div style="font-weight: bold; margin-bottom: 20px; color: var(--moon-blue);">Meet @{{ user.user_id }} At</div>
+    
+    {% if is_own_profile and not user.website_link %}
+        <div style="padding: 20px; border: 2px dashed var(--moon-blue); border-radius: 20px; cursor: pointer;" onclick="location.href='/edit_profile/'">
+            <i class="fa-solid fa-circle-plus" style="font-size: 2.5rem; color: var(--moon-blue);"></i>
+            <p style="font-size: 12px; margin-top: 10px; color: #888;">Touch to add link</p>
+        </div>
+    {% else %}
+        {% if user.website_link %}
+            <a href="{{ user.website_link }}" target="_blank" class="panel-btn">
+                <i class="fa-solid fa-link"></i> Website / Platform
+            </a>
+        {% endif %}
+    {% endif %}
+    
+    <div class="close-circle-btn" onclick="closePanels()"><i class="fa-solid fa-xmark"></i></div>
+</div>
+    {% endif %}
+
+    <div id="share-panel" class="action-panel">
+        <div style="font-size: 18px; font-weight: bold; margin-bottom: 10px;">@{{ user.user_id }}</div>
+        <div class="qr-box"><img id="qr-img" style="width: 100%; border-radius: 10px;"></div>
+        <p style="font-size: 11px; color: #888;">Scan moon identity</p>
+        <div class="close-circle-btn" onclick="closePanels()"><i class="fa-solid fa-xmark"></i></div>
+    </div>
+
+    <div id="share-to-chat-panel" class="action-panel" style="display:none;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;">
+            <div>
+                <div style="font-size:18px; font-weight:bold;">Share @{{ user.user_id }}</div>
+                <div style="font-size:12px; color:#bbb; margin-top:4px;">Send profile as chat link</div>
+            </div>
+            <div class="close-circle-btn" onclick="closePanels()"><i class="fa-solid fa-xmark"></i></div>
+        </div>
+        <input id="shareSearchInput" type="search" placeholder="Search user or ID" oninput="filterShareList()" style="width:100%; padding:12px 14px; border-radius:16px; border:1px solid rgba(255,255,255,0.1); background:#080808; color:#fff; outline:none;">
+        <div id="shareUserList" style="margin-top:16px; max-height:44vh; overflow-y:auto; display:grid; gap:10px;">
+            {% for candidate in share_users %}
+                <button type="button" class="share-target-btn" onclick="sendProfileToChat('{{ candidate.user_id }}')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 12px; border:none; border-radius:18px; text-align:left; background:#111; color:#fff; cursor:pointer;">
+                    <img src="{% if candidate.profile_picture %}{{ candidate.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;">
+                    <div style="flex:1; min-width:0;">
+                        <div style="font-weight:bold; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@{{ candidate.user_id }}</div>
+                        <div style="font-size:12px; color:#aaa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ candidate.first_name }} {{ candidate.last_name }}</div>
+                    </div>
+                </button>
+            {% empty %}
+                <div style="padding:20px; color:#888; text-align:center;">No users available to send right now.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div id="rgCardModal" class="rg-modal-overlay" onclick="if(event.target === this) closeRG()">
+        <section class="rg-modal" role="dialog" aria-modal="true" aria-labelledby="rgCardTitle">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h2 id="rgCardTitle" style="font-size:20px;">Send a card to @{{ user.user_id }}</h2>
+                <button type="button" aria-label="Close" onclick="closeRG()" style="border:0; background:none; color:#fff; font-size:26px; cursor:pointer;">&times;</button>
+            </div>
+            <p style="color:#aaa; margin-top:8px; font-size:13px;">Choose one card, then add a reason.</p>
+            <div class="rg-choice-row">
+                <button type="button" class="rg-choice red" data-card-type="red" onclick="selectRGCard('red', this)">
+                    <i class="fa-solid fa-triangle-exclamation"></i><br>Red Warning
+                </button>
+                <button type="button" class="rg-choice green" data-card-type="green" onclick="selectRGCard('green', this)">
+                    <i class="fa-solid fa-award"></i><br>Green Congratulations
+                </button>
+            </div>
+            <div id="rgReasonStep">
+                <label for="rgReason" style="display:block; margin-bottom:8px;">Reason</label>
+                <textarea id="rgReason" maxlength="300" placeholder="Write the reason (up to 300 characters)"></textarea>
+                <button id="rgSubmitButton" type="button" class="panel-btn" onclick="submitRGCard()">Send Card</button>
+            </div>
+            <div id="rgCardStatus" role="status" aria-live="polite"></div>
+        </section>
+    </div>
+
+    <!-- Memories Viewer Modal -->
+    <div id="memoriesModal" class="modal-overlay" style="display:none; position:fixed; inset:0; align-items:center; justify-content:center; z-index:12000; padding:12px; background:rgba(0,0,0,.72); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);" onclick="if(event.target === this) memClose()">
+        <div style="width:100%; height:100%; max-width:900px; max-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative;">
+            <button type="button" aria-label="Close memory" onclick="memClose()" style="position:absolute; top:8px; right:8px; z-index:5; width:44px; height:44px; border:1px solid #555; border-radius:50%; background:rgba(0,0,0,.65); color:white; font-size:26px;">&times;</button>
+            <div id="memViewerContent" style="position:relative; width:100%; height:calc(100% - 66px); display:flex; align-items:center; justify-content:center; background:#050505; border-radius:18px; overflow:hidden; box-shadow:0 12px 50px rgba(0,0,0,.65);" ondblclick="memClose()"></div>
+            <div style="display:flex; justify-content:space-between; width:min(100%,420px); margin-top:10px; gap:8px;">
+                <button class="panel-btn" onclick="memPrev()">Prev</button>
+                <button class="panel-btn" onclick="memClose()" style="background:#333; color:#fff;">Close</button>
+                <button class="panel-btn" onclick="memNext()">Next</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="voice-record-modal" id="voiceRecordModal">
+        <div class="recording-pulse"></div>
+        <div class="record-timer" id="recordTimer">00:00</div>
+        <div class="record-controls">
+            <button type="button" class="record-stop-btn" id="recordStopBtn" onclick="toggleProfileVoiceRecording()">
+                <i class="fa-solid fa-microphone"></i>
+            </button>
+            <button type="button" class="record-send-btn" id="recordSendBtn" onclick="uploadProfileVoice()">
+                <i class="fa-solid fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="ground">
+        <div class="footer-contain">
+            <button class="nav-btn" title="Home" onclick="home()"><i class="fa-solid fa-house"></i></button>
+            {% if is_own_profile %}
+                <button class="nav-btn" title="Search" onclick="pad()"><i class="fa-solid fa-file-signature"></i></button>
+                <button class="nav-btn" title="Add Post" onclick="watch()"><i class="fa-solid fa-clapperboard"></i></button>
+                <button class="nav-btn" id="footer-mic-btn" onmousedown="startMicPress()" onmouseup="endMicPress()" ontouchstart="startMicPress()" ontouchend="endMicPress()">
+                    <i class="fa-solid fa-microphone-lines"></i>
+                </button>
+                <div class="mic-menu-container" id="mic-bloom-menu">
+                    <div class="mic-option opt-1" onclick="location.href='/join_radio_session/'"><i class="fa-solid fa-users-rays"></i></div>
+                    <div class="mic-option opt-2" onclick="location.href='/radio/'"><i class="fa-solid fa-radio"></i></div>
+                    <div class="mic-option opt-3" onclick="openVoiceRecordingModal()"><i class="fa-solid fa-bullhorn"></i></div>
+                    <div class="mic-option opt-4" onclick="location.href='/listen_voice/'"><i class="fa-solid fa-record-vinyl"></i></div>
+                    <div class="mic-option opt-5" onclick="location.href='/start_radio/'"><i class="fa-solid fa-tower-broadcast"></i></div>
+                </div>
+                <button class="nav-btn" title="Marketplace" onclick="goToMarket()">
+                    <div class="market-stack">
+                        <i class="fa-solid fa-cart-shopping market-cart"></i>
+                        <i class="fa-solid fa-moon market-moon"></i>
+                    </div>
+                </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+    // 🟢 HELPER: Blur toggle logic
+    function setBlur(state) {
+        const mainContent = document.getElementById('main-content'); // Feed/Profile ka wrapper
+        if (state) {
+            mainContent.classList.add('is-blurred');
+            document.body.classList.add('no-scroll');
+        } else {
+            mainContent.classList.remove('is-blurred');
+            document.body.classList.remove('no-scroll');
+        }
+    }
+function toggleBlockUser(targetId) {
+    const blockText = document.getElementById('block-text');
+    const followBtn = document.getElementById('follow-btn');
+    const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    fetch('/toggle_block_user/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
+        body: JSON.stringify({ 'target_user_id': targetId })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.status === 'success') {
+            if (data.action === 'blocked') {
+                // UI Update: Blocked hone par
+                blockText.innerText = "Unblock";
+                blockText.classList.add('unblock-red'); // CSS class apply karo
+                
+                // Follow button hide karo
+                if(followBtn) followBtn.style.display = 'none';
+                
+                alert("User blocked successfully.");
+                
+                // Dropdown menu close karo
+                toggleDropdown('other-menu');
+            } else {
+                // UI Update: Unblock hone par
+                blockText.innerText = "Block";
+                blockText.classList.remove('unblock-red'); // Red color hatao
+                
+                // Follow button wapas dikhao
+                if(followBtn) followBtn.style.display = 'block';
+                
+                alert("User unblocked.");
+                
+                // Dropdown menu close karo
+                toggleDropdown('other-menu');
+            }
+        } else {
+            alert("Error: " + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert("An error occurred while processing the request.");
+    });
+}
+    
+    let micPressTimer;
+    const bloomMenu = document.getElementById('mic-bloom-menu');
+    const mainMicBtn = document.getElementById('footer-mic-btn');
+	
+    let profileVoiceRecorder, profileVoiceStream, profileVoiceChunks = [], profileVoiceTimer;
+    let profileVoiceSecs = 0, profileVoiceRecording = false, nativeProfileVoiceRecording = false;
+    const voiceModal = document.getElementById('voiceRecordModal');
+    const recordStopBtn = document.getElementById('recordStopBtn');
+    const recordSendBtn = document.getElementById('recordSendBtn');
+    const recordTimerDisplay = document.getElementById('recordTimer');
+
+    function openVoiceRecordingModal() {
+        voiceModal.classList.add('active');
+        if (typeof closeBloom === 'function') {
+            document.body.classList.remove('no-scroll-menu');
+            bloomMenu.classList.remove('active');
+            setTimeout(() => { bloomMenu.style.display = 'none'; }, 600);
+        }
+        profileVoiceRecorder = null;
+        profileVoiceChunks = [];
+        profileVoiceSecs = 0;
+        window.profileVoiceBlob = null;
+        window.profileVoiceFilename = null;
+        recordTimerDisplay.innerText = '00:00';
+        recordSendBtn.classList.remove('show');
+        recordStopBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+        recordStopBtn.style.background = '';
+    }
+
+    async function toggleProfileVoiceRecording() {
+        if (profileVoiceRecording) {
+            stopProfileVoiceRecording();
+            return;
+        }
+
+        if (window.MoonVoiceRecorder?.postMessage) {
+            try {
+                recordStopBtn.disabled = true;
+                profileVoiceChunks = [];
+                window.profileVoiceBlob = null;
+                window.profileVoiceFilename = null;
+                recordSendBtn.classList.remove('show');
+                window.MoonVoiceRecorder.postMessage('start');
+            } catch (error) {
+                recordStopBtn.disabled = false;
+                alert(`Could not start recording: ${error.message}`);
+            }
+            return;
+        }
+
+        try {
+            if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+                alert('For browser recording, open this page over HTTPS (or localhost). In the Moon app, allow microphone permission and try again.');
+                return;
+            }
+
+            recordStopBtn.disabled = true;
+            profileVoiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+                .find(type => MediaRecorder.isTypeSupported(type));
+            profileVoiceRecorder = new MediaRecorder(profileVoiceStream, mimeType ? { mimeType } : undefined);
+            profileVoiceRecorder.ondataavailable = event => profileVoiceChunks.push(event.data);
+            profileVoiceRecorder.onstop = () => {
+                window.profileVoiceBlob = new Blob(profileVoiceChunks, { type: profileVoiceRecorder.mimeType || 'audio/webm' });
+                recordSendBtn.classList.toggle('show', window.profileVoiceBlob.size > 0);
+                if (!window.profileVoiceBlob.size) alert('Recording was empty. Please record again.');
+                profileVoiceStream?.getTracks().forEach(track => track.stop());
+                profileVoiceStream = null;
+                recordStopBtn.disabled = false;
+            };
+
+            profileVoiceChunks = [];
+            profileVoiceRecorder.start();
+            recordStopBtn.disabled = false;
+            profileVoiceRecording = true;
+            recordStopBtn.style.background = '#222';
+            recordStopBtn.style.boxShadow = '0 0 30px rgba(255,76,76,.8)';
+            recordStopBtn.innerHTML = '<i class="fa-solid fa-stop"></i>';
+            recordSendBtn.classList.remove('show');
+            profileVoiceSecs = 0;
+            recordTimerDisplay.innerText = '00:00';
+            profileVoiceTimer = setInterval(() => {
+                profileVoiceSecs++;
+                const minutes = Math.floor(profileVoiceSecs / 60);
+                const seconds = profileVoiceSecs % 60;
+                recordTimerDisplay.innerText = `${minutes < 10 ? '0' + minutes : minutes}:${seconds < 10 ? '0' + seconds : seconds}`;
+            }, 1000);
+        } catch (error) {
+            recordStopBtn.disabled = false;
+            alert(`Could not start recording: ${error.message}`);
+        }
+    }
+
+    function stopProfileVoiceRecording() {
+        if (nativeProfileVoiceRecording && window.MoonVoiceRecorder?.postMessage) {
+            profileVoiceRecording = false;
+            nativeProfileVoiceRecording = false;
+            clearInterval(profileVoiceTimer);
+            recordStopBtn.disabled = true;
+            recordStopBtn.style.background = '#ff4c4c';
+            recordStopBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+            window.MoonVoiceRecorder.postMessage('stop');
+            return;
+        }
+
+        if (profileVoiceRecorder && profileVoiceRecorder.state !== 'inactive') {
+            profileVoiceRecording = false;
+            clearInterval(profileVoiceTimer);
+            recordStopBtn.style.background = '#ff4c4c';
+            recordStopBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+            profileVoiceRecorder.stop();
+        }
+    }
+
+    window.onNativeVoiceStarted = () => {
+        nativeProfileVoiceRecording = true;
+        profileVoiceRecording = true;
+        recordStopBtn.disabled = false;
+        recordStopBtn.style.background = '#222';
+        recordStopBtn.innerHTML = '<i class="fa-solid fa-stop"></i>';
+        profileVoiceSecs = 0;
+        recordTimerDisplay.innerText = '00:00';
+        profileVoiceTimer = setInterval(() => {
+            profileVoiceSecs++;
+            const minutes = Math.floor(profileVoiceSecs / 60);
+            const seconds = profileVoiceSecs % 60;
+            recordTimerDisplay.innerText = `${minutes < 10 ? '0' + minutes : minutes}:${seconds < 10 ? '0' + seconds : seconds}`;
+        }, 1000);
+    };
+
+    window.onNativeVoiceReady = (encodedAudio, mimeType, filename) => {
+        const bytes = Uint8Array.from(atob(encodedAudio), character => character.charCodeAt(0));
+        window.profileVoiceBlob = new Blob([bytes], { type: mimeType });
+        window.profileVoiceFilename = filename;
+        nativeProfileVoiceRecording = false;
+        profileVoiceRecording = false;
+        clearInterval(profileVoiceTimer);
+        recordStopBtn.disabled = false;
+        recordStopBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+        recordSendBtn.classList.toggle('show', window.profileVoiceBlob.size > 0);
+        if (!window.profileVoiceBlob.size) alert('Recording was empty. Please record again.');
+    };
+
+    window.onNativeVoiceError = message => {
+        nativeProfileVoiceRecording = false;
+        profileVoiceRecording = false;
+        clearInterval(profileVoiceTimer);
+        recordStopBtn.disabled = false;
+        recordStopBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+        alert(`Could not record voice: ${message}`);
+    };
+
+    async function uploadProfileVoice() {
+        if (!window.profileVoiceBlob) {
+            alert('No recording available!');
+            return;
+        }
+
+        const extension = window.profileVoiceFilename
+            ? window.profileVoiceFilename.split('.').pop()
+            : window.profileVoiceBlob.type.includes('mp4')
+                ? 'm4a'
+                : window.profileVoiceBlob.type.includes('ogg') ? 'ogg' : 'webm';
+        const formData = new FormData();
+        formData.append('audio', window.profileVoiceBlob, window.profileVoiceFilename || `voice.${extension}`);
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+        try {
+            const response = await fetch('/save_voice_note/', {
+                method: 'POST',
+                body: formData,
+                headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+            });
+            const data = await response.json();
+            if (data.status === 'success') {
+                voiceModal.classList.remove('active');
+                recordSendBtn.classList.remove('show');
+                recordTimerDisplay.innerText = '00:00';
+                window.profileVoiceBlob = null;
+                window.location.href = '/listen_voice/';
+            } else {
+                alert('Failed: ' + data.message);
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    }
+
+    function startMicPress() {
+        mainMicBtn.style.transform = "scale(1.2)";
+        micPressTimer = setTimeout(() => { openBloom(); }, 500); 
+    }
+    function endMicPress() {
+        clearTimeout(micPressTimer);
+        mainMicBtn.style.transform = "scale(1)";
+    }
+    function openBloom() {
+        bloomMenu.style.display = 'flex';
+        document.body.classList.add('no-scroll-menu');
+        setTimeout(() => { bloomMenu.classList.add('active'); }, 50);
+        setTimeout(() => { document.addEventListener('click', closeBloom); }, 100);
+    }
+    function closeBloom(e) {
+        if (!bloomMenu.contains(e.target)) {
+            bloomMenu.classList.remove('active');
+            document.body.classList.remove('no-scroll-menu');
+            setTimeout(() => { bloomMenu.style.display = 'none'; }, 600);
+            document.removeEventListener('click', closeBloom);
+        }
+    }
+    
+    let startY = 0;
+    const refreshElement = document.getElementById('pull-to-refresh');
+    const pullThreshold = 150; 
+
+    window.addEventListener('touchstart', (e) => {
+        if (window.scrollY === 0) startY = e.touches[0].pageY;
+    });
+    window.addEventListener('touchmove', (e) => {
+        const currentY = e.touches[0].pageY;
+        const diff = currentY - startY;
+        if (diff > 0 && window.scrollY === 0) {
+            let moveY = Math.min(diff * 0.5, pullThreshold); 
+            refreshElement.style.top = `${moveY - 60}px`;
+            refreshElement.style.transform = `translateX(-50%) rotate(${diff * 2}deg)`;
+        }
+    });
+    window.addEventListener('touchend', (e) => {
+        const diff = e.changedTouches[0].pageY - startY;
+        if (diff > pullThreshold && window.scrollY === 0) {
+            refreshElement.style.top = '20px';
+            location.reload(); 
+        } else { refreshElement.style.top = '-60px'; }
+    });
+    
+    function toggleDropdown(menuId) {
+        const menu = document.getElementById(menuId);
+        if (menu) {
+            document.querySelectorAll('.dropdown-box').forEach(otherMenu => {
+                if (otherMenu.id !== menuId) { otherMenu.classList.remove('show-menu'); }
+            });
+            menu.classList.toggle('show-menu');
+        }
+    }
+
+    window.addEventListener('click', function(e) {
+        if (!e.target.closest('.dropdown-wrapper')) {
+            const menu = document.querySelector('.dropdown-box.show-menu');
+            if (menu) { menu.classList.remove('show-menu'); }
+        }
+    });    
+
+function switchTab(type, element) {
+    // 1. Hide all contents
+    document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+    
+    // 2. Remove active class from all items
+    document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+    
+    // 3. Show target content
+    const targetContent = document.getElementById('content-' + type);
+    if (targetContent) { 
+        targetContent.style.display = 'block'; 
+    }
+    
+    // 4. Highlight clicked tab
+    element.classList.add('active');
+}
+
+    function handleFollow(id) {
+        const btn = document.getElementById('follow-btn');
+        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        fetch('/toggle_follow/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
+            body: JSON.stringify({ 'target_user_id': id })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'success') {
+                btn.innerText = (data.action === 'followed') ? "Tracking" : "Track";
+            }
+        });
+    }
+
+    // 🟢 PANEL MANAGEMENT WITH BLUR
+    function closePanels() { 
+        document.querySelectorAll('.action-panel').forEach(p => p.style.display='none'); 
+        const rgModal = document.getElementById('rgCardModal');
+        if (rgModal) rgModal.style.display = 'none';
+        setBlur(false); 
+    }
+    
+    function openMeetMe() { 
+        document.getElementById('meet-panel').style.display='block'; 
+        setBlur(true);
+    }
+    
+    function openShare() {
+        const qrImg = document.getElementById('qr-img');
+        qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(window.location.href)}`;
+        document.getElementById('share-panel').style.display='block'; 
+        setBlur(true);
+    }
+    
+    function openChatShare() {
+        document.getElementById('share-to-chat-panel').style.display = 'block';
+        setBlur(true);
+        const search = document.getElementById('shareSearchInput');
+        if (search) { search.value = ''; filterShareList(); }
+    }
+
+    let selectedRGCard = '';
+
+    function openRG() {
+        selectedRGCard = '';
+        document.querySelectorAll('.rg-choice').forEach(button => button.classList.remove('selected'));
+        document.getElementById('rgReasonStep').style.display = 'none';
+        document.getElementById('rgReason').value = '';
+        document.getElementById('rgCardStatus').textContent = '';
+        document.getElementById('rgCardModal').style.display = 'flex';
+        setBlur(true);
+    }
+
+    function closeRG() {
+        document.getElementById('rgCardModal').style.display = 'none';
+        setBlur(false);
+    }
+
+    function selectRGCard(cardType, button) {
+        selectedRGCard = cardType;
+        document.querySelectorAll('.rg-choice').forEach(choice => choice.classList.remove('selected'));
+        button.classList.add('selected');
+        document.getElementById('rgReasonStep').style.display = 'block';
+        document.getElementById('rgCardStatus').textContent = '';
+        document.getElementById('rgReason').focus();
+    }
+
+    async function submitRGCard() {
+        const reason = document.getElementById('rgReason').value.trim();
+        const status = document.getElementById('rgCardStatus');
+        const button = document.getElementById('rgSubmitButton');
+        if (!selectedRGCard || !reason) {
+            status.textContent = 'Choose a card and enter a reason.';
+            return;
+        }
+
+        button.disabled = true;
+        status.textContent = 'Sending...';
+        try {
+            const response = await fetch('/send-profile-card/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify({
+                    receiver_id: '{{ user.user_id|escapejs }}',
+                    card_type: selectedRGCard,
+                    reason: reason
+                })
+            });
+            const data = await response.json();
+            if (!response.ok || data.status !== 'success') {
+                throw new Error(data.message || 'Could not send this card.');
+            }
+            status.style.color = '#62e895';
+            status.textContent = 'Card sent successfully.';
+            window.setTimeout(closeRG, 900);
+        } catch (error) {
+            status.style.color = '#ff7777';
+            status.textContent = error.message;
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    function sendProfileToChat(receiverId) {
+        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const profileLink = `${window.location.origin}/tm_profile/${encodeURIComponent('{{ user.user_id }}')}/`;
+
+        fetch('/api/send_link/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
+            body: JSON.stringify({ receiver_id: receiverId, link: profileLink })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                alert(`Profile shared to @${receiverId}`);
+                closePanels();
+            } else { alert('Unable to share profile.'); }
+        });
+    }
+
+    function filterShareList() {
+        const query = document.getElementById('shareSearchInput').value.toLowerCase();
+        document.querySelectorAll('#shareUserList button.share-target-btn').forEach(btn => {
+            const text = btn.innerText.toLowerCase();
+            btn.style.display = text.includes(query) ? 'flex' : 'none';
+        });
+    }
+
+async function openReport() {
+    const reason = prompt("Enter reason for report:");
+    if (!reason) return;
+    
+    const res = await fetch('/submit_report/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ 'receiver_id': '{{ user.user_id }}', 'reason': reason })
+    });
+    
+    if ((await res.json()).status === 'success') {
+        alert("Reported successfully!");
+    }
+}
+    function openList(type) { window.location.href = `/user_list/${type}/{{ user.user_id }}/`; }
+    function home(){ window.location.href = "/tm_feed_area/"; }
+    function pad(){ window.location.href = "/qa_feed/"; }
+    function watch(){ window.location.href = "/watch_show/"; }
+    function goToMarket(){ window.location.href = "/my_market/"; }
+
+    window.onclick = function(e) {
+        if (e.target.classList.contains('bg-anim') || e.target.classList.contains('stars')) { closePanels(); }
+    }
+    
+    // --- Memories long-press and viewer ---
+    let memPressTimer = null;
+    let memStories = [];
+    let memIndex = 0;
+
+    function startMemPress(el) {
+        // start long-press to open panel
+        clearTimeout(memPressTimer);
+        memPressTimer = setTimeout(() => {
+            const folderId = el.dataset.folderId;
+            openMemoryPanel(folderId);
+        }, 600);
+    }
+    function cancelMemPress() { clearTimeout(memPressTimer); }
+
+    async function openMemoryPanel(folderId, memoryId) {
+        try {
+            const res = await fetch(`/get_memory_stories/${encodeURIComponent(folderId)}/`);
+            const data = await res.json();
+            if (!res.ok || data.status !== 'success') {
+                throw new Error(data.message || 'Unable to load memories.');
+            }
+            memStories = data.stories || [];
+            if (!memStories.length) { alert('No items in this memory'); return; }
+            memIndex = memStories.findIndex(item => item.memory_id === memoryId);
+            if (memIndex < 0) throw new Error('This movement is no longer available.');
+            document.getElementById('memoriesModal').style.display = 'flex';
+            renderMemItem();
+            document.body.classList.add('no-scroll');
+        } catch (err) { console.error(err); alert(err.message || 'Error loading memory'); }
+    }
+
+    function renderMemItem() {
+        const container = document.getElementById('memViewerContent');
+        container.innerHTML = '';
+        const item = memStories[memIndex];
+        if (!item) return;
+        // create element
+        let elem;
+        if (item.media_type === 'video') {
+            elem = document.createElement('video');
+            elem.src = item.media_url;
+            elem.controls = true;
+            elem.autoplay = true;
+            elem.muted = !item.music_embedded;
+        } else {
+            elem = document.createElement('img');
+            elem.src = item.media_url;
+        }
+        elem.style.width = '100%';
+        elem.style.height = '100%';
+        elem.style.objectFit = 'contain';
+        container.appendChild(elem);
+
+        if (item.music_url || item.music_title || item.music_artist) {
+            const musicLabel = document.createElement('div');
+            musicLabel.style.cssText = 'position:absolute; bottom:72px; left:50%; transform:translateX(-50%); max-width:90%; padding:8px 14px; border-radius:18px; background:rgba(0,0,0,.72); color:#5FBDFF; font-size:13px; text-align:center;';
+            musicLabel.textContent = item.music_title || item.music_artist
+                ? `🎵 ${[item.music_title, item.music_artist].filter(Boolean).join(' · ')}`
+                : '';
+            if (musicLabel.textContent) container.appendChild(musicLabel);
+
+            if (item.music_url && !item.music_embedded) {
+                const audio = document.createElement('audio');
+                audio.src = item.music_url;
+                audio.controls = true;
+                audio.autoplay = false;
+                audio.style.cssText = 'position:absolute; bottom:14px; left:50%; transform:translateX(-50%); width:min(420px,90%);';
+                audio.onloadedmetadata = () => {
+                    audio.currentTime = Math.min(
+                        Number(item.music_start_seconds) || 0,
+                        Math.max(0, audio.duration - 0.1)
+                    );
+                };
+                audio.ontimeupdate = () => {
+                    const start = Number(item.music_start_seconds) || 0;
+                    const duration = Number(item.music_duration_seconds) || 15;
+                    if (audio.currentTime >= start + duration) audio.pause();
+                };
+                container.appendChild(audio);
+            }
+        }
+
+        elem.addEventListener('dblclick', event => {
+            event.preventDefault();
+            memClose();
+        });
+
+    }
+
+    function memNext() { if (memStories.length === 0) return; memIndex = (memIndex + 1) % memStories.length; renderMemItem(); }
+    function memPrev() { if (memStories.length === 0) return; memIndex = (memIndex - 1 + memStories.length) % memStories.length; renderMemItem(); }
+    function memClose() {
+        const viewer = document.getElementById('memViewerContent');
+        const video = viewer.querySelector('video');
+        if (video) video.pause();
+        document.getElementById('memoriesModal').style.display = 'none';
+        viewer.replaceChildren();
+        memStories = [];
+        memIndex = 0;
+        document.body.classList.remove('no-scroll');
+    }
+
+    async function deleteMemory(event, memoryId) {
+        event.stopPropagation();
+        if (!confirm('Delete this movement from Memories?')) return;
+
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const response = await fetch(`/delete_memory/${encodeURIComponent(memoryId)}/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken }
+        });
+        const data = await response.json();
+        if (!response.ok || data.status !== 'success') {
+            alert(data.message || 'Unable to delete this movement.');
+            return;
+        }
+
+        const tile = document.getElementById(`memory-tile-${memoryId}`);
+        if (tile) tile.remove();
+        const currentIndex = memStories.findIndex(item => item.memory_id === memoryId);
+        if (currentIndex !== -1) {
+            memStories.splice(currentIndex, 1);
+            if (!memStories.length) {
+                memClose();
+            } else {
+                if (currentIndex < memIndex) memIndex -= 1;
+                else if (memIndex >= memStories.length) memIndex = memStories.length - 1;
+                renderMemItem();
+            }
+        }
+
+        const grid = document.querySelector('#content-tags .grid-wrapper');
+        if (grid && !grid.querySelector('.grid-item')) {
+            grid.innerHTML = '<div style="grid-column: span 3; text-align: center; padding: 80px 20px; color: #555;">No movements saved yet.</div>';
+        }
+    }
+</script>
+</body>
+</html>

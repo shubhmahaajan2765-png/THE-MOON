@@ -1,0 +1,430 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ 
+    <title>Make Reel</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { color-scheme:dark; --ice:#83dcff; --pink:#ff5b9e; --panel:rgba(13,20,31,.76); }
+        * { box-sizing:border-box; }
+        body {
+            position:relative; isolation:isolate; overflow-x:hidden;
+            background:radial-gradient(ellipse at 50% 0%,#142b42 0%,#080d17 43%,#05070b 100%);
+            color:#f7fbff; margin:0; min-height:100vh; min-height:100dvh;
+            display:flex; flex-direction:column; align-items:center;
+            padding:env(safe-area-inset-top) 18px env(safe-area-inset-bottom);
+            font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+        }
+        body::before, body::after { content:""; position:fixed; z-index:-1; width:260px; height:260px; border-radius:50%; filter:blur(90px); opacity:.2; pointer-events:none; }
+        body::before { top:15%; left:-170px; background:#087fbd; }
+        body::after { right:-180px; bottom:8%; background:#9b267e; }
+        .reel-header { width:min(100%,980px); height:64px; display:flex; align-items:center; justify-content:space-between; }
+        .reel-header a {
+            display:inline-flex; align-items:center; gap:9px; color:#d9e7f2; text-decoration:none;
+            font-size:13px; font-weight:650; padding:10px 14px; border:1px solid #ffffff1a;
+            border-radius:999px; background:#ffffff08; transition:background .2s,border-color .2s;
+        }
+        .reel-header a:hover { background:#ffffff14; border-color:#83dcff66; }
+        .reel-header strong { color:var(--ice); font-size:12px; letter-spacing:2.5px; }
+        .header-mark { width:78px; height:34px; display:grid; place-items:center; color:#9fb0c2; font-size:11px; letter-spacing:1.5px; }
+        .studio-heading { width:min(100%,980px); text-align:center; margin:5px 0 17px; }
+        .studio-kicker { color:#8ca2b7; font-size:10px; font-weight:700; letter-spacing:3px; text-transform:uppercase; }
+        .studio-heading h1 { margin:5px 0 0; font-size:clamp(23px,5vw,32px); line-height:1.1; letter-spacing:-.8px; }
+        .studio-heading h1 span { color:var(--ice); }
+        .camera-stage {
+            position:relative; width:min(100%,430px); height:min(58vh,620px); height:min(58dvh,620px);
+            min-height:330px; background:#10151d; border:1px solid #a9dfff38;
+            border-radius:28px; overflow:hidden; box-shadow:0 24px 80px #0009,0 0 38px #43bcff12;
+            transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s,border-color .45s;
+        }
+        .camera-stage.is-preview-playing {
+            transform:scale(1.015); border-color:#83dcffb0;
+            box-shadow:0 24px 80px #0009,0 0 42px #43bcff50;
+        }
+        .camera-stage::before { content:""; position:absolute; z-index:1; inset:0; pointer-events:none; background:linear-gradient(180deg,#05091299 0%,transparent 23%,transparent 64%,#050912a8 100%); }
+        .camera-stage::after { content:""; position:absolute; z-index:2; inset:12px; border:1px solid #ffffff20; border-radius:20px; pointer-events:none; }
+        #preview { width:100%; height:100%; object-fit:cover; background:radial-gradient(ellipse at center,#1d2c3b,#080b11 75%); }
+        .stage-label { position:absolute; z-index:3; top:25px; left:26px; display:flex; align-items:center; gap:8px; color:#f2f8fc; font-size:10px; font-weight:750; letter-spacing:1.8px; text-transform:uppercase; text-shadow:0 1px 8px #000; pointer-events:none; }
+        .stage-label i { color:var(--ice); font-size:9px; }
+        #cameraStatus {
+            position:absolute; z-index:3; left:25px; right:25px; bottom:25px; max-width:calc(100% - 50px);
+            padding:12px 15px; border:1px solid #ffffff24; border-radius:15px;
+            background:var(--panel); color:#dcecff; font-size:12px; line-height:1.45;
+            backdrop-filter:blur(14px); box-shadow:0 8px 28px #0005;
+        }
+        #cameraStatus.error { color:#ffd0d0; border-color:#ff6b6b80; }
+        .controls { width:min(100%,430px); margin-top:18px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+        .btn {
+            min-height:52px; padding:14px 24px; border:1px solid transparent; border-radius:999px;
+            font-weight:750; cursor:pointer; font-size:14px; letter-spacing:.2px;
+            transition:transform .18s,filter .18s,box-shadow .18s;
+        }
+        .btn:not(:disabled):hover { transform:translateY(-2px); filter:brightness(1.08); }
+        .btn:disabled { opacity:.55; cursor:wait; }
+        .btn-rec { background:linear-gradient(105deg,#ff477e,#f23b52); color:white; box-shadow:0 8px 28px #f23b5245; }
+        .btn-preview { display:none; background:linear-gradient(105deg,#83dcff,#4aa9ec); color:#071827; box-shadow:0 8px 28px #43bcff35; }
+        .btn-send { display:none; background:linear-gradient(105deg,#62dcaa,#32b985); color:#06251b; box-shadow:0 8px 28px #32b98535; }
+        .helper { color:#8494a6; text-align:center; font-size:11px; line-height:1.5; margin:12px 0 18px; }
+        @media (max-height:700px) {
+            .studio-heading { margin:0 0 10px; }
+            .camera-stage { height:min(53vh,520px); height:min(53dvh,520px); min-height:285px; }
+            .controls { margin-top:12px; }
+            .helper { margin:8px 0 10px; }
+        }
+        @media (prefers-reduced-motion:reduce) {
+            *,*::before,*::after { scroll-behavior:auto !important; transition:none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="reel-header">
+        <a href="/post_view/" aria-label="Back to post options"><i class="fa-solid fa-arrow-left"></i> Back</a>
+        <strong>MOON STUDIO</strong>
+        <span class="header-mark" aria-hidden="true">REEL · 01</span>
+    </header>
+
+    <section class="studio-heading" aria-label="Reel recording studio">
+        <div class="studio-kicker">Your moment, your frame</div>
+        <h1>Make it <span>move.</span></h1>
+    </section>
+
+    <div class="camera-stage">
+        <video id="preview" muted playsinline></video>
+        <div class="stage-label"><i class="fa-solid fa-circle"></i> Creator studio</div>
+        <span id="cameraStatus" role="status" aria-live="polite">Front camera · tap Start Recording to preview and record</span>
+    </div>
+
+    <div class="controls">
+        <button id="recordBtn" class="btn btn-rec" onclick="toggleRecording()">Start Recording</button>
+        <button id="previewBtn" class="btn btn-preview" type="button" onclick="toggleVideoPreview()">Preview</button>
+        <button id="sendBtn" class="btn btn-send" onclick="uploadReel()">Post Reel</button>
+    </div>
+    <p class="helper">Record with the front camera. Once ready, tap Post Reel.</p>
+    <input id="nativeVideoInput" type="file" accept="video/*" capture="user" hidden>
+
+    {% csrf_token %}
+
+    <script>
+        let stream = null;
+        let mediaRecorder = null;
+        let chunks = [];
+        let recordedBlob = null;
+        const facingMode = 'user';
+        let recordingUrl = null;
+        let cameraBusy = false;
+        let audioAvailable = true;
+
+        const preview = document.getElementById('preview');
+        const recordBtn = document.getElementById('recordBtn');
+        const previewBtn = document.getElementById('previewBtn');
+        const sendBtn = document.getElementById('sendBtn');
+        const cameraStage = document.querySelector('.camera-stage');
+        const helper = document.querySelector('.helper');
+        const cameraStatus = document.getElementById('cameraStatus');
+        const nativeVideoInput = document.getElementById('nativeVideoInput');
+
+        function setCameraStatus(message, isError = false) {
+            cameraStatus.textContent = message;
+            cameraStatus.classList.toggle('error', isError);
+        }
+
+        function fetchNativeRecordedVideo(file) {
+            if (!file) {
+                setCameraStatus('No video selected. Tap Start Recording to try again.', true);
+                return;
+            }
+            const videoExtension = /\.(mp4|mov|avi|mkv|webm|m4v)$/i.test(file.name);
+            if (!file.type.startsWith('video/') && !videoExtension) {
+                setCameraStatus('The camera did not return a video. Try recording again.', true);
+                nativeVideoInput.value = '';
+                return;
+            }
+
+            let usableFile = file;
+            if (!usableFile.type) {
+                const mimeType = /\.mov$/i.test(file.name)
+                    ? 'video/quicktime'
+                    : /\.webm$/i.test(file.name)
+                        ? 'video/webm'
+                        : 'video/mp4';
+                usableFile = new File(
+                    [file],
+                    file.name || `reel.${mimeType === 'video/webm' ? 'webm' : 'mp4'}`,
+                    { type: mimeType, lastModified: file.lastModified },
+                );
+            }
+
+            recordedBlob = usableFile;
+            if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+            recordingUrl = URL.createObjectURL(usableFile);
+            preview.pause();
+            preview.srcObject = null;
+            preview.removeAttribute('src');
+            preview.load();
+            preview.src = recordingUrl;
+            preview.muted = false;
+            preview.loop = false;
+            preview.playsInline = true;
+            preview.load();
+
+            previewBtn.style.display = 'inline-block';
+            previewBtn.textContent = 'Preview';
+            sendBtn.style.display = 'inline-block';
+            recordBtn.style.display = 'none';
+            helper.textContent = 'Review your video, then tap Post Reel.';
+            cameraBusy = false;
+            setCameraStatus('Video ready · review it or post your reel');
+        }
+
+        preview.addEventListener('ended', () => {
+            previewBtn.textContent = 'Preview';
+            cameraStage.classList.remove('is-preview-playing');
+        });
+
+        async function toggleVideoPreview() {
+            if (!recordedBlob) return;
+            if (!preview.paused) {
+                preview.pause();
+                previewBtn.textContent = 'Preview';
+                cameraStage.classList.remove('is-preview-playing');
+                return;
+            }
+            if (preview.ended) preview.currentTime = 0;
+            try {
+                await preview.play();
+                previewBtn.textContent = 'Pause Preview';
+                cameraStage.classList.add('is-preview-playing');
+            } catch (error) {
+                console.error('Video preview could not play:', error);
+                setCameraStatus('Could not play the video preview. Try recording again.', true);
+            }
+        }
+
+        nativeVideoInput.addEventListener('change', () => {
+            fetchNativeRecordedVideo(nativeVideoInput.files?.[0]);
+        });
+
+        nativeVideoInput.addEventListener('cancel', () => {
+            setCameraStatus('Recording cancelled. Tap Start Recording to try again.');
+        });
+
+        function openNativeRecorder() {
+            nativeVideoInput.value = '';
+            nativeVideoInput.setAttribute('capture', 'user');
+            setCameraStatus('Opening your phone camera recorder…');
+            nativeVideoInput.click();
+        }
+
+        function stopCameraStream() {
+            if (stream) stream.getTracks().forEach(track => track.stop());
+            stream = null;
+        }
+
+        async function initCamera() {
+            if (stream && stream.getVideoTracks().some(track => track.readyState === 'live')) return true;
+
+            if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                setCameraStatus('This app uses the phone camera recorder for this connection.');
+                return false;
+            }
+
+            const video = {
+                facingMode: { ideal: facingMode },
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            };
+            try {
+                setCameraStatus('Allow camera access to start the front camera…');
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({ video, audio: true });
+                    audioAvailable = true;
+                } catch (audioError) {
+                    console.warn('Microphone unavailable; trying video-only recording.', audioError);
+                    stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+                    audioAvailable = false;
+                }
+                preview.srcObject = stream;
+                preview.removeAttribute('src');
+                preview.muted = true;
+                preview.loop = false;
+                await preview.play();
+                setCameraStatus(`Front camera ready${audioAvailable ? '' : ' · no audio'}`);
+                return true;
+            } catch (error) {
+                console.error('Camera init failed:', error);
+                stopCameraStream();
+                if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+                    setCameraStatus('Camera permission is blocked. Allow camera access in app settings, then retry.', true);
+                } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
+                    setCameraStatus('No camera found. You can try the phone camera recorder.', true);
+                } else if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
+                    setCameraStatus('Camera is busy in another app. Close it and retry.', true);
+                } else {
+                    setCameraStatus(`Could not open live camera (${error.name || 'unknown error'}).`, true);
+                }
+                return false;
+            }
+        }
+
+        window.addEventListener('load', () => {
+            if (window.isSecureContext && navigator.mediaDevices?.getUserMedia) {
+                initCamera();
+            }
+        }, { once: true });
+
+        function getSupportedMimeType() {
+            const types = [
+                'video/webm;codecs=vp9',
+                'video/webm;codecs=vp8',
+                'video/webm',
+                'video/mp4'
+            ];
+            for (const type of types) {
+                if (MediaRecorder.isTypeSupported(type)) return type;
+            }
+            return '';
+        }
+
+        async function toggleRecording() {
+            if (cameraBusy) return;
+            if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+                openNativeRecorder();
+                return;
+            }
+            cameraBusy = true;
+            recordBtn.disabled = true;
+            const ready = await initCamera();
+            if (!ready) {
+                cameraBusy = false;
+                recordBtn.disabled = false;
+                return;
+            }
+
+            if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+                chunks = [];
+                recordedBlob = null;
+                const mimeType = getSupportedMimeType();
+                const options = mimeType ? { mimeType } : {};
+
+                try {
+                    mediaRecorder = new MediaRecorder(stream, options);
+                } catch (err) {
+                    console.error('MediaRecorder init failed:', err);
+                    setCameraStatus(`Recording is not supported (${err.name || 'MediaRecorder error'}).`, true);
+                    stopCameraStream();
+                    cameraBusy = false;
+                    recordBtn.disabled = false;
+                    return;
+                }
+
+                mediaRecorder.ondataavailable = e => {
+                    if (e.data && e.data.size > 0) chunks.push(e.data);
+                };
+
+                mediaRecorder.onerror = event => {
+                    console.error('Media recording failed:', event.error);
+                    setCameraStatus(`Recording failed (${event.error?.name || 'unknown error'}). Try again.`, true);
+                };
+
+                mediaRecorder.onstop = () => {
+                    recordedBlob = new Blob(chunks, { type: chunks[0]?.type || 'video/webm' });
+                    if (!recordedBlob.size) {
+                        recordedBlob = null;
+                        stopCameraStream();
+                        cameraBusy = false;
+                        recordBtn.disabled = false;
+                        recordBtn.innerText = 'Start Recording';
+                        setCameraStatus('No video was recorded. Try recording again.', true);
+                        return;
+                    }
+                    const recordedUrl = URL.createObjectURL(recordedBlob);
+                    if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+                    recordingUrl = recordedUrl;
+
+                    preview.srcObject = null;
+                    stopCameraStream();
+                    fetchNativeRecordedVideo(new File(
+                        [recordedBlob],
+                        `reel.${recordedBlob.type.includes('mp4') ? 'mp4' : 'webm'}`,
+                        { type: recordedBlob.type || 'video/webm' },
+                    ));
+                };
+
+                try {
+                    mediaRecorder.start(250);
+                } catch (err) {
+                    console.error('Could not start recording:', err);
+                    setCameraStatus(`Could not start recording (${err.name || 'unknown error'}).`, true);
+                    cameraBusy = false;
+                    recordBtn.disabled = false;
+                    return;
+                }
+                recordBtn.innerText = 'Stop Recording';
+                recordBtn.style.background = '#444';
+                sendBtn.style.display = 'none';
+                setCameraStatus(`Recording${audioAvailable ? '' : ' without sound'}…`);
+            } else {
+                try {
+                    mediaRecorder.stop();
+                    recordBtn.innerText = 'Finishing…';
+                    setCameraStatus('Finishing recording…');
+                } catch (err) {
+                    console.error('Could not stop recording:', err);
+                    setCameraStatus(`Could not finish recording (${err.name || 'unknown error'}).`, true);
+                    cameraBusy = false;
+                    recordBtn.disabled = false;
+                }
+            }
+            cameraBusy = false;
+            recordBtn.disabled = false;
+        }
+
+        async function uploadReel() {
+            if (!recordedBlob) {
+                alert('Sabse pehle recording karo, phir post karo.');
+                return;
+            }
+
+            const formData = new FormData();
+            const extension = recordedBlob.name?.match(/\.(mp4|mov|avi|mkv|webm|m4v)$/i)?.[1]?.toLowerCase()
+                || (recordedBlob.type.includes('webm') ? 'webm' : recordedBlob.type.includes('quicktime') ? 'mov' : 'mp4');
+            formData.append('video', recordedBlob, `reel.${extension}`);
+            
+            const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+            
+            try {
+                sendBtn.disabled = true;
+                sendBtn.textContent = 'Posting…';
+                const response = await fetch('/post_reel/', { 
+                    method: 'POST', 
+                    headers: { 'X-CSRFToken': csrftoken },
+                    body: formData 
+                });
+                
+                if (response.ok) {
+                    alert('Reel Posted Successfully!');
+                    window.location.replace('/watch_show/');
+                } else {
+                    const error = await response.json().catch(() => null);
+                    throw new Error(error?.message || 'Reel upload failed. Try again.');
+                }
+            } catch (e) {
+                console.error(e);
+                alert(e.message || 'Upload failed. Server issue.');
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.textContent = 'Post Reel';
+            }
+        }
+
+        window.addEventListener('pagehide', () => {
+            stopCameraStream();
+            if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+        });
+    </script>
+</body>
+</html>

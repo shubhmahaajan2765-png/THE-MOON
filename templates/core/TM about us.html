@@ -1,0 +1,244 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>The Moon - Company Space</title>
+    <link rel="icon" type="image/x-icon" href="{% static 'TMimage1/Moon01.ico' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --moon-blue: #5FBDFF;
+            --moon-pink: #ff1493;
+            --moon-green: #2ecc71;
+            --moon-gold: #f1c40f;
+            --moon-purple: #9b59b6;
+            --bg-dark: #000000;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { width: 100%; min-height: 100vh; font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg-dark); color: white; overflow-x: hidden; }
+
+        .bg-anim { position: fixed; inset: -20vmax; z-index: -1; pointer-events: none; background: radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%), radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%); animation: hue 28s linear infinite; }
+        @keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+
+        header { position: relative; height: 120px; width: 100%; background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); background-size: cover; background-position: center; border-bottom: 2px solid rgba(255,255,255,0.1); z-index: 10; display: flex; align-items: center; justify-content: center; }
+        .back-btn { position: absolute; left: 20px; background: rgba(0, 0, 0, 0.6); border: 1px solid var(--moon-blue); color: var(--moon-blue); width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(5px); }
+
+        .search-container { position: absolute; bottom: -28px; left: 50%; transform: translateX(-50%); width: 85%; max-width: 500px; z-index: 100; }
+        .search-box { width: 100%; padding: 15px 25px; border-radius: 50px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 12, 41, 0.9); color: white; outline: none; backdrop-filter: blur(10px); transition: 0.3s; font-size: 1rem; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .search-box:focus { border-color: var(--moon-blue); box-shadow: 0 0 20px rgba(95, 189, 255, 0.3); }
+
+        .content-wrapper { padding: 60px 20px 100px; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; }
+
+        .info-box { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 22px; padding: 20px; cursor: pointer; position: relative; overflow: hidden; z-index: 1; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); max-height: 75px; }
+        .info-box.expanded { max-height: 1000px; background: rgba(255, 255, 255, 0.08); border-color: var(--moon-blue); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        .box-hidden { display: none; }
+
+        .info-box::before { content: ""; position: absolute; left: -50%; bottom: -150%; width: 200%; height: 300%; border-radius: 40%; z-index: -1; opacity: 0.15; transition: bottom 0.8s ease; animation: rotate 10s linear infinite; }
+        .info-box:hover::before { bottom: -110%; }
+        @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        /* Icon Colors & Background Waves */
+        .color-blue::before { background: var(--moon-blue); }
+		.color-blu::before { background:#FF7F27; }
+        .color-green::before { background: var(--moon-green); }
+		.color-gree::before { background: #EFE4B0; }
+        .color-pink::before { background: var(--moon-pink); }
+        .color-gold::before { background: var(--moon-gold); }
+		.color-gol::before { background:#FFFFFF; }
+		.color-gd::before { background:#7CC5C7; }
+		.color-go::before { background:#B5E61D; }
+        .color-purple::before { background: var(--moon-purple); }
+		.color-me::before { background:#FFAEC9;}
+		.color-me0::before { background:#D547D9;}
+   
+        .box-header { display: flex; align-items: center; justify-content: space-between; height: 35px; }
+        .box-header h3 { font-size: 0.9rem; letter-spacing: 1.5px; display: flex; align-items: center; gap: 15px; font-weight: 800; text-transform: uppercase; }
+        .arrow { transition: transform 0.3s ease; color: #666; font-size: 0.8rem; }
+        .info-box.expanded .arrow { transform: rotate(180deg); color: var(--moon-blue); }
+
+        .box-body { margin-top: 25px; opacity: 0; transform: translateY(10px); transition: 0.4s ease; padding-bottom: 10px; }
+        .info-box.expanded .box-body { opacity: 1; transform: translateY(0); }
+        .box-body p { font-size: 0.85rem; line-height: 1.6; color: #bbb; text-align: justify; margin-bottom: 10px; }
+        .box-body ul { list-style: none; padding-left: 5px; }
+        .box-body li { font-size: 0.85rem; color: #ddd; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
+        
+        #noMatch { display: none; text-align: center; padding: 40px; color: #555; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="bg-anim"></div>
+
+<header>
+    <button onclick="window.history.back()" class="back-btn"><i class="fa-solid fa-chevron-left"></i></button>
+    <h2 style="letter-spacing: 3px; font-size: 1.1rem; font-weight: 800;">LUNAR ORBIT</h2>
+    <div class="search-container">
+        <input type="text" id="infoSearch" class="search-box" placeholder="Search Orbit Guide..." onkeyup="filterContent()">
+    </div>
+</header>
+<div class="content-wrapper">
+    
+    <div class="info-box searchable color-blue" onclick="toggleBox(this)">
+        <div class="box-header">
+            <h3><i class="fa-solid fa-moon"></i> ABOUT US</h3>
+            <i class="fa-solid fa-chevron-down arrow"></i>
+        </div>
+        <div class="box-body">
+            <p>The Moon is a next-gen social platform built to unify creators in a shared space. We focus on your exponential growth through the Moon Orbit, where every interaction is a vital step toward building your permanent digital legacy. <a href="{% url 'learn_more_1' %}">Learn More</a></p>
+        </div>
+    </div>
+
+    <div class="info-box searchable color-purple" onclick="toggleBox(this)">
+        <div class="box-header">
+            <h3><i class="fa-solid fa-users-rays"></i> COMMUNITY GUIDELINES</h3>
+            <i class="fa-solid fa-chevron-down arrow"></i>
+        </div>
+        <div class="box-body">
+            <p>Maintain the harmony of your Moon Orbit by following our community standards. Our dashboard helps you track reach and connect with authentic allies within the ecosystem. <a href="{% url 'learn_more_2' %}">Learn More</a></p>
+            <ul>
+                <li><i class="fa-solid fa-check"></i> Personalize your unique Orbit badge.</li>
+                <li><i class="fa-solid fa-check"></i> Sync your creative progress across devices.</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="info-box searchable color-green" onclick="toggleBox(this)">
+        <div class="box-header">
+            <h3><i class="fa-solid fa-shield-halved"></i> SECURITY RADAR</h3>
+            <i class="fa-solid fa-chevron-down arrow"></i>
+        </div>
+        <div class="box-body">
+            <p>Our intelligent security radar uses advanced AI to protect your Moon Orbit from unauthorized access, ensuring your personal moments remain exclusively yours. <a href="{% url 'learn_more_3' %}">Learn More</a></p>
+        </div>
+    </div>
+
+    <div class="info-box searchable color-gold" onclick="toggleBox(this)">
+        <div class="box-header">
+            <h3><i class="fa-solid fa-briefcase"></i> CAREER AT MOON</h3>
+            <i class="fa-solid fa-chevron-down arrow"></i>
+        </div>
+        <div class="box-body">
+            <p>Help us expand the Moon Orbit. We are actively hiring talented Flutter developers, Django experts, and UI/UX visionaries in Surat to redefine social connectivity. <a href="{% url 'learn_more_4' %}">Learn More</a></p>
+        </div>
+    </div>
+
+    <div class="info-box searchable color-pink" onclick="toggleBox(this)">
+        <div class="box-header">
+            <h3><i class="fa-solid fa-user-shield"></i> PRIVACY POLICY</h3>
+            <i class="fa-solid fa-chevron-down arrow"></i>
+        </div>
+        <div class="box-body">
+            <p>In the Moon Orbit, you are the pilot. We implement strict data encryption so your social interactions are never exploited or sold to third parties. <a href="{% url 'learn_more_5' %}">Learn More</a></p>
+        </div>
+    </div>
+	
+    <div class="info-box searchable color-blu" onclick="toggleBox(this)">
+        <div class="box-header">
+            <h3><i class="fa-solid fa-code"></i> MANAGING ACCOUNT</h3>
+            <i class="fa-solid fa-chevron-down arrow"></i>
+        </div>
+        <div class="box-body">
+            <p>Your progress depends on how well you manage your digital presence. Explore iconic account management features designed to keep your Moon Orbit thriving. <a href="{% url 'learn_more_6' %}">Learn More</a></p>
+        </div>
+    </div>
+
+    <div class="info-box searchable color-gree" onclick="toggleBox(this)">
+        <div class="box-header">
+            <h3><i class="fa-solid fa-circle-question"></i> HELP CENTER</h3>
+            <i class="fa-solid fa-chevron-down arrow"></i>
+        </div>
+        <div class="box-body">
+            <p>Stuck in a black hole? Check our comprehensive FAQs or contact our 24/7 ground control support for immediate account recovery and technical assistance. <a href="{% url 'learn_more_7' %}">Learn More</a></p>
+        </div>
+    </div>
+
+    
+    <div class="info-box searchable color-gol" onclick="toggleBox(this)">
+        <div class="box-header">
+            <h3><i class="fa-solid fa-rotate-left"></i> RECOVER ACCOUNT</h3>
+            <i class="fa-solid fa-chevron-down arrow"></i>
+        </div>
+        <div class="box-body">
+            <p>If you've drifted from your orbit, use our recovery protocol to verify your identity and restore your profile, memories, and all shared events. <a href="{% url 'learn_more_10' %}">Learn More</a></p>
+        </div>
+    </div>
+	
+    <div class="info-box searchable color-me" onclick="toggleBox(this)">
+        <div class="box-header">
+            <h3><i class="fa-solid fa-star"></i> FEATURES & BENEFITS</h3>
+            <i class="fa-solid fa-chevron-down arrow"></i>
+        </div>
+        <div class="box-body">
+            <p>Enjoy exclusive perks like infinite storage for your Moon memories, priority marketplace access, and boosted visibility across the entire Orbit. <a href="{% url 'learn_more_11' %}">Learn More</a></p>
+        </div>
+    </div>
+	
+    <div class="info-box searchable color-go" onclick="toggleBox(this)">
+        <div class="box-header">
+            <h3><i class="fa-solid fa-headset"></i> CONTACT US</h3>
+            <i class="fa-solid fa-chevron-down arrow"></i>
+        </div>
+        <div class="box-body">
+            <p>The Moon is always here to listen. We have built a direct path for every Moon Orbit user to connect with us and share their journey. More updates to come. <a href="{% url 'learn_more_12' %}">Learn More</a></p>
+        </div>
+    </div>
+
+    <!--div class="info-box searchable color-blue" onclick="toggleBox(this)">
+        <div class="box-header">
+            <h3><i class="fa-solid fa-rocket"></i> MISSION MOON</h3>
+            <i class="fa-solid fa-chevron-down arrow"></i>
+        </div>
+        <div class="box-body">
+            <p>Our mission is to create a social space that rewards authenticity. Join us in building a transparent and creative Moon Orbit for everyone. <a href="{% url 'learn_more_13' %}">Learn More</a></p>
+        </div>
+    </div-->
+    
+    <div id="noMatch">No matching lunar topics found.</div>
+</div>
+<script>
+    function toggleBox(element) {
+        const isExpanded = element.classList.contains('expanded');
+        document.querySelectorAll('.info-box').forEach(box => {
+            box.classList.remove('expanded');
+        });
+        if (!isExpanded) {
+            element.classList.add('expanded');
+        }
+    }
+
+    function filterContent() {
+        let input = document.getElementById('infoSearch').value.toLowerCase();
+        let boxes = document.getElementsByClassName('searchable');
+        let noMatch = document.getElementById('noMatch');
+        let visibleCount = 0;
+
+        for (let i = 0; i < boxes.length; i++) {
+            let title = boxes[i].innerText.toLowerCase();
+            if (title.includes(input)) {
+                boxes[i].classList.remove('box-hidden');
+                visibleCount++;
+            } else {
+                boxes[i].classList.add('box-hidden');
+                boxes[i].classList.remove('expanded');
+            }
+        }
+        noMatch.style.display = (visibleCount === 0) ? "block" : "none";
+    }
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+

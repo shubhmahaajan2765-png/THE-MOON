@@ -1,0 +1,155 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Security Check - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --moon-pink: #ff1493; --glass: rgba(255, 255, 255, 0.07); }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Roboto', sans-serif; background: #000; color: #fff; padding: 20px; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        
+        .container { width: 100%; max-width: 350px; text-align: center; }
+        
+        .logo { font-size: 60px; margin-bottom: 20px; }
+        .logo i { color: var(--moon-blue); text-shadow: 0 0 30px var(--moon-blue); }
+        
+        h1 { font-size: 22px; margin-bottom: 10px; color: var(--moon-blue); }
+        p { font-size: 14px; color: #aaa; margin-bottom: 30px; line-height: 1.5; }
+        
+        .security-box { background: var(--glass); border: 1px solid rgba(95, 189, 255, 0.3); border-radius: 25px; padding: 30px; margin-bottom: 25px; }
+        
+        .question-label { font-size: 13px; color: #888; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
+        .question-text { font-size: 16px; color: #fff; margin-bottom: 25px; font-weight: 500; }
+        
+        input[type="text"], input[type="password"] {
+            width: 100%; padding: 18px; border-radius: 15px; border: 1px solid #333; background: #111; color: #fff; font-size: 16px; outline: none; transition: 0.3s; text-align: center;
+        }
+        input:focus { border-color: var(--moon-blue); box-shadow: 0 0 15px rgba(95, 189, 255, 0.3); }
+        
+        .btn-submit {
+            background: linear-gradient(135deg, var(--moon-blue), #2F0D66); color: #fff; border: none; padding: 18px 40px; border-radius: 20px; width: 100%; font-weight: bold; font-size: 16px; margin-top: 20px; cursor: pointer; box-shadow: 0 8px 25px rgba(95, 189, 255, 0.25);
+        }
+        .btn-submit:disabled { opacity: 0.65; filter: grayscale(0.7); }
+        
+        .error-msg { color: #ff1493; font-size: 13px; margin-top: 15px; display: none; }
+        
+        .back-link { margin-top: 30px; }
+        .back-link a { color: #555; font-size: 13px; text-decoration: none; }
+        .back-link a:hover { color: var(--moon-blue); }
+        
+        .loader { display: none; margin-top: 15px; }
+        .loader i { font-size: 24px; color: var(--moon-blue); animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="logo">
+            <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        
+        <h1>Security Check</h1>
+        <p>Verify your identity to continue to Moon Orbit</p>
+        
+        <div class="security-box">
+            <div class="question-label">Your Security Question</div>
+            <div class="question-text">{{ security_question }}</div>
+            
+            <input type="text" id="security-answer" placeholder="Enter your answer" autocomplete="off">
+            
+            <button class="btn-submit" id="verify-btn" onclick="verifyAnswer()">VERIFY & ENTER</button>
+            
+            <div class="loader" id="loader">
+                <i class="fa-solid fa-circle-notch"></i>
+            </div>
+            
+            <div class="error-msg" id="error-msg"></div>
+        </div>
+        
+        <div class="back-link">
+            <a href="/tm_enters/">← Back to Login</a>
+        </div>
+    </div>
+
+    <script>
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        async function verifyAnswer() {
+            const answer = document.getElementById('security-answer').value.trim();
+            const btn = document.getElementById('verify-btn');
+            const loader = document.getElementById('loader');
+            const errorMsg = document.getElementById('error-msg');
+            
+            if (!answer) {
+                errorMsg.style.display = 'block';
+                errorMsg.textContent = 'Please enter your answer';
+                return;
+            }
+            
+            // Show loading
+            btn.disabled = true;
+            btn.innerText = 'VERIFYING...';
+            loader.style.display = 'block';
+            errorMsg.style.display = 'none';
+            
+            const formData = new FormData();
+            formData.append('answer', answer);
+            
+            try {
+                const response = await fetch('/two_factor_verify/', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken'),
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data.status === 'success' || data.status === 'verified' || data.status === 'waiting_approval') {
+                    // ✅ Verified - redirect to device waiting
+                    window.location.href = data.url;
+                } else {
+                    // ❌ Error
+                    errorMsg.style.display = 'block';
+                    errorMsg.textContent = data.message || 'Verification failed';
+                    btn.disabled = false;
+                    btn.innerText = 'VERIFY & ENTER';
+                    loader.style.display = 'none';
+                }
+            } catch (err) {
+                errorMsg.style.display = 'block';
+                errorMsg.textContent = 'Connection error! Try again';
+                btn.disabled = false;
+                btn.innerText = 'VERIFY & ENTER';
+                loader.style.display = 'none';
+            }
+        }
+        
+        // Enter key support
+        document.getElementById('security-answer').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                verifyAnswer();
+            }
+        });
+    </script>
+</body>
+</html>

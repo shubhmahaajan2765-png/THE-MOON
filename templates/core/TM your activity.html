@@ -1,0 +1,230 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+	<title>Your Activity - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --moon-pink: #ff1493; --glass: rgba(255, 255, 255, 0.05); }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body { 
+            font-family: 'Roboto', sans-serif; background: #000; color: #fff; 
+            overflow-x: hidden; padding-bottom: 50px;
+        }
+        
+        /* Glass Header */
+        .header { 
+            position: sticky; top: 0; background: rgba(0,0,0,0.8); 
+            padding: 20px; display: flex; align-items: center; gap: 15px; 
+            z-index: 100; border-bottom: 1px solid rgba(255,255,255,0.1); 
+            backdrop-filter: blur(10px);
+        }
+        .header i { font-size: 20px; color: var(--moon-blue); cursor: pointer; }
+
+        /* Section Styling */
+        .section-box { 
+            margin: 15px; background: var(--glass); border-radius: 25px; 
+            padding: 18px; border: 1px solid rgba(255,255,255,0.05); 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .section-title { 
+            font-size: 13px; color: var(--moon-blue); margin-bottom: 20px; 
+            display: flex; align-items: center; gap: 10px; font-weight: bold; 
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+
+        /* Activity Items */
+        .activity-item { 
+            display: flex; align-items: center; justify-content: space-between; 
+            margin-bottom: 15px; padding-bottom: 12px; 
+            border-bottom: 1px solid rgba(255,255,255,0.03); 
+            cursor: pointer; transition: transform 0.2s;
+        }
+        .activity-item:active { transform: scale(0.98); }
+        .activity-item:last-child { border: none; margin-bottom: 0; }
+        
+        .info { display: flex; align-items: center; gap: 12px; }
+        .info img, .info video, .post-placeholder { 
+            width: 45px; height: 45px; border-radius: 12px; 
+            object-fit: cover; border: 1px solid rgba(255,255,255,0.1);
+            background: #111; display: flex; align-items: center; justify-content: center;
+            color: var(--moon-blue); font-size: 16px;
+        }
+        .info div { display: flex; flex-direction: column; gap: 3px; }
+        .info b { font-size: 13px; color: #eee; }
+        .info span { font-size: 10px; color: #777; }
+
+        .action-btn { 
+            background: rgba(255,255,255,0.05); border: 1px solid #222; 
+            color: #888; padding: 6px 14px; border-radius: 12px; 
+            font-size: 11px; font-weight: bold; cursor: pointer;
+        }
+        
+        .empty-text { 
+            font-size: 12px; color: #444; text-align: center; 
+            padding: 20px; font-style: italic; 
+        }
+        
+        .badge-cf { 
+            background: linear-gradient(45deg, #00ff00, #00aa00); 
+            color: #000; font-size: 9px; padding: 2px 7px; 
+            border-radius: 6px; font-weight: bold; margin-left: 5px; 
+        }
+
+        ::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <i class="fa-solid fa-chevron-left" onclick="history.back()"></i>
+        <h3 style="letter-spacing: 1px;">Your Activity</h3>
+    </div>
+
+    <!-- Interactions Box (Likes & Comments) -->
+    <div class="section-box">
+        <div class="section-title"><i class="fa-solid fa-heart"></i> Interactions</div>
+        
+        {% for like in liked_activities %}
+        <div class="activity-item" onclick="location.href='{% url 'show_user_posts' user_id=like.post.author.user_id %}?post_id={{ like.post.id }}'">
+            <div class="info">
+                {% if like.post.post_image %}
+                    {% if like.post.media_type == 'video' or '.mp4' in like.post.post_image.url or '.mov' in like.post.post_image.url or '.webm' in like.post.post_image.url %}
+                        <video src="{{ like.post.post_image.url }}" muted preload="metadata"></video>
+                    {% else %}
+                        <img src="{{ like.post.post_image.url }}">
+                    {% endif %}
+                {% else %}
+                    <div class="post-placeholder"><i class="fa-solid fa-image"></i></div>
+                {% endif %}
+                <div>
+                    <b>You liked @{{ like.post.author.user_id }}'s post</b>
+                    <span>{{ like.created_at|timesince }} ago</span>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+            <p class="empty-text">No likes yet.</p>
+        {% endfor %}
+
+        {% for comm in comment_activities %}
+        <div class="activity-item" onclick="location.href='{% url 'show_user_posts' user_id=comm.post.author.user_id %}?post_id={{ comm.post.id }}'">
+            <div class="info">
+                {% if comm.post.post_image %}
+                    {% if comm.post.media_type == 'video' or '.mp4' in comm.post.post_image.url or '.mov' in comm.post.post_image.url or '.webm' in comm.post.post_image.url %}
+                        <video src="{{ comm.post.post_image.url }}" muted preload="metadata"></video>
+                    {% else %}
+                        <img src="{{ comm.post.post_image.url }}">
+                    {% endif %}
+                {% else %}
+                    <div class="post-placeholder"><i class="fa-solid fa-image"></i></div>
+                {% endif %}
+                <div>
+                    <b>You commented on this pic: "{{ comm.text|truncatechars:20 }}"</b>
+                    <span>{{ comm.created_at|timesince }} ago</span>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+            <p class="empty-text">No comments yet.</p>
+        {% endfor %}
+    </div>
+
+    <!-- Saved & Shared Box -->
+    <div class="section-box">
+        <div class="section-title"><i class="fa-solid fa-bookmark"></i> Saved & Shared</div>
+        {% for s in saved_activities %}
+        <div class="activity-item" onclick="location.href='{% url 'show_user_posts' user_id=s.post.author.user_id %}?post_id={{ s.post.id }}'">
+            <div class="info">
+                {% if s.post.post_image %}
+                    {% if s.post.media_type == 'video' or '.mp4' in s.post.post_image.url or '.mov' in s.post.post_image.url or '.webm' in s.post.post_image.url %}
+                        <video src="{{ s.post.post_image.url }}" muted preload="metadata"></video>
+                    {% else %}
+                        <img src="{{ s.post.post_image.url }}">
+                    {% endif %}
+                {% else %}
+                    <div class="post-placeholder"><i class="fa-solid fa-image"></i></div>
+                {% endif %}
+                <div>
+                    <b>Saved @{{ s.post.author.user_id }}'s post</b>
+                    <span>{{ s.created_at|timesince }} ago</span>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+            <p class="empty-text">Nothing saved yet.</p>
+        {% endfor %}
+        
+        {% for sh in shared_activities %}
+        <div class="activity-item" onclick="location.href='{% url 'show_user_posts' user_id=sh.post.author.user_id %}?post_id={{ sh.post.id }}'">
+            <div class="info">
+                {% if sh.post.post_image %}
+                    {% if sh.post.media_type == 'video' or '.mp4' in sh.post.post_image.url or '.mov' in sh.post.post_image.url or '.webm' in sh.post.post_image.url %}
+                        <video src="{{ sh.post.post_image.url }}" muted preload="metadata"></video>
+                    {% else %}
+                        <img src="{{ sh.post.post_image.url }}">
+                    {% endif %}
+                {% else %}
+                    <div class="post-placeholder"><i class="fa-solid fa-image"></i></div>
+                {% endif %}
+                <div>
+                    <b>Shared to @{{ sh.shared_to.user_id }}</b>
+                    <span>{{ sh.created_at|timesince }} ago</span>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+            <p class="empty-text">Nothing shared yet.</p>
+        {% endfor %}
+    </div>
+
+    <!-- History Box (Searches & Watch History) -->
+    <div class="section-box">
+        <div class="section-title"><i class="fa-solid fa-clock-rotate-left"></i> History & Posts</div>
+        
+        {% for search in recent_searches %}
+        <div class="activity-item" onclick="location.href='{% url 'tm_profile' u_id=search.searched_user_id %}'">
+            <div class="info">
+                <!-- Search ki gayi ID ke liye placeholder ya user search icon -->
+                <div style="width:45px; height:45px; background:rgba(255,255,255,0.03); border-radius:12px; display:flex; align-items:center; justify-content:center; border: 1px solid rgba(255,255,255,0.1);">
+                    <i class="fa-solid fa-user-tag" style="font-size:14px; color:var(--moon-blue);"></i>
+                </div>
+                <div>
+                    <b>Searched @{{ search.searched_user_id }}</b>
+                    <span>{{ search.timestamp|timesince }} ago</span>
+                </div>
+            </div>
+            <i class="fa-solid fa-chevron-right" style="font-size: 11px; color: #444;"></i>
+        </div>
+        {% endfor %}
+
+        {% for post in watch_history %}
+        <div class="activity-item" onclick="location.href='{% url 'show_user_posts' user_id=post.author.user_id %}?post_id={{ post.id }}'">
+            <div class="info">
+                {% if post.post_image %}
+                    {% if post.media_type == 'video' or '.mp4' in post.post_image.url or '.mov' in post.post_image.url or '.webm' in post.post_image.url %}
+                        <video src="{{ post.post_image.url }}" muted preload="metadata"></video>
+                    {% else %}
+                        <img src="{{ post.post_image.url }}">
+                    {% endif %}
+                {% else %}
+                    <div class="post-placeholder"><i class="fa-solid fa-image"></i></div>
+                {% endif %}
+                <div>
+                    <b>Your Post / Watch History</b>
+                    <span>{{ post.created_at|timesince }} ago</span>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+            {% if not recent_searches %}
+                <p class="empty-text">No history found.</p>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+</body>
+</html>

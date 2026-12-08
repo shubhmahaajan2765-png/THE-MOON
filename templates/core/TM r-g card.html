@@ -1,0 +1,106 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Green or Red Cards</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { box-sizing:border-box; }
+        body { margin:0; min-height:100vh; padding:24px 16px 48px; color:#fff; background:#050509; font-family:Arial,sans-serif; }
+        main { width:min(100%,720px); margin:auto; }
+        .topbar { display:flex; align-items:center; gap:14px; margin-bottom:22px; }
+        .back { width:42px; height:42px; border:1px solid #444; border-radius:50%; color:#fff; background:#111; font-size:17px; cursor:pointer; }
+        h1 { margin:0; font-size:24px; }
+        .intro { color:#999; margin:0 0 22px; }
+        .tabs { display:flex; gap:10px; margin-bottom:18px; }
+        .tab { flex:1; padding:13px 10px; border:1px solid #444; border-radius:14px; color:#aaa; background:#101014; font-weight:bold; cursor:pointer; }
+        .tab.active { color:#fff; border-color:#5FBDFF; box-shadow:0 0 16px #5FBDFF33; }
+        .tab-panel[hidden] { display:none; }
+        .card { position:relative; overflow:hidden; padding:20px; margin:14px 0; border-radius:20px; background:#101014; }
+        .card.red { border:1px solid #ff4c4c; box-shadow:0 0 22px #ff4c4c22; animation:warningPulse 2.2s ease-in-out infinite; }
+        .card.green { border:1px solid #2ecc71; box-shadow:0 0 22px #2ecc7122; animation:celebratePulse 2s ease-in-out infinite; }
+        .card.green::before,.card.green::after { content:'✦'; position:absolute; color:#a5ffc4; font-size:20px; animation:sparkle 2s ease-in-out infinite; }
+        .card.green::before { top:15px; right:22px; }
+        .card.green::after { top:48px; right:48px; animation-delay:.7s; }
+        .card-heading { display:flex; align-items:center; gap:10px; font-size:18px; font-weight:bold; }
+        .red .card-heading { color:#ff6969; }
+        .green .card-heading { color:#62e895; }
+        .sender { color:#bbb; margin-top:12px; }
+        .reason { margin:14px 0 0; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+        .field-label { margin-top:14px; color:#aaa; font-size:12px; font-weight:bold; text-transform:uppercase; letter-spacing:.06em; }
+        .consequences { margin:5px 0 0; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; color:#ffd98a; }
+        .date { margin-top:14px; color:#777; font-size:12px; }
+        .empty { padding:50px 20px; text-align:center; color:#888; border:1px dashed #333; border-radius:20px; }
+        @keyframes warningPulse { 0%,100% { transform:translateX(0); } 2%,6%,10% { transform:translateX(-2px); } 4%,8% { transform:translateX(2px); } 50% { box-shadow:0 0 30px #ff4c4c44; } }
+        @keyframes celebratePulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.012); box-shadow:0 0 30px #2ecc7144; } }
+        @keyframes sparkle { 0%,100% { opacity:.3; transform:scale(.7) rotate(0); } 50% { opacity:1; transform:scale(1.2) rotate(30deg); } }
+        @media (prefers-reduced-motion:reduce) { .card,.card::before,.card::after { animation:none; } }
+    </style>
+</head>
+<body>
+    <main>
+        <div class="topbar">
+            <button type="button" class="back" onclick="history.back()" aria-label="Go back"><i class="fa-solid fa-arrow-left"></i></button>
+            <h1>Green or Red Cards</h1>
+        </div>
+        <p class="intro">View cards you sent and cards other users sent to you.</p>
+        <div class="tabs" role="tablist" aria-label="R/G cards">
+            <button type="button" class="tab active" id="received-tab" role="tab" aria-selected="true" aria-controls="received-panel" onclick="showCardTab('received')">Orbit sent you</button>
+            <button type="button" class="tab" id="sent-tab" role="tab" aria-selected="false" aria-controls="sent-panel" onclick="showCardTab('sent')">You sent</button>
+        </div>
+        <section class="tab-panel" id="received-panel" role="tabpanel" aria-labelledby="received-tab">
+            {% for card in received_cards %}
+                <article class="card {{ card.card_type }}">
+                    {% if card.card_type == 'red' %}
+                        <div class="card-heading"><i class="fa-solid fa-triangle-exclamation"></i> Red Warning</div>
+                    {% else %}
+                        <div class="card-heading"><i class="fa-solid fa-award"></i> Congratulations!</div>
+                    {% endif %}
+                    <div class="sender">From <strong>{{ card.sender.first_name }} {{ card.sender.last_name }}</strong> (@{{ card.sender.user_id }})</div>
+                    <p class="reason">{{ card.reason }}</p>
+                    {% if card.consequences %}
+                        <div class="field-label">Consequences</div>
+                        <p class="consequences">{{ card.consequences }}</p>
+                    {% endif %}
+                    <div class="date">{{ card.created_at|date:"M j, Y · g:i A" }}</div>
+                </article>
+            {% empty %}
+                <div class="empty"><i class="fa-regular fa-envelope-open" style="font-size:30px; margin-bottom:12px;"></i><br>No cards sent to you yet.</div>
+            {% endfor %}
+        </section>
+        <section class="tab-panel" id="sent-panel" role="tabpanel" aria-labelledby="sent-tab" hidden>
+            {% for card in sent_cards %}
+                <article class="card {{ card.card_type }}">
+                    {% if card.card_type == 'red' %}
+                        <div class="card-heading"><i class="fa-solid fa-triangle-exclamation"></i> Red Warning</div>
+                    {% else %}
+                        <div class="card-heading"><i class="fa-solid fa-award"></i> Congratulations!</div>
+                    {% endif %}
+                    <div class="sender">To <strong>{{ card.recipient.first_name }} {{ card.recipient.last_name }}</strong> (@{{ card.recipient.user_id }})</div>
+                    <p class="reason">{{ card.reason }}</p>
+                    {% if card.consequences %}
+                        <div class="field-label">Consequences</div>
+                        <p class="consequences">{{ card.consequences }}</p>
+                    {% endif %}
+                    <div class="date">{{ card.created_at|date:"M j, Y · g:i A" }}</div>
+                </article>
+            {% empty %}
+                <div class="empty"><i class="fa-regular fa-paper-plane" style="font-size:30px; margin-bottom:12px;"></i><br>You have not sent any cards yet.</div>
+            {% endfor %}
+        </section>
+    </main>
+    <script>
+        function showCardTab(tab) {
+            const received = tab === 'received';
+            document.getElementById('received-panel').hidden = !received;
+            document.getElementById('sent-panel').hidden = received;
+            document.getElementById('received-tab').classList.toggle('active', received);
+            document.getElementById('sent-tab').classList.toggle('active', !received);
+            document.getElementById('received-tab').setAttribute('aria-selected', String(received));
+            document.getElementById('sent-tab').setAttribute('aria-selected', String(!received));
+        }
+    </script>
+</body>
+</html>

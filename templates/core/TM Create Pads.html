@@ -1,0 +1,242 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Create Moon Pad</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --m-green: #2ecc71; --m-blue: #00d2ff; --m-pink: #ff007f; --m-gold: #f1c40f; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'serif'; }
+        
+        body { 
+            height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+            background-color: #000; background-repeat: no-repeat !important;
+            background-size: cover !important; background-position: center !important;
+            transition: 0.6s ease;
+        }
+
+        /* 🆔 Minimalist Header with Undo Button */
+        header { 
+            height: 60px; padding: 0 20px; display: flex; justify-content: space-between; align-items: center; 
+            background: rgba(0,0,0,0.6); backdrop-filter: blur(15px); z-index: 100; 
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .user-id { color: #fff; font-weight: bold; font-size: 18px; text-shadow: 0 0 10px var(--m-blue); }
+        .header-tools { display: flex; gap: 20px; align-items: center; }
+
+        /* 🔴 Glossy Canvas Area */
+        .editor-container { flex: 1; display: flex; align-items: center; justify-content: center; padding: 25px; z-index: 10; margin-bottom: 90px; }
+        #padArea { 
+            width: 100%; color: white; font-size: 45px; text-align: center; 
+            outline: none; border: none; font-weight: 900;
+            text-shadow: 0 0 25px rgba(255,255,255,0.9); /* ✨ Text Chamak */
+            word-wrap: break-word; transition: 0.3s;
+        }
+        #padArea:empty:before { content: "Likhna shuru karein..."; color: rgba(255,255,255,0.3); }
+
+        /* 🟢 Bottom Black Panel with BG Chamak */
+        .bottom-shelf {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            background: rgba(0,0,0,1); padding: 15px 0 35px;
+            border-top: 2px solid var(--m-blue); z-index: 1000;
+            border-radius: 30px 30px 0 0; box-shadow: 0 -15px 40px rgba(0,210,255,0.4); /* ✨ BG Chamak */
+        }
+
+        /* 🔄 20+ Images Strip Logic */
+        .scroller {
+            display: none; width: 100%; padding: 12px 15px; overflow-x: auto; 
+            white-space: nowrap; scrollbar-width: none; background: rgba(255,255,255,0.03);
+        }
+        .scroller::-webkit-scrollbar { display: none; }
+        .item { 
+            display: inline-block; width: 65px; height: 65px; border-radius: 15px;
+            margin-right: 15px; border: 2px solid rgba(255,255,255,0.4); cursor: pointer;
+            background-size: cover; background-position: center; transition: 0.3s;
+        }
+        .item:active { transform: scale(0.9); }
+
+        .tool-row { display: flex; justify-content: space-around; align-items: center; margin-top: 8px; }
+        .tool-btn { color: #fff; text-align: center; cursor: pointer; flex: 1; transition: 0.2s; }
+        .tool-btn i { font-size: 24px; display: block; margin-bottom: 4px; }
+        .tool-btn span { font-size: 10px; font-weight: bold; text-transform: uppercase; }
+
+        .post-btn {
+            width: 70px; height: 70px; background: linear-gradient(45deg, var(--m-green), #fff);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            color: #000; font-size: 26px; box-shadow: 0 0 25px var(--m-green);
+            margin-top: -65px; border: 5px solid #000;
+        }
+
+        /* ✨ Advanced Text Glow Designs */
+        .neon-blue { color: #fff !important; text-shadow: 0 0 10px #fff, 0 0 30px var(--m-blue), 0 0 50px var(--m-blue) !important; }
+        .neon-pink { color: #fff !important; text-shadow: 0 0 10px #fff, 0 0 30px var(--m-pink), 0 0 50px var(--m-pink) !important; }
+        .gold-glow { color: var(--m-gold) !important; text-shadow: 0 0 25px var(--m-gold) !important; font-weight: 900 !important; }
+
+        .show { display: block !important; animation: slideUp 0.3s ease; }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    </style>
+</head>
+<body id="mainBody" style="background-image: url('https://images.unsplash.com/photo-1465146344425-f00d5f5c8f07?w=1200');">
+
+    <form id="padForm" action="{% url 'create_pad_post' %}" method="POST">
+        {% csrf_token %}
+        <header>
+            <i class="fa-solid fa-chevron-left" onclick="history.back()" style="color:white; font-size:22px;"></i>
+            <div class="user-id">{{ user.user_id }}</div>
+            <div class="header-tools">
+                <i class="fa-solid fa-arrow-rotate-left" onclick="undoStep()" title="Undo" style="color:var(--m-blue); font-size:22px;"></i>
+                <i class="fa-solid fa-rotate" onclick="fullReset()" title="Reset All" style="color:var(--m-pink); font-size:20px;"></i>
+            </div>
+        </header>
+
+        <input type="hidden" name="content" id="hiddenContent">
+        <input type="hidden" name="bg_url" id="hiddenBg">
+
+        <div class="editor-container">
+            <div id="padArea" contenteditable="true" spellcheck="false" oninput="saveStep()"></div>
+        </div>
+
+        <div class="bottom-shelf">
+            <div id="natureBox" class="scroller">
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1465146344425-f00d5f5c8f07?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1501854140801-50d01674950b?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1475275083424-b4ff81625b60?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1500622345453-73efd2f60244?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1502082553048-f009c37129b9?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1433086566086-6415f9736862?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1426604966148-73245455850e?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1505761671935-60b3a7427bad?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1532270667266-41f649b38032?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1447752875215-b2761acb3c5d?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=300');" onclick="applyBG(this)"></div>
+                <div class="item" style="background-image: url('https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=300');" onclick="applyBG(this)"></div>
+            </div>
+
+            <div id="colorBox" class="scroller">
+                <div class="item" style="background: linear-gradient(45deg, #ff007f, #7928ca);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #00d2ff, #3a7bd5);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #43e97b, #38f9d7);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #ff007f, #7928ca);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #00d2ff, #3a7bd5);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #43e97b, #38f9d7);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #ff007f, #7928ca);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #00d2ff, #3a8bd5);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(75deg, #43e97b, #3829d7);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #yf007f, #7928ca);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #00d2ff, #3a7bd5);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #4er97b, #38f9d7);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #faa07f, #7928ca);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #00a2ff, #3a7bd5);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #43397b, #38f9d7);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #ff907f, #7928ca);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #00u2ff, #3a7bd5);" onclick="applyGrad(this)"></div>
+                <div class="item" style="background: linear-gradient(45deg, #43697b, #38f9d7);" onclick="applyGrad(this)"></div>
+		   </div>
+
+            <div class="tool-row">
+                <div class="tool-btn" onclick="toggleShelf('natureBox')"><i class="fa-solid fa-mountain-sun"></i><span>Nature</span></div>
+                <div class="tool-btn" onclick="toggleShelf('colorBox')"><i class="fa-solid fa-palette"></i><span>Combo</span></div>
+                
+                <div class="post-btn" onclick="submitPad()"><i class="fa-solid fa-paper-plane"></i></div>
+
+                <div class="tool-btn" onclick="cycleStyles()"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Design</span></div>
+                <div class="tool-btn" onclick="history.back()"><i class="fa-solid fa-xmark"></i><span>Cancel</span></div>
+            </div>
+        </div>
+    </form>
+
+    <script>
+        // 🔙 Undo Logic
+        let historyStack = [""];
+        function saveStep() {
+            const currentText = document.getElementById('padArea').innerText;
+            if (currentText !== historyStack[historyStack.length - 1]) {
+                historyStack.push(currentText);
+                if (historyStack.length > 25) historyStack.shift();
+            }
+        }
+
+        function undoStep() {
+            if (historyStack.length > 1) {
+                historyStack.pop();
+                document.getElementById('padArea').innerText = historyStack[historyStack.length - 1];
+            }
+        }
+
+        function fullReset() {
+            if(confirm("Pura reset karein?")) {
+                document.getElementById('padArea').innerText = "";
+                historyStack = [""];
+                document.getElementById('mainBody').style.background = "url('https://images.unsplash.com/photo-1465146344425-f00d5f5c8f07?w=1200')";
+                document.getElementById('padArea').className = "";
+            }
+        }
+
+        // 🎨 Glow Style Cycle
+        let sIdx = 0;
+        const styles = ['', 'neon-blue', 'neon-pink', 'gold-glow'];
+        function cycleStyles() { document.getElementById('padArea').className = styles[++sIdx % styles.length]; }
+
+        function toggleShelf(id) {
+            document.querySelectorAll('.scroller').forEach(s => { if(s.id !== id) s.classList.remove('show'); });
+            document.getElementById(id).classList.toggle('show');
+        }
+
+        function applyBG(el) {
+            const body = document.getElementById('mainBody');
+            body.style.backgroundImage = el.style.backgroundImage.replace('w=300', 'w=1200');
+            // 🔴 Fix: Ensure properties stay after background change
+            body.style.backgroundRepeat = "no-repeat";
+            body.style.backgroundSize = "cover";
+            document.getElementById('hiddenBg').value = body.style.backgroundImage;
+            document.getElementById('natureBox').classList.remove('show');
+        }
+
+        function applyGrad(el) {
+            const body = document.getElementById('mainBody');
+            body.style.backgroundImage = "none";
+            body.style.background = el.style.background;
+            document.getElementById('hiddenBg').value = el.style.background;
+            document.getElementById('colorBox').classList.remove('show');
+        }
+
+      
+		function submitPad() {
+			const padArea = document.getElementById('padArea');
+			const txt = padArea.innerText.trim();
+			
+			if(!txt) {
+				alert("Kuch likhein Shubhangee! 🌙");
+				return;
+			}
+
+			// 🟢 Content set karein
+			document.getElementById('hiddenContent').value = txt;
+
+			// 🟢 Background URL set karein (Agar image hai toh URL, varna Gradient)
+			const body = document.getElementById('mainBody');
+			let bgValue = body.style.backgroundImage;
+			
+			// Agar backgroundImage 'none' hai toh gradient uthao
+			if (!bgValue || bgValue === 'none') {
+				bgValue = body.style.background;
+			}
+
+			document.getElementById('hiddenBg').value = bgValue;
+			
+			// Form submit
+			document.getElementById('padForm').submit();
+		}
+	  </script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+   <title>Orbit Resting - TM</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #000; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        
+        .status-container { text-align: center; width: 90%; max-width: 400px; }
+        .sleep-icon { font-size: 60px; color: #5FBDFF; animation: float 3s infinite ease-in-out; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        
+        .timer-box { 
+            background: rgba(255,255,255,0.05); padding: 25px; 
+            border-radius: 25px; margin: 30px 0; border: 1px solid rgba(95, 189, 255, 0.2);
+        }
+        #countdown { font-size: 24px; font-weight: bold; color: #5FBDFF; letter-spacing: 1px; }
+        
+        .btn-go { 
+            display: block; background: #fff; color: #000; text-decoration: none; 
+            padding: 18px; border-radius: 20px; font-weight: bold; font-size: 15px;
+            transition: 0.3s;
+        }
+        .btn-go:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+
+    <div class="status-container">
+        <div class="sleep-icon"><i class="fa-solid fa-bed"></i></div>
+        <h2 style="margin-top: 20px;">Your Orbit is Resting</h2>
+        <p style="color: #666; font-size: 14px; margin-top: 10px;">The Moon is aligning your data...</p>
+
+        <div class="timer-box">
+            <span id="countdown">Initialising...</span>
+        </div>
+
+       <a href="{% url 'tm_feed_area' %}" class="btn-go">
+			GO AHEAD & PROFILE <i class="fa-solid fa-arrow-right"></i>
+		</a>
+    </div>
+
+    <script>
+        // Backend se aayi hui time string ko JS date mein badlo
+        const restUntil = new Date("{{ remaining|date:'Y-m-d H:i:s' }}").getTime();
+
+        const timer = setInterval(function() {
+            const now = new Date().getTime();
+            const diff = restUntil - now;
+
+            if (diff <= 0) {
+                clearInterval(timer);
+                document.getElementById("countdown").innerHTML = "REST COMPLETED ✨";
+            } else {
+                const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const secs = Math.floor((diff % (1000 * 60)) / 1000);
+                document.getElementById("countdown").innerHTML = "WAIT TILL: " + mins + "m " + secs + "s";
+            }
+        }, 1000);
+    </script>
+</body>
+</html>

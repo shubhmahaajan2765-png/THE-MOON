@@ -1,0 +1,3996 @@
+import json
+import tempfile
+from datetime import timedelta
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.contrib.messages.storage.fallback import FallbackStorage
+from django.db.models import Q
+from django.http import Http404
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import BlockList, DPHistory, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LoginApprovalRequest, MarketOrder, MarketOrderUpdate, MemoryFolder, Message, Notification, PasswordChangeHistory, PostComment, PostLike, PostShare, PostStar, PostView, Product, ProfileCard, Report, SavedChatMessage, SavedPost, SearchHistory, Story, StoryMemory, StoryView, UserPost, UserProfile, VoiceNote, follower_following
+from .views import (
+    add_comment_view,
+    add_story_comment,
+    add_story_to_yours,
+    add_video_comment,
+    account_security_view,
+    api_send_profile_link,
+    achievement_view,
+    delete_post,
+    block_user_view,
+    dp_storage_view,
+    edit_profile,
+    fetch_video_comments,
+    give_star_view,
+    get_sticker_frames,
+    group_chat_view,
+    hide_personal_chat,
+    get_mention_back_users_from_viewed_stories,
+    get_memory_stories,
+    get_story_viewers,
+    information_permissions_view,
+    merge_mention_back_users,
+    my_market_view,
+    my_orders_view,
+    market_order_action,
+    market_view,
+    make_reel_view,
+    _normalize_story_mentions,
+    _can_message_user,
+    hash_password,
+    notify_view,
+    personal_chat,
+    personal_chat_setting_view,
+    personal_chat_seen_status,
+    personal_details,
+    place_order,
+    post_reel_view,
+    report_list_view,
+    r_g_card,
+    send_story_message,
+    post_star_details,
+    post_likes_view,
+    privacy_view,
+    profile_view,
+    reset_password_request_view,
+    _can_access_owner_setting,
+    protected_story_media,
+    record_story_view,
+    save_final_post,
+    save_post_to_gallery,
+    save_story_to_gallery,
+    save_to_memories,
+    delete_memory,
+    device_waiting_view,
+    duplicate_personal_chat_message,
+    edit_personal_chat_message,
+    login_approval_status,
+    login_approval_view,
+    live_search,
+    share_post_direct,
+    show_user_posts,
+    tm_feed_area_view,
+    toggle_block,
+    toggle_block_user,
+    submit_report,
+    send_profile_card,
+    upload_media,
+    upload_voice,
+    sync_saved_accounts_view,
+    toggle_save_chat_message,
+    unhide_personal_chat,
+    unblock_user_api,
+    update_password,
+    update_userid,
+    talk_view,
+    two_factor_verify_view,
+    toggle_like_view,
+    toggle_saved_post,
+    toggle_video_like,
+    toggle_follow_view,
+    unsent_message_view,
+    save_voice_note,
+    voice_search_view,
+    view_stories,
+    watch_view,
+    upload_story,
+    your_activity_view,
+)
+
+
+class PasswordResetTests(SimpleTestCase):
+    def setUp(self):
+        self.user = SimpleNamespace(
+            pk='profile-id',
+            user_id='current-id',
+            former_user_ids=['previous-id'],
+            email_address='',
+            email='',
+            phone_number='+14155552671',
+            phone='',
+            reset_password_token='',
+            otp_created_at=None,
+            password=hash_password('old-password'),
+            save=Mock(),
+        )
+
+    def _post_reset(self, action, session=None, **data):
+        request = RequestFactory().post(
+            '/',
+            data=json.dumps({'action': action, 'user_id': 'current-id', **data}),
+            content_type='application/json',
+        )
+        request.session = session if session is not None else {}
+        return reset_password_request_view(request)
+
+    def test_check_id_resolves_previous_id_case_insensitively(self):
+        request = RequestFactory().post(
+            '/',
+            data=json.dumps({'action': 'check_id', 'user_id': ' PREVIOUS-ID '}),
+            content_type='application/json',
+        )
+        request.session = {}
+        with (
+            patch('core.views.UserProfile.objects.filter') as filter_users,
+            patch('core.views.UserProfile.objects.all', return_value=[self.user]),
+        ):
+            filter_users.return_value.first.return_value = None
+            response = reset_password_request_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content)['method'], 'sms')
+
+    def test_check_id_explains_when_matching_account_has_no_recovery_contact(self):
+        self.user.phone_number = ''
+        request = RequestFactory().post(
+            '/',
+            data=json.dumps({'action': 'check_id', 'user_id': 'current-id'}),
+            content_type='application/json',
+        )
+        request.session = {}
+        with patch('core.views.UserProfile.objects.filter') as filter_users:
+            filter_users.return_value.first.return_value = self.user
+            response = reset_password_request_view(request)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            json.loads(response.content)['message'],
+            'Account found, but no recovery email or phone is saved. Contact support.',
+        )
+
+    def test_edit_profile_does_not_clear_legacy_recovery_contacts(self):
+        profile = SimpleNamespace(
+            pk='profile-id',
+            user_id='legacy-id',
+            first_name='Reset',
+            last_name='User',
+            user_expectation='',
+            location='',
+            birthday=None,
+            website_link='',
+            social_handle='',
+            email='',
+            email_address='reset@example.com',
+            phone='',
+            phone_number='+14155552671',
+            other_info='',
+            profile_picture=None,
+            profile_pic=None,
+            save=Mock(),
+        )
+        request = RequestFactory().post(
+            '/edit_profile/',
+            {'user_id': 'legacy-id', 'email': '', 'phone': ''},
+        )
+        request.session = {'user_id': 'legacy-id'}
+        with (
+            patch('core.views.UserProfile.objects.get', return_value=profile),
+            patch('core.views.UserProfile.objects.exclude') as exclude_users,
+        ):
+            exclude_users.return_value.filter.return_value.exists.return_value = False
+            response = edit_profile(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(profile.email, 'reset@example.com')
+        self.assertEqual(profile.email_address, 'reset@example.com')
+        self.assertEqual(profile.phone, '+14155552671')
+        self.assertEqual(profile.phone_number, '+14155552671')
+
+    @override_settings(
+        EMAIL_HOST_USER='',
+        EMAIL_HOST_PASSWORD='',
+        DEFAULT_FROM_EMAIL='',
+    )
+    @patch('core.views.send_mail')
+    def test_email_otp_reports_missing_smtp_configuration(self, send_mail_mock):
+        self.user.email_address = 'reset@example.com'
+        with patch('core.views.UserProfile.objects.filter') as filter_users:
+            filter_users.return_value.first.return_value = self.user
+            response = self._post_reset('send_otp', method='email')
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            json.loads(response.content)['message'],
+            'Email recovery is not configured. Contact support.',
+        )
+        send_mail_mock.assert_not_called()
+
+    @override_settings(
+        TWILIO_ACCOUNT_SID='test-account',
+        TWILIO_AUTH_TOKEN='test-token',
+        TWILIO_PHONE_NUMBER=' +1 500 555-0006 ',
+    )
+    @patch('core.views.Client')
+    def test_sms_otp_uses_configured_twilio_and_saves_code_after_send(self, twilio_client):
+        with patch('core.views.UserProfile.objects.filter') as filter_users:
+            filter_users.return_value.first.return_value = self.user
+            response = self._post_reset('send_otp', method='sms')
+
+        self.assertEqual(response.status_code, 200)
+        twilio_client.return_value.messages.create.assert_called_once()
+        message = twilio_client.return_value.messages.create.call_args.kwargs
+        self.assertEqual(message['from_'], '+15005550006')
+        self.assertEqual(message['to'], '+14155552671')
+        self.assertRegex(self.user.reset_password_token, r'^\d{6}$')
+
+    @override_settings(
+        TWILIO_ACCOUNT_SID='test-account',
+        TWILIO_AUTH_TOKEN='test-token',
+        TWILIO_PHONE_NUMBER='+15005550006',
+    )
+    @patch('core.views.Client')
+    def test_sms_otp_explains_trial_template_restriction(self, twilio_client):
+        error = RuntimeError('test delivery failure')
+        error.code = 572006
+        error.status = 400
+        twilio_client.return_value.messages.create.side_effect = error
+        with patch('core.views.UserProfile.objects.filter') as filter_users:
+            filter_users.return_value.first.return_value = self.user
+            response = self._post_reset('send_otp', method='sms')
+
+        self.assertEqual(response.status_code, 502)
+        body = json.loads(response.content)
+        self.assertEqual(body['twilio_error_code'], 572006)
+        self.assertIn('cannot send custom OTP text', body['message'])
+        self.assertEqual(self.user.reset_password_token, '')
+
+    def test_password_reset_requires_verified_otp(self):
+        with patch('core.views.UserProfile.objects.filter') as filter_users:
+            filter_users.return_value.first.return_value = self.user
+            response = self._post_reset('reset_now', new_password='new-password')
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.user.password, hash_password('old-password'))
+
+    def test_verified_otp_allows_reset_once(self):
+        self.user.reset_password_token = '123456'
+        self.user.otp_created_at = timezone.now()
+        session = {}
+        with (
+            patch('core.views.UserProfile.objects.filter') as filter_users,
+            patch('core.views.PasswordChangeHistory.objects.create'),
+        ):
+            filter_users.return_value.first.return_value = self.user
+            verify_response = self._post_reset('verify_otp', session=session, otp='123456')
+            reset_response = self._post_reset(
+                'reset_now',
+                session=session,
+                new_password='new-password',
+            )
+
+        self.assertEqual(verify_response.status_code, 200)
+        self.assertEqual(reset_response.status_code, 200)
+        self.assertEqual(self.user.password, hash_password('new-password'))
+        self.assertEqual(self.user.reset_password_token, '')
+        self.assertNotIn('password_reset_verified_user_id', session)
+
+
+class AnimatedStickerFrameTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def _animated_image(self, image_format):
+        from io import BytesIO
+        from PIL import Image
+
+        first = Image.new('RGB', (12, 12), 'red')
+        second = Image.new('RGB', (12, 12), 'blue')
+        output = BytesIO()
+        first.save(
+            output,
+            format=image_format,
+            save_all=True,
+            append_images=[second],
+            duration=[80, 120],
+            loop=0,
+        )
+        return output.getvalue()
+
+    def test_sticker_endpoint_returns_frames_for_saved_and_uploaded_animations(self):
+        import os
+        from base64 import b64decode
+        from io import BytesIO
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as base_dir:
+            with override_settings(BASE_DIR=base_dir):
+                for extension, image_format, category, content_type in (
+                    ('gif', 'GIF', 'gif', 'image/gif'),
+                    ('webp', 'WEBP', 'emoji', 'image/webp'),
+                ):
+                    sticker_dir = os.path.join(base_dir, 'static', 'stickers', category)
+                    os.makedirs(sticker_dir)
+                    image_data = self._animated_image(image_format)
+                    with open(
+                        os.path.join(sticker_dir, f'loop.{extension}'),
+                        'wb',
+                    ) as sticker_file:
+                        sticker_file.write(image_data)
+
+                    saved_response = get_sticker_frames(self.factory.get(
+                        '/get-sticker-frames/',
+                        {'cat': category, 'name': f'loop.{extension}'},
+                    ))
+                    uploaded_response = get_sticker_frames(self.factory.post(
+                        '/get-sticker-frames/',
+                        {'sticker_file': SimpleUploadedFile(
+                            f'local.{extension}',
+                            image_data,
+                            content_type=content_type,
+                        )},
+                    ))
+
+                    for response in (saved_response, uploaded_response):
+                        self.assertEqual(response.status_code, 200)
+                        frames = json.loads(response.content)['frames']
+                        self.assertEqual(len(frames), 2)
+                        self.assertTrue(all(
+                            frame['image'].startswith('data:image/png;base64,')
+                            for frame in frames
+                        ))
+                        decoded_frames = [
+                            Image.open(BytesIO(b64decode(frame['image'].split(',', 1)[1])))
+                            for frame in frames
+                        ]
+                        self.assertNotEqual(
+                            decoded_frames[0].convert('RGB').getpixel((0, 0)),
+                            decoded_frames[1].convert('RGB').getpixel((0, 0)),
+                        )
+                    self.assertTrue(all(
+                        frame['duration'] > 0
+                        for frame in json.loads(saved_response.content)['frames']
+                    ))
+
+    def test_sticker_endpoint_rejects_unsafe_paths_and_non_animated_images(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as base_dir:
+            sticker_dir = os.path.join(base_dir, 'static', 'stickers', 'gif')
+            os.makedirs(sticker_dir)
+            from PIL import Image
+            Image.new('RGB', (12, 12), 'red').save(
+                os.path.join(sticker_dir, 'still.gif'),
+                format='GIF',
+            )
+            with override_settings(BASE_DIR=base_dir):
+                unsafe_response = get_sticker_frames(self.factory.get(
+                    '/get-sticker-frames/',
+                    {'cat': 'gif', 'name': '..\\outside.gif'},
+                ))
+                still_response = get_sticker_frames(self.factory.get(
+                    '/get-sticker-frames/',
+                    {'cat': 'gif', 'name': 'still.gif'},
+                ))
+
+        self.assertEqual(unsafe_response.status_code, 404)
+        self.assertEqual(still_response.status_code, 400)
+
+
+class DeletePostEndpointTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.url = reverse('delete_post')
+
+    def _post_request(self, post_id, user_id='author'):
+        request = self.factory.post(
+            self.url,
+            data=json.dumps({'post_id': post_id}),
+            content_type='application/json',
+        )
+        request.session = {}
+        if user_id:
+            request.session['user_id'] = user_id
+        return request
+
+    def test_delete_post_uses_authenticated_author_and_deletes_post(self):
+        post_id = '0123456789abcdef01234567'
+        post = Mock()
+        with patch.object(UserPost.objects, 'get', return_value=post) as get_post:
+            response = delete_post(self._post_request(post_id))
+
+        self.assertEqual(response.status_code, 200)
+        get_post.assert_called_once()
+        self.assertEqual(
+            get_post.call_args.kwargs['author__user_id'],
+            'author',
+        )
+        post.delete.assert_called_once()
+
+    def test_delete_post_rejects_anonymous_and_invalid_requests(self):
+        anonymous_response = delete_post(
+            self._post_request('0123456789abcdef01234567', user_id=None),
+        )
+        invalid_id_response = delete_post(self._post_request('not-an-object-id'))
+
+        self.assertEqual(anonymous_response.status_code, 401)
+        self.assertEqual(invalid_id_response.status_code, 400)
+
+
+class PrivacyAccessTests(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.viewer = self._create_user('viewer')
+        self.owner = self._create_user('owner')
+
+    def _create_user(self, user_id):
+        return UserProfile.objects.create(
+            first_name=user_id.title(),
+            last_name='User',
+            user_id=user_id,
+            password='test',
+            contact_method='email',
+            gender='other',
+            address_line_1='x',
+            city='y',
+            zip_code='00000',
+            country='z',
+        )
+
+    def test_privacy_audience_choices_are_enforced(self):
+        self.owner.who_can_story = 'no_one'
+        self.owner.save()
+        self.assertFalse(
+            _can_access_owner_setting(self.viewer, self.owner, 'who_can_story'),
+        )
+
+        self.owner.who_can_story = 'all_over'
+        self.owner.save()
+        self.assertTrue(
+            _can_access_owner_setting(self.viewer, self.owner, 'who_can_story'),
+        )
+        self.owner.who_can_story = 'trackers'
+        self.owner.save()
+        self.assertFalse(
+            _can_access_owner_setting(self.viewer, self.owner, 'who_can_story'),
+        )
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        self.assertTrue(
+            _can_access_owner_setting(self.viewer, self.owner, 'who_can_story'),
+        )
+
+    def test_message_audience_choices_use_owners_following_list(self):
+        self.owner.who_can_message = 'no_one'
+        self.owner.save()
+        self.assertFalse(_can_message_user(self.viewer, self.owner))
+
+        self.owner.who_can_message = 'all_over'
+        self.owner.is_private = True
+        self.owner.save()
+        self.assertTrue(_can_message_user(self.viewer, self.owner))
+
+        self.owner.who_can_message = 'trackers'
+        self.owner.save()
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        self.assertFalse(_can_message_user(self.viewer, self.owner))
+        follower_following.objects.create(
+            follower_id=self.owner.user_id,
+            following_id=self.viewer.user_id,
+        )
+        self.assertTrue(_can_message_user(self.viewer, self.owner))
+
+        BlockList.objects.create(blocker=self.owner, blocked=self.viewer)
+        self.assertFalse(_can_message_user(self.viewer, self.owner))
+
+    def test_privacy_page_saves_and_displays_who_can_message(self):
+        save_request = self.factory.post(
+            reverse('privacy'),
+            {'who_can_message': 'trackers'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        save_request.session = {'user_id': self.owner.user_id}
+
+        save_response = privacy_view(save_request)
+        self.owner.refresh_from_db()
+        page_request = self.factory.get(reverse('privacy'))
+        page_request.session = {'user_id': self.owner.user_id}
+        page_response = privacy_view(page_request)
+
+        self.assertEqual(save_response.status_code, 200)
+        self.assertEqual(self.owner.who_can_message, 'trackers')
+        self.assertContains(page_response, 'Who can message you?')
+        self.assertContains(page_response, 'People in your following list')
+
+    def test_personal_chat_rejects_messages_when_recipient_selects_nobody(self):
+        self.owner.who_can_message = 'no_one'
+        self.owner.save()
+        request = self.factory.post(
+            reverse('personal_chat', args=[self.owner.user_id]),
+            {'message': 'Please let me message you'},
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = personal_chat(request, self.owner.user_id)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Message.objects.filter(sender=self.viewer, receiver=self.owner).exists())
+        page_request = self.factory.get(
+            reverse('personal_chat', args=[self.owner.user_id]),
+        )
+        page_request.session = {'user_id': self.viewer.user_id}
+        page_response = personal_chat(page_request, self.owner.user_id)
+        self.assertContains(page_response, 'Messaging unavailable by this user')
+        self.assertNotContains(page_response, 'id="chatForm"')
+
+    def test_chat_media_and_voice_endpoints_enforce_message_privacy(self):
+        self.owner.who_can_message = 'no_one'
+        self.owner.save()
+        media_request = self.factory.post(
+            '/upload-media/',
+            {
+                'receiver_id': self.owner.user_id,
+                'post_media': SimpleUploadedFile('blocked.jpg', b'image'),
+            },
+        )
+        media_request.session = {'user_id': self.viewer.user_id}
+        media_response = upload_media(media_request)
+
+        voice_request = self.factory.post(
+            reverse('upload_voice'),
+            {
+                'receiver_id': self.owner.user_id,
+                'voice_note': SimpleUploadedFile('blocked.webm', b'audio', content_type='audio/webm'),
+            },
+        )
+        voice_request.session = {'user_id': self.viewer.user_id}
+        voice_response = upload_voice(voice_request)
+
+        self.assertEqual(media_response.status_code, 403)
+        self.assertEqual(voice_response.status_code, 403)
+        self.assertFalse(Message.objects.filter(sender=self.viewer, receiver=self.owner).exists())
+
+    def test_profile_and_post_shares_respect_message_privacy(self):
+        self.owner.who_can_message = 'no_one'
+        self.owner.save()
+        post = UserPost.objects.create(author=self.viewer, post_caption='A shareable post')
+
+        profile_share_request = self.factory.post(
+            reverse('api_send_link'),
+            data=json.dumps({
+                'receiver_id': self.owner.user_id,
+                'link': f'/tm_profile/{self.viewer.user_id}/',
+            }),
+            content_type='application/json',
+        )
+        profile_share_request.session = {'user_id': self.viewer.user_id}
+        profile_share_response = api_send_profile_link(profile_share_request)
+
+        post_share_request = self.factory.post(
+            reverse('share_post'),
+            data=json.dumps({
+                'receiver_id': self.owner.user_id,
+                'post_id': str(post.id),
+            }),
+            content_type='application/json',
+        )
+        post_share_request.session = {'user_id': self.viewer.user_id}
+        post_share_response = share_post_direct(post_share_request)
+
+        self.assertEqual(profile_share_response.status_code, 403)
+        self.assertEqual(post_share_response.status_code, 403)
+        self.assertFalse(Message.objects.filter(sender=self.viewer, receiver=self.owner).exists())
+
+    def test_feed_post_can_be_saved_and_unsaved_in_your_activity(self):
+        post = UserPost.objects.create(author=self.owner, post_caption='Save this post')
+        save_request = self.factory.post(
+            reverse('toggle_saved_post'),
+            data=json.dumps({'post_id': str(post.id)}),
+            content_type='application/json',
+        )
+        save_request.session = {'user_id': self.viewer.user_id}
+
+        save_response = toggle_saved_post(save_request)
+
+        self.assertEqual(save_response.status_code, 200)
+        self.assertEqual(json.loads(save_response.content)['is_saved'], True)
+        self.assertTrue(SavedPost.objects.filter(user=self.viewer, post=post).exists())
+        share_recipient = self._create_user('share-recipient')
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=share_recipient.user_id,
+        )
+
+        feed_request = self.factory.get(
+            reverse('tm_feed_area'),
+            {'post_id': str(post.id)},
+        )
+        feed_request.session = {'user_id': self.viewer.user_id}
+        feed_response = tm_feed_area_view(feed_request)
+        self.assertContains(feed_response, f'id="save-post-{post.id}"')
+        self.assertContains(feed_response, 'aria-pressed="true"')
+
+        activity_request = self.factory.get(reverse('y_activity'))
+        activity_request.session = {'user_id': self.viewer.user_id}
+        activity_response = your_activity_view(activity_request)
+        self.assertContains(activity_response, "Saved @owner's post")
+        self.assertContains(
+            activity_response,
+            f"{reverse('show_user_posts', args=[self.owner.user_id])}?post_id={post.id}",
+        )
+
+        UserPost.objects.create(author=self.viewer, post_caption='Another feed post')
+        selected_feed_request = self.factory.get(
+            reverse('tm_feed_area'),
+            {'post_id': str(post.id)},
+        )
+        selected_feed_request.session = {'user_id': self.viewer.user_id}
+        selected_feed_response = tm_feed_area_view(selected_feed_request)
+        selected_post_position = selected_feed_response.content.index(b'Save this post')
+        other_post_position = selected_feed_response.content.index(b'Another feed post')
+        self.assertLess(selected_post_position, other_post_position)
+        self.assertContains(
+            selected_feed_response,
+            f'id="feed-post-{post.id}"',
+        )
+        self.assertContains(
+            selected_feed_response,
+            f'data-post-id="{post.id}"',
+        )
+        self.assertContains(
+            selected_feed_response,
+            f"onclick=\"sendDirectShare(this, '{share_recipient.user_id}')\"",
+        )
+
+        share_request = self.factory.post(
+            reverse('share_post'),
+            data=json.dumps({
+                'post_id': str(post.id),
+                'receiver_id': share_recipient.user_id,
+            }),
+            content_type='application/json',
+        )
+        share_request.session = {'user_id': self.viewer.user_id}
+        share_response = share_post_direct(share_request)
+        self.assertEqual(share_response.status_code, 200)
+        self.assertTrue(PostShare.objects.filter(
+            post=post,
+            shared_by=self.viewer,
+            shared_to=share_recipient,
+        ).exists())
+        self.assertTrue(Message.objects.filter(
+            sender=self.viewer,
+            receiver=share_recipient,
+            body=f'moon-post:{post.id}',
+        ).exists())
+
+        unsave_request = self.factory.post(
+            reverse('toggle_saved_post'),
+            data=json.dumps({'post_id': str(post.id)}),
+            content_type='application/json',
+        )
+        unsave_request.session = {'user_id': self.viewer.user_id}
+        unsave_response = toggle_saved_post(unsave_request)
+
+        self.assertEqual(unsave_response.status_code, 200)
+        self.assertEqual(json.loads(unsave_response.content)['is_saved'], False)
+        self.assertFalse(SavedPost.objects.filter(user=self.viewer, post=post).exists())
+
+    def test_feed_post_author_avatar_links_to_that_authors_profile(self):
+        UserPost.objects.create(author=self.owner, post_caption='Author profile link')
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        request = self.factory.get(reverse('tm_feed_area'))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = tm_feed_area_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f"onclick=\"location.href='{reverse('tm_profile', args=[self.owner.user_id])}'\"",
+        )
+        self.assertNotContains(
+            response,
+            f"onclick=\"location.href='/tm_profile/?u_id={self.owner.user_id}'\"",
+        )
+
+    def test_post_cannot_be_saved_when_viewer_cannot_read_it(self):
+        self.owner.who_can_read = 'no_one'
+        self.owner.save()
+        post = UserPost.objects.create(author=self.owner)
+        request = self.factory.post(
+            reverse('toggle_saved_post'),
+            data=json.dumps({'post_id': str(post.id)}),
+            content_type='application/json',
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = toggle_saved_post(request)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(SavedPost.objects.filter(user=self.viewer, post=post).exists())
+
+    def test_selected_user_post_link_opens_at_selected_post_and_keeps_neighbors_scrollable(self):
+        selected_post = UserPost.objects.create(
+            author=self.owner,
+            post_caption='Selected activity post',
+        )
+        UserPost.objects.create(
+            author=self.owner,
+            post_caption='Another post by this user',
+        )
+        request = self.factory.get(
+            reverse('show_user_posts', args=[self.owner.user_id]),
+            {'post_id': str(selected_post.id)},
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = show_user_posts(request, self.owner.user_id)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Selected activity post')
+        self.assertContains(response, 'Another post by this user')
+        self.assertContains(response, f"const selectedPostId = '{selected_post.id}'")
+        self.assertContains(response, "scrollIntoView({ behavior: 'smooth', block: 'start' })")
+        self.assertContains(response, '@keyframes heartLikePop')
+        self.assertContains(response, '@keyframes heartUnlikePop')
+        self.assertContains(response, 'createBalloonRain(mediaArea)')
+
+    def test_show_post_share_button_shares_inside_moon_orbit(self):
+        post = UserPost.objects.create(author=self.owner)
+        request = self.factory.get(reverse('show_user_posts', args=[self.owner.user_id]))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = show_user_posts(request, self.owner.user_id)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f"aria-label=\"Share within Moon Orbit\" onclick=\"openSheet('share-{post.id}')\"",
+        )
+        self.assertContains(response, 'Share within Moon Orbit')
+        self.assertNotContains(response, 'Choose an app')
+
+    def test_unknown_selected_user_post_does_not_show_another_post(self):
+        UserPost.objects.create(
+            author=self.owner,
+            post_caption='Different post',
+        )
+        request = self.factory.get(
+            reverse('show_user_posts', args=[self.owner.user_id]),
+            {'post_id': 'a' * 24},
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        with self.assertRaises(Http404):
+            show_user_posts(request, self.owner.user_id)
+
+    def test_profile_pick_a_chat_links_to_viewed_users_personal_chat(self):
+        request = self.factory.get(reverse('tm_profile', args=[self.owner.user_id]))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = profile_view(request, self.owner.user_id)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            reverse('personal_chat', args=[self.owner.user_id]),
+        )
+
+    def test_profile_hides_pick_a_chat_until_allowed_or_a_chat_exists(self):
+        self.owner.who_can_message = 'no_one'
+        self.owner.save()
+        request = self.factory.get(reverse('tm_profile', args=[self.owner.user_id]))
+        request.session = {'user_id': self.viewer.user_id}
+
+        first_visit_response = profile_view(request, self.owner.user_id)
+
+        self.assertEqual(first_visit_response.status_code, 200)
+        self.assertNotContains(first_visit_response, 'Pick a Chat')
+
+        Message.objects.create(
+            sender=self.viewer,
+            receiver=self.owner,
+            body='An older conversation',
+        )
+        existing_chat_response = profile_view(request, self.owner.user_id)
+
+        self.assertEqual(existing_chat_response.status_code, 200)
+        self.assertContains(existing_chat_response, 'Pick a Chat')
+
+    def test_profile_shows_pick_a_chat_when_recipient_allows_new_messages(self):
+        self.owner.who_can_message = 'all_over'
+        self.owner.save()
+        request = self.factory.get(reverse('tm_profile', args=[self.owner.user_id]))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = profile_view(request, self.owner.user_id)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Pick a Chat')
+
+    def test_meet_me_is_hidden_for_visitors_without_platform_link(self):
+        request = self.factory.get(reverse('tm_profile', args=[self.owner.user_id]))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = profile_view(request, self.owner.user_id)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Meet Me At')
+
+    def test_meet_me_shows_for_visitors_when_profile_has_platform_link(self):
+        self.owner.website_link = 'https://example.com/my-platform'
+        self.owner.save()
+        request = self.factory.get(reverse('tm_profile', args=[self.owner.user_id]))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = profile_view(request, self.owner.user_id)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Meet Me At')
+        self.assertContains(response, 'https://example.com/my-platform')
+
+    def test_own_meet_me_keeps_add_link_prompt_when_link_is_missing(self):
+        request = self.factory.get(reverse('my_profile'))
+        request.session = {'user_id': self.owner.user_id}
+
+        response = profile_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Meet Me At')
+        self.assertContains(response, 'Touch to add link')
+
+    def test_private_and_blocked_accounts_restrict_everyone_choice(self):
+        self.owner.is_private = True
+        self.owner.who_can_read = 'all_over'
+        self.owner.save()
+        self.assertFalse(
+            _can_access_owner_setting(self.viewer, self.owner, 'who_can_read'),
+        )
+
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        self.assertFalse(
+            _can_access_owner_setting(self.viewer, self.owner, 'who_can_read'),
+        )
+        follower_following.objects.create(
+            follower_id=self.owner.user_id,
+            following_id=self.viewer.user_id,
+        )
+        self.assertTrue(
+            _can_access_owner_setting(self.viewer, self.owner, 'who_can_read'),
+        )
+        self.owner.blocked_users.add(self.viewer)
+        self.assertFalse(
+            _can_access_owner_setting(self.viewer, self.owner, 'who_can_read'),
+        )
+
+    def test_account_center_personal_details_are_read_only(self):
+        request = self.factory.post(
+            reverse('personal_details'),
+            {
+                'first_name': 'Updated',
+                'last_name': 'Profile',
+                'user_id': 'owner-updated',
+                'gender': 'other',
+                'email': 'updated@example.com',
+                'phone': '5551234',
+                'contact_method': 'email',
+                'dob': '1995-04-03',
+                'user_expectation': 'Updated bio',
+                'address_line_1': '12 Moon Road',
+                'city': 'Luna',
+                'zip_code': '12345',
+                'country': 'Moonland',
+                'location': 'North side',
+                'website_link': 'https://example.com',
+                'social_handle': '@updated',
+                'other_info': 'Additional details',
+            },
+        )
+        request.session = {'user_id': self.owner.user_id}
+
+        response = personal_details(request)
+
+        self.owner.refresh_from_db()
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(self.owner.user_id, 'owner')
+        self.assertEqual(request.session['user_id'], 'owner')
+        self.assertEqual(self.owner.first_name, 'Owner')
+        self.assertIsNone(self.owner.email_address)
+        self.assertIsNone(self.owner.phone_number)
+        self.assertIsNone(self.owner.dob)
+        self.assertEqual(self.owner.address_line_1, 'x')
+        self.assertIsNone(self.owner.website_link)
+        self.assertEqual(self.owner.private_personal_details, {})
+
+    def test_account_center_personal_details_rejects_all_post_updates(self):
+        request = self.factory.post(
+            reverse('personal_details'),
+            {
+                'first_name': 'Should Not Save',
+                'last_name': 'User',
+                'user_id': 'owner',
+                'email': 'not-an-email',
+                'website_link': '',
+                'dob': '',
+            },
+        )
+        request.session = {'user_id': self.owner.user_id}
+
+        response = personal_details(request)
+
+        self.owner.refresh_from_db()
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(self.owner.first_name, 'Owner')
+        self.assertEqual(self.owner.private_personal_details, {})
+
+    def test_personal_details_get_shows_only_filled_values_as_read_only(self):
+        self.owner.email_address = 'owner@example.com'
+        self.owner.phone_number = '5559876'
+        self.owner.dob = timezone.datetime(1994, 2, 3).date()
+        self.owner.city = 'Luna City'
+        self.owner.save()
+        request = self.factory.get(reverse('personal_details'))
+        request.session = {'user_id': self.owner.user_id}
+
+        response = personal_details(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'owner@example.com')
+        self.assertContains(response, '5559876')
+        self.assertContains(response, '1994-02-03')
+        self.assertContains(response, 'Luna City')
+        self.assertContains(response, '@owner')
+        self.assertNotContains(response, 'name="user_id"')
+        self.assertNotContains(response, '<input')
+        self.assertNotContains(response, '<textarea')
+        self.assertNotContains(response, 'Update details')
+
+    def test_personal_details_hides_empty_fields(self):
+        self.owner.contact_method = ''
+        self.owner.zip_code = ''
+        self.owner.website_link = ''
+        self.owner.save()
+        request = self.factory.get(reverse('personal_details'))
+        request.session = {'user_id': self.owner.user_id}
+
+        response = personal_details(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '@owner')
+        self.assertNotContains(response, 'Preferred contact method')
+        self.assertNotContains(response, 'ZIP / postal code')
+        self.assertNotContains(response, 'Website')
+
+    def test_password_security_page_never_displays_password_or_answer(self):
+        self.owner.password = 'stored-password-hash'
+        self.owner.security_question = 'What is your favorite moon?'
+        self.owner.security_answer = 'secret-answer'
+        self.owner.two_factor_auth = True
+        self.owner.save()
+        PasswordChangeHistory.objects.create(user=self.owner)
+        request = self.factory.get(reverse('security_orbit'))
+        request.session = {'user_id': self.owner.user_id}
+
+        response = account_security_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'A password is set')
+        self.assertContains(response, 'What is your favorite moon?')
+        self.assertContains(response, 'Enabled')
+        self.assertContains(response, 'Previous password changes')
+        self.assertContains(response, 'Password changed on')
+        self.assertNotContains(response, 'stored-password-hash')
+        self.assertNotContains(response, 'secret-answer')
+
+    def test_information_permissions_shows_saved_choices_and_only_own_login_devices(self):
+        self.owner.who_can_story = 'trackers'
+        self.owner.who_can_comment = 'no_one'
+        self.owner.custom_selected_users = [self.viewer.user_id]
+        self.owner.save()
+        own_device = LoginApprovalRequest.objects.create(
+            user=self.owner,
+            device_info='Android phone browser',
+            status='approved',
+            expires_at=timezone.now() + timedelta(minutes=10),
+            responded_at=timezone.now(),
+        )
+        LoginApprovalRequest.objects.create(
+            user=self.viewer,
+            device_info='Other account private device',
+            status='approved',
+            expires_at=timezone.now() + timedelta(minutes=10),
+        )
+        request = self.factory.get(reverse('your_info'))
+        request.session = {'user_id': self.owner.user_id}
+
+        response = information_permissions_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Followers')
+        self.assertContains(response, 'Nobody')
+        self.assertContains(response, f'@{self.viewer.user_id}')
+        self.assertContains(response, 'Android phone browser')
+        self.assertContains(response, 'approved')
+        self.assertContains(response, 'Not recorded')
+        self.assertNotContains(response, 'Other account private device')
+
+    def test_information_permissions_requires_signed_in_user(self):
+        request = self.factory.get(reverse('your_info'))
+        request.session = {}
+
+        response = information_permissions_view(request)
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_private_posts_require_mutual_tracking(self):
+        self.owner.is_private = True
+        self.owner.save()
+        post = UserPost.objects.create(
+            author=self.owner,
+            post_caption='Private post content',
+        )
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        request = self.factory.get(
+            reverse('show_user_posts', args=[self.owner.user_id]),
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        one_way_response = show_user_posts(request, self.owner.user_id)
+        follower_following.objects.create(
+            follower_id=self.owner.user_id,
+            following_id=self.viewer.user_id,
+        )
+        mutual_response = show_user_posts(request, self.owner.user_id)
+
+        self.assertEqual(one_way_response.status_code, 302)
+        self.assertEqual(mutual_response.status_code, 200)
+        self.assertContains(mutual_response, post.post_caption)
+
+    def test_edit_profile_updates_saved_account_identity_and_references(self):
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        notification = Notification.objects.create(
+            user_id=self.viewer.user_id,
+            sender_id=self.owner.user_id,
+            display_id=self.owner.user_id,
+            notification_type='FOLLOW_ALERT',
+            message='@owner started following you!',
+        )
+        story = Story.objects.create(
+            author=self.owner,
+            story_media=SimpleUploadedFile('renamed-user-story.jpg', b'story'),
+            media_type='image',
+            mentions=[self.owner.user_id],
+        )
+        StoryView.objects.create(story=story, viewer_id=self.owner.user_id)
+        search = SearchHistory.objects.create(
+            user=self.viewer,
+            searched_user_id=self.owner.user_id,
+        )
+        request = self.factory.post(
+            reverse('edit_profile'),
+            {
+                'user_id': 'owner-renamed',
+                'first_name': 'Updated',
+                'bio': 'Updated bio',
+            },
+        )
+        request.session = {'user_id': self.owner.user_id}
+
+        response = edit_profile(request)
+
+        self.owner.refresh_from_db()
+        notification.refresh_from_db()
+        story.refresh_from_db()
+        search.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        result = json.loads(response.content)
+        self.assertEqual(result['old_user_id'], 'owner')
+        self.assertEqual(result['user_id'], 'owner-renamed')
+        self.assertEqual(request.session['user_id'], 'owner-renamed')
+        self.assertEqual(self.owner.first_name, 'Updated')
+        self.assertTrue(follower_following.objects.filter(
+            follower_id=self.viewer.user_id,
+            following_id='owner-renamed',
+        ).exists())
+        self.assertEqual(notification.sender_id, 'owner-renamed')
+        self.assertEqual(notification.display_id, 'owner-renamed')
+        self.assertIn('owner-renamed', notification.message)
+        self.assertIn('owner', self.owner.former_user_ids)
+        self.assertEqual(json.loads(response.content)['full_name'], 'Updated User')
+        self.assertEqual(story.mentions, ['owner-renamed'])
+        self.assertTrue(StoryView.objects.filter(
+            story=story,
+            viewer_id='owner-renamed',
+        ).exists())
+        self.assertEqual(search.searched_user_id, 'owner-renamed')
+        search_request = self.factory.get(
+            reverse('live_search'),
+            {'q': 'owner-renamed'},
+        )
+        search_request.session = {'user_id': self.viewer.user_id}
+        search_response = live_search(search_request)
+        search_results = json.loads(search_response.content)['results']
+        self.assertEqual(search_results[0]['user_id'], 'owner-renamed')
+        self.assertEqual(search_results[0]['full_name'], 'Updated User')
+
+    def test_saved_account_refresh_resolves_old_ids_to_current_full_profile(self):
+        self.owner.former_user_ids = ['owner-previous']
+        self.owner.user_id = 'owner-current'
+        self.owner.first_name = 'Current'
+        self.owner.last_name = 'Name'
+        self.owner.save()
+        request = self.factory.post(
+            reverse('sync_saved_accounts'),
+            data=json.dumps({
+                'user_ids': ['owner-previous', 'owner-current', 'missing-id'],
+            }),
+            content_type='application/json',
+        )
+
+        response = sync_saved_accounts_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        accounts = json.loads(response.content)['accounts']
+        self.assertEqual(len(accounts), 2)
+        self.assertEqual(accounts[0]['user_id'], 'owner-current')
+        self.assertEqual(accounts[0]['full_name'], 'Current Name')
+        self.assertEqual(accounts[0]['previous_user_id'], 'owner-previous')
+        self.assertEqual(accounts[1]['user_id'], 'owner-current')
+
+    def test_edit_profile_rejects_an_existing_username(self):
+        request = self.factory.post(
+            reverse('edit_profile'),
+            {'user_id': self.viewer.user_id, 'first_name': 'Owner'},
+        )
+        request.session = {'user_id': self.owner.user_id}
+
+        response = edit_profile(request)
+
+        self.assertEqual(response.status_code, 400)
+        self.owner.refresh_from_db()
+        self.assertEqual(self.owner.user_id, 'owner')
+
+    def test_change_page_user_id_update_persists_and_updates_references(self):
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        notification = Notification.objects.create(
+            user_id=self.viewer.user_id,
+            sender_id=self.owner.user_id,
+            display_id=self.owner.user_id,
+            notification_type='FOLLOW_ALERT',
+            message='@owner started following you!',
+        )
+        request = self.factory.post(
+            reverse('update_userid'),
+            data=json.dumps({'new_user_id': 'owner-renamed'}),
+            content_type='application/json',
+        )
+        request.session = {'user_id': self.owner.user_id}
+
+        response = update_userid(request)
+
+        self.owner.refresh_from_db()
+        notification.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.owner.user_id, 'owner-renamed')
+        self.assertEqual(request.session['user_id'], 'owner-renamed')
+        self.assertEqual(notification.sender_id, 'owner-renamed')
+        self.assertTrue(follower_following.objects.filter(
+            follower_id=self.viewer.user_id,
+            following_id='owner-renamed',
+        ).exists())
+
+    def test_change_page_rejects_duplicate_user_id_and_updates_password_hash(self):
+        duplicate_request = self.factory.post(
+            reverse('update_userid'),
+            data=json.dumps({'new_user_id': self.viewer.user_id}),
+            content_type='application/json',
+        )
+        duplicate_request.session = {'user_id': self.owner.user_id}
+        duplicate_response = update_userid(duplicate_request)
+        self.assertEqual(duplicate_response.status_code, 400)
+        self.assertEqual(self.owner.user_id, 'owner')
+
+        self.owner.password = hash_password('old-password')
+        self.owner.save(update_fields=['password'])
+        incorrect_password_request = self.factory.post(
+            reverse('update_password'),
+            data=json.dumps({
+                'old_password': 'incorrect-password',
+                'new_password': 'new-password-123',
+            }),
+            content_type='application/json',
+        )
+        incorrect_password_request.session = {'user_id': self.owner.user_id}
+        incorrect_password_response = update_password(incorrect_password_request)
+        self.assertEqual(incorrect_password_response.status_code, 400)
+        self.owner.refresh_from_db()
+        self.assertEqual(self.owner.password, hash_password('old-password'))
+
+        password_request = self.factory.post(
+            reverse('update_password'),
+            data=json.dumps({
+                'old_password': 'old-password',
+                'new_password': 'new-password-123',
+            }),
+            content_type='application/json',
+        )
+        password_request.session = {'user_id': self.owner.user_id}
+        password_response = update_password(password_request)
+
+        self.owner.refresh_from_db()
+        self.assertEqual(password_response.status_code, 200)
+        self.assertEqual(self.owner.password, hash_password('new-password-123'))
+        self.assertEqual(
+            PasswordChangeHistory.objects.filter(user=self.owner).count(),
+            1,
+        )
+
+    def test_edit_profile_stores_previous_profile_picture_in_dp_storage(self):
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                self.owner.profile_picture = SimpleUploadedFile(
+                    'old-dp.jpg',
+                    b'old profile picture',
+                    content_type='image/jpeg',
+                )
+                self.owner.save()
+                request = self.factory.post(
+                    reverse('edit_profile'),
+                    {
+                        'user_id': self.owner.user_id,
+                        'first_name': self.owner.first_name,
+                        'profile_pic': SimpleUploadedFile(
+                            'new-dp.jpg',
+                            b'new profile picture',
+                            content_type='image/jpeg',
+                        ),
+                    },
+                )
+                request.session = {'user_id': self.owner.user_id}
+
+                response = edit_profile(request)
+
+                history = DPHistory.objects.get(user=self.owner)
+                storage_request = self.factory.get(reverse('dp_storage'))
+                storage_request.session = {'user_id': self.owner.user_id}
+                storage_response = dp_storage_view(storage_request)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(storage_response.status_code, 200)
+                self.assertContains(storage_response, history.image.url)
+                self.assertTrue(Notification.objects.filter(
+                    user_id=self.viewer.user_id,
+                    display_id=self.owner.user_id,
+                    notification_type='PROFILE_PICTURE',
+                ).exists())
+                with history.image.open('rb') as saved_image:
+                    self.assertEqual(saved_image.read(), b'old profile picture')
+
+    def test_profile_report_is_saved_and_shown_in_report_id_box(self):
+        report_request = self.factory.post(
+            reverse('submit_report'),
+            data=json.dumps({
+                'receiver_id': self.owner.user_id,
+                'reason': 'Impersonation',
+            }),
+            content_type='application/json',
+        )
+        report_request.session = {'user_id': self.viewer.user_id}
+
+        response = submit_report(report_request)
+        report = Report.objects.get(reporter=self.viewer, reported_user=self.owner)
+        list_request = self.factory.get(reverse('report_list_view'))
+        list_request.session = {'user_id': self.viewer.user_id}
+        list_response = report_list_view(list_request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(report.reason, 'Impersonation')
+        self.assertEqual(list_response.status_code, 200)
+        self.assertContains(list_response, f'@{self.owner.user_id}')
+        self.assertContains(list_response, 'Impersonation')
+
+    def test_profile_card_is_saved_for_recipient_and_shown_in_card_inbox(self):
+        send_request = self.factory.post(
+            reverse('send_profile_card'),
+            data=json.dumps({
+                'receiver_id': self.owner.user_id,
+                'card_type': ProfileCard.GREEN,
+                'reason': 'Great work helping the community!',
+            }),
+            content_type='application/json',
+        )
+        send_request.session = {'user_id': self.viewer.user_id}
+
+        send_response = send_profile_card(send_request)
+        card = ProfileCard.objects.get(sender=self.viewer, recipient=self.owner)
+        ProfileCard.objects.create(
+            sender=self.viewer,
+            recipient=self.owner,
+            card_type=ProfileCard.RED,
+            reason='Please respect other users.',
+            consequences='Developer-only consequence text.',
+        )
+        ProfileCard.objects.create(
+            sender=self.owner,
+            recipient=self.viewer,
+            card_type=ProfileCard.RED,
+            reason='A sent warning card.',
+        )
+        inbox_request = self.factory.get(reverse('r-g-card'))
+        inbox_request.session = {'user_id': self.owner.user_id}
+        inbox_response = r_g_card(inbox_request)
+        sender_inbox_request = self.factory.get(reverse('r-g-card'))
+        sender_inbox_request.session = {'user_id': self.viewer.user_id}
+        sender_inbox_response = r_g_card(sender_inbox_request)
+
+        self.assertEqual(send_response.status_code, 200)
+        self.assertEqual(card.card_type, ProfileCard.GREEN)
+        self.assertEqual(card.reason, 'Great work helping the community!')
+        self.assertEqual(card.consequences, '')
+        self.assertEqual(inbox_response.status_code, 200)
+        self.assertContains(inbox_response, 'Congratulations!')
+        self.assertContains(inbox_response, 'Red Warning')
+        self.assertContains(inbox_response, 'Great work helping the community!')
+        self.assertContains(inbox_response, 'Please respect other users.')
+        self.assertContains(inbox_response, 'Consequences')
+        self.assertContains(inbox_response, 'Developer-only consequence text.')
+        self.assertContains(inbox_response, f'@{self.viewer.user_id}')
+        self.assertContains(inbox_response, 'Orbit sent you')
+        self.assertContains(inbox_response, 'You sent')
+        self.assertContains(inbox_response, 'A sent warning card.')
+        self.assertContains(inbox_response, f'@{self.viewer.user_id}')
+        self.assertContains(sender_inbox_response, 'A sent warning card.')
+        self.assertContains(sender_inbox_response, f'@{self.owner.user_id}')
+
+    def test_profile_card_rejects_empty_reason_self_send_and_blocked_users(self):
+        empty_reason_request = self.factory.post(
+            reverse('send_profile_card'),
+            data=json.dumps({
+                'receiver_id': self.owner.user_id,
+                'card_type': ProfileCard.RED,
+                'reason': '   ',
+            }),
+            content_type='application/json',
+        )
+        empty_reason_request.session = {'user_id': self.viewer.user_id}
+        empty_reason_response = send_profile_card(empty_reason_request)
+
+        self_request = self.factory.post(
+            reverse('send_profile_card'),
+            data=json.dumps({
+                'receiver_id': self.viewer.user_id,
+                'card_type': ProfileCard.RED,
+                'reason': 'Cannot send to self',
+            }),
+            content_type='application/json',
+        )
+        self_request.session = {'user_id': self.viewer.user_id}
+        self_response = send_profile_card(self_request)
+
+        BlockList.objects.create(blocker=self.owner, blocked=self.viewer)
+        blocked_request = self.factory.post(
+            reverse('send_profile_card'),
+            data=json.dumps({
+                'receiver_id': self.owner.user_id,
+                'card_type': ProfileCard.RED,
+                'reason': 'Blocked',
+            }),
+            content_type='application/json',
+        )
+        blocked_request.session = {'user_id': self.viewer.user_id}
+        blocked_response = send_profile_card(blocked_request)
+
+        self.assertEqual(empty_reason_response.status_code, 400)
+        self.assertEqual(self_response.status_code, 400)
+        self.assertEqual(blocked_response.status_code, 403)
+        self.assertEqual(ProfileCard.objects.count(), 0)
+
+    def test_profile_block_is_saved_in_blocked_id_box_and_can_be_removed(self):
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        follower_following.objects.create(
+            follower_id=self.owner.user_id,
+            following_id=self.viewer.user_id,
+        )
+        block_request = self.factory.post(
+            reverse('toggle_block_user'),
+            data=json.dumps({'target_user_id': self.owner.user_id}),
+            content_type='application/json',
+        )
+        block_request.session = {'user_id': self.viewer.user_id}
+
+        response = toggle_block_user(block_request)
+        block = BlockList.objects.get(blocker=self.viewer, blocked=self.owner)
+        list_request = self.factory.get(reverse('blocked_users'))
+        list_request.session = {'user_id': self.viewer.user_id}
+        list_response = block_user_view(list_request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content)['action'], 'blocked')
+        self.assertFalse(follower_following.objects.filter(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        ).exists())
+        self.assertFalse(follower_following.objects.filter(
+            follower_id=self.owner.user_id,
+            following_id=self.viewer.user_id,
+        ).exists())
+        self.assertEqual(list_response.status_code, 200)
+        self.assertContains(list_response, f'@{self.owner.user_id}')
+        self.assertContains(list_response, self.owner.first_name)
+
+        unblock_request = self.factory.post(
+            reverse('unblock_user_api'),
+            {'block_id': str(block.id)},
+        )
+        unblock_request.session = {'user_id': self.viewer.user_id}
+        unblock_response = unblock_user_api(unblock_request)
+
+        self.assertEqual(unblock_response.status_code, 200, unblock_response.content)
+        self.assertFalse(BlockList.objects.filter(pk=block.pk).exists())
+        self.assertFalse(
+            self.viewer.blocked_users.filter(pk=self.owner.pk).exists(),
+        )
+
+    def test_chat_and_blocked_id_page_block_actions_remove_both_follow_directions(self):
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        follower_following.objects.create(
+            follower_id=self.owner.user_id,
+            following_id=self.viewer.user_id,
+        )
+        chat_block_request = self.factory.post(
+            reverse('toggle_block'),
+            data=json.dumps({'receiver_id': self.owner.user_id}),
+            content_type='application/json',
+        )
+        chat_block_request.session = {'user_id': self.viewer.user_id}
+
+        chat_block_response = toggle_block(chat_block_request)
+
+        self.assertEqual(chat_block_response.status_code, 200)
+        self.assertEqual(json.loads(chat_block_response.content)['status'], 'blocked')
+        self.assertFalse(follower_following.objects.filter(
+            Q(follower_id=self.viewer.user_id, following_id=self.owner.user_id)
+            | Q(follower_id=self.owner.user_id, following_id=self.viewer.user_id)
+        ).exists())
+
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        follower_following.objects.create(
+            follower_id=self.owner.user_id,
+            following_id=self.viewer.user_id,
+        )
+        block_page_request = self.factory.post(
+            reverse('blocked_users'),
+            {'target_user_id': self.owner.user_id},
+        )
+        block_page_request.session = {'user_id': self.viewer.user_id}
+
+        block_page_response = block_user_view(block_page_request)
+
+        self.assertEqual(block_page_response.status_code, 200)
+        self.assertFalse(follower_following.objects.filter(
+            Q(follower_id=self.viewer.user_id, following_id=self.owner.user_id)
+            | Q(follower_id=self.owner.user_id, following_id=self.viewer.user_id)
+        ).exists())
+
+    def test_market_order_is_created_for_selected_product(self):
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                product = Product.objects.create(
+                    seller=self.owner,
+                    name='Moon lamp',
+                    description='A test product',
+                    price='25.00',
+                    image=SimpleUploadedFile('lamp.jpg', b'product image'),
+                )
+                request = self.factory.post(
+                    reverse('place_order'),
+                    data=json.dumps({
+                        'product_id': str(product.id),
+                        'receiver_name': 'Package Receiver',
+                        'receiver_phone': '+91 9876543210',
+                        'delivery_address': '10 Moon Road, Phase 2',
+                        'city': 'Lunaria',
+                        'state': 'Moon State',
+                        'postal_code': '123456',
+                        'alternate_receiver_name': 'Authorized Collector',
+                        'alternate_receiver_phone': '9876543211',
+                        'alternate_receiver_relationship': 'Family',
+                        'delivery_instructions': 'Call on arrival.',
+                    }),
+                    content_type='application/json',
+                )
+                request.session = {'user_id': self.viewer.user_id}
+
+                response = place_order(request)
+
+        self.assertEqual(response.status_code, 200)
+        order = MarketOrder.objects.get(buyer=self.viewer, product=product)
+        self.assertEqual(
+            json.loads(response.content)['order_id'],
+            str(order.id),
+        )
+        self.assertEqual(order.receiver_name, 'Package Receiver')
+        self.assertEqual(order.delivery_address, '10 Moon Road, Phase 2')
+        self.assertEqual(order.alternate_receiver_name, 'Authorized Collector')
+        self.assertTrue(MarketOrderUpdate.objects.filter(
+            order=order,
+            update_type='tracking',
+            status='Pending',
+        ).exists())
+
+    def test_market_order_requires_valid_delivery_and_alternate_receiver_details(self):
+        product = Product.objects.create(
+            seller=self.owner,
+            name='Moon lamp',
+            description='A test product',
+            price='25.00',
+        )
+        request = self.factory.post(
+            reverse('place_order'),
+            data=json.dumps({
+                'product_id': str(product.id),
+                'receiver_name': 'Receiver',
+                'receiver_phone': '9876543210',
+                'delivery_address': '10 Moon Road',
+                'city': 'Lunaria',
+                'state': 'Moon State',
+                'postal_code': '123456',
+                'alternate_receiver_name': 'Authorized Collector',
+            }),
+            content_type='application/json',
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = place_order(request)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('alternate receiver phone', json.loads(response.content)['message'])
+        self.assertFalse(MarketOrder.objects.exists())
+
+    def test_market_page_renders_delivery_checkout_without_bottom_footer(self):
+        Product.objects.create(
+            seller=self.owner,
+            name='Moon lamp',
+            description='A test product',
+            price='25.00',
+        )
+        request = self.factory.get(reverse('my_market'))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = my_market_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Safe delivery details')
+        self.assertContains(response, 'authorized person who can collect')
+        self.assertContains(response, 'PLACE SECURE ORDER')
+        self.assertNotContains(response, 'market-footer')
+        self.assertNotContains(response, 'openCheckoutFromFooter')
+
+    def test_reel_recorder_uses_front_camera_and_shows_post_after_recording(self):
+        response = make_reel_view(self.factory.get(reverse('make_reel')))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Start Recording')
+        self.assertNotContains(response, 'switchCamera')
+        self.assertNotContains(response, 'Use rear camera')
+        self.assertContains(response, 'capture="user"')
+        self.assertContains(response, '.btn-send { display:none;')
+        self.assertContains(response, 'id="previewBtn"')
+        self.assertContains(response, 'onclick="toggleVideoPreview()"')
+        self.assertContains(response, "previewBtn.style.display = 'inline-block';")
+        self.assertContains(response, 'await preview.play()')
+        self.assertContains(response, 'height:min(58dvh,620px)')
+        self.assertContains(response, '.camera-stage.is-preview-playing')
+        self.assertNotContains(response, 'body.video-ready')
+        self.assertContains(response, "recordBtn.style.display = 'none';")
+        self.assertNotContains(response, "cameraStage.style.display = 'none';")
+        self.assertContains(response, "Video ready · review it or post your reel")
+        self.assertContains(response, 'initCamera();')
+        self.assertContains(response, "window.location.replace('/watch_show/');")
+        self.assertContains(response, 'Opening your phone camera recorder')
+        self.assertNotContains(response, 'MoonNativeReel')
+        self.assertContains(response, 'fetchNativeRecordedVideo(file)')
+
+    def test_native_recorded_video_is_saved_as_reel_video(self):
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                request = self.factory.post(
+                    reverse('post_reel'),
+                    {
+                        'video': SimpleUploadedFile(
+                            'reel.mp4',
+                            b'test-video-bytes',
+                            content_type='video/mp4',
+                        ),
+                    },
+                )
+                request.session = {'user_id': self.viewer.user_id}
+
+                response = post_reel_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        reel = UserPost.objects.get(author=self.viewer)
+        self.assertEqual(reel.media_type, 'video')
+        self.assertTrue(reel.is_reel)
+        self.assertEqual(json.loads(response.content)['watch_url'], '/watch_show/')
+
+    def test_reel_upload_rejects_missing_or_non_video_media(self):
+        missing_request = self.factory.post(reverse('post_reel'))
+        missing_request.session = {'user_id': self.viewer.user_id}
+        missing_response = post_reel_view(missing_request)
+
+        image_request = self.factory.post(
+            reverse('post_reel'),
+            {
+                'video': SimpleUploadedFile(
+                    'photo.jpg',
+                    b'test-image-bytes',
+                    content_type='image/jpeg',
+                ),
+            },
+        )
+        image_request.session = {'user_id': self.viewer.user_id}
+        image_response = post_reel_view(image_request)
+
+        self.assertEqual(missing_response.status_code, 400)
+        self.assertEqual(image_response.status_code, 400)
+        self.assertFalse(UserPost.objects.filter(author=self.viewer).exists())
+
+    def test_seller_must_provide_valid_contact_number_before_launching_product(self):
+        get_request = self.factory.get(reverse('go_to_market'))
+        get_request.session = {'user_id': self.owner.user_id}
+        page = market_view(get_request)
+        self.assertContains(page, 'name="seller_contact_phone"')
+        self.assertContains(page, 'required')
+
+        missing_phone_request = self.factory.post(
+            reverse('go_to_market'),
+            {
+                'name': 'Moon lamp',
+                'price': '25.00',
+                'description': 'A test product',
+            },
+        )
+        missing_phone_request.session = {'user_id': self.owner.user_id}
+        missing_phone_request._messages = FallbackStorage(missing_phone_request)
+        missing_phone_response = market_view(missing_phone_request)
+
+        self.assertEqual(missing_phone_response.status_code, 302)
+        self.assertFalse(Product.objects.exists())
+
+        invalid_phone_request = self.factory.post(
+            reverse('go_to_market'),
+            {
+                'name': 'Moon lamp',
+                'price': '25.00',
+                'description': 'A test product',
+                'seller_contact_phone': 'call me',
+            },
+        )
+        invalid_phone_request.session = {'user_id': self.owner.user_id}
+        invalid_phone_request._messages = FallbackStorage(invalid_phone_request)
+        invalid_phone_response = market_view(invalid_phone_request)
+
+        self.assertEqual(invalid_phone_response.status_code, 302)
+        self.assertFalse(Product.objects.exists())
+
+        valid_request = self.factory.post(
+            reverse('go_to_market'),
+            {
+                'name': 'Moon lamp',
+                'price': '25.00',
+                'description': 'A test product',
+                'seller_contact_phone': '+91 9876543210',
+                'image': SimpleUploadedFile('lamp.jpg', b'product image'),
+            },
+        )
+        valid_request.session = {'user_id': self.owner.user_id}
+
+        valid_response = market_view(valid_request)
+
+        self.assertEqual(valid_response.status_code, 302)
+        product = Product.objects.get(name='Moon lamp')
+        self.assertEqual(product.seller_contact_phone, '+91 9876543210')
+
+    def test_alternate_market_product_launch_endpoint_also_requires_contact_number(self):
+        request = self.factory.post(
+            reverse('my_market'),
+            {
+                'name': 'Moon lamp',
+                'price': '25.00',
+                'description': 'A test product',
+            },
+        )
+        request.session = {'user_id': self.owner.user_id}
+        request._messages = FallbackStorage(request)
+
+        response = my_market_view(request)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Product.objects.exists())
+
+    def test_market_browse_product_details_offer_seller_call_link(self):
+        Product.objects.create(
+            seller=self.owner,
+            name='Moon lamp',
+            description='A test product',
+            price='25.00',
+            seller_contact_phone='+91 9876543210',
+        )
+        request = self.factory.get(reverse('my_market'))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = my_market_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Call seller:')
+        self.assertContains(response, '+91 9876543210')
+
+    def test_seller_order_history_includes_delivery_details_for_their_sales(self):
+        product = Product.objects.create(
+            seller=self.owner,
+            name='Moon lamp',
+            description='A test product',
+            price='25.00',
+        )
+        order = MarketOrder.objects.create(
+            buyer=self.viewer,
+            product=product,
+            receiver_name='Package Receiver',
+            receiver_phone='9876543210',
+            delivery_address='10 Moon Road',
+            city='Lunaria',
+            state='Moon State',
+            postal_code='123456',
+        )
+        request = self.factory.get(reverse('order_history'))
+        request.session = {'user_id': self.owner.user_id}
+
+        response = my_orders_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'Ordered by @{self.viewer.user_id}')
+        self.assertContains(response, order.receiver_name)
+        self.assertContains(response, order.delivery_address)
+
+    def test_seller_market_product_expands_to_full_order_details_and_tracking_form(self):
+        product = Product.objects.create(
+            seller=self.owner,
+            name='Moon lamp',
+            description='A test product',
+            price='25.00',
+        )
+        order = MarketOrder.objects.create(
+            buyer=self.viewer,
+            product=product,
+            receiver_name='Package Receiver',
+            receiver_phone='9876543210',
+            delivery_address='10 Moon Road',
+            city='Lunaria',
+            state='Moon State',
+            postal_code='123456',
+            alternate_receiver_name='Authorized Collector',
+            alternate_receiver_phone='9876543211',
+            delivery_instructions='Call on arrival.',
+        )
+        request = self.factory.get(reverse('go_to_market'))
+        request.session = {'user_id': self.owner.user_id}
+
+        response = market_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'(@{self.viewer.user_id})')
+        self.assertContains(response, order.receiver_name)
+        self.assertContains(response, order.delivery_address)
+        self.assertContains(response, order.alternate_receiver_name)
+        self.assertContains(response, 'Save tracking update')
+
+    def test_seller_tracking_update_is_saved_and_buyer_sees_eta_and_location(self):
+        product = Product.objects.create(
+            seller=self.owner,
+            name='Moon lamp',
+            description='A test product',
+            price='25.00',
+        )
+        order = MarketOrder.objects.create(buyer=self.viewer, product=product)
+        expected_delivery = (timezone.localdate() + timedelta(days=2)).isoformat()
+        request = self.factory.post(
+            reverse('market_order_action', args=[str(order.pk)]),
+            {
+                'action': 'tracking',
+                'status': 'Shipped',
+                'location': 'Jaipur sorting center',
+                'expected_delivery': expected_delivery,
+                'message': 'Handed to courier',
+                'source': 'my_market',
+            },
+        )
+        request.session = {'user_id': self.owner.user_id}
+        request._messages = FallbackStorage(request)
+
+        response = market_order_action(request, str(order.pk))
+
+        self.assertEqual(response.status_code, 302)
+        order.refresh_from_db()
+        update = MarketOrderUpdate.objects.get(order=order, update_type='tracking')
+        self.assertEqual(order.status, 'Shipped')
+        self.assertEqual(update.location, 'Jaipur sorting center')
+        self.assertEqual(update.expected_delivery.isoformat(), expected_delivery)
+        self.assertEqual(update.message, 'Handed to courier')
+
+    def test_buyer_cannot_change_seller_tracking_status(self):
+        product = Product.objects.create(
+            seller=self.owner,
+            name='Moon lamp',
+            description='A test product',
+            price='25.00',
+        )
+        order = MarketOrder.objects.create(buyer=self.viewer, product=product)
+        request = self.factory.post(
+            reverse('market_order_action', args=[str(order.pk)]),
+            {
+                'action': 'tracking',
+                'status': 'Delivered',
+            },
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        with self.assertRaises(Http404):
+            market_order_action(request, str(order.pk))
+
+        order.refresh_from_db()
+        self.assertEqual(order.status, 'Pending')
+        self.assertFalse(MarketOrderUpdate.objects.filter(
+            order=order,
+            update_type='tracking',
+        ).exists())
+
+    def test_buyer_complaint_and_experience_feedback_are_saved(self):
+        product = Product.objects.create(
+            seller=self.owner,
+            name='Moon lamp',
+            description='A test product',
+            price='25.00',
+        )
+        order = MarketOrder.objects.create(buyer=self.viewer, product=product)
+        complaint_request = self.factory.post(
+            reverse('market_order_action', args=[str(order.pk)]),
+            {
+                'action': 'complaint',
+                'category': 'Order not received',
+                'message': 'The delivery date passed.',
+            },
+        )
+        complaint_request.session = {'user_id': self.viewer.user_id}
+        complaint_request._messages = FallbackStorage(complaint_request)
+
+        complaint_response = market_order_action(complaint_request, str(order.pk))
+
+        feedback_request = self.factory.post(
+            reverse('market_order_action', args=[str(order.pk)]),
+            {
+                'action': 'feedback',
+                'rating': '5',
+                'message': 'Great experience.',
+            },
+        )
+        feedback_request.session = {'user_id': self.viewer.user_id}
+        feedback_request._messages = FallbackStorage(feedback_request)
+
+        feedback_response = market_order_action(feedback_request, str(order.pk))
+
+        self.assertEqual(complaint_response.status_code, 302)
+        self.assertEqual(feedback_response.status_code, 302)
+        self.assertEqual(
+            MarketOrderUpdate.objects.filter(order=order, update_type='complaint').count(),
+            1,
+        )
+        feedback = MarketOrderUpdate.objects.get(order=order, update_type='feedback')
+        self.assertEqual(feedback.rating, 5)
+        self.assertEqual(feedback.message, 'Great experience.')
+
+    def test_market_order_reports_missing_product_and_requires_login(self):
+        missing_product_request = self.factory.post(
+            reverse('place_order'),
+            data=json.dumps({'product_id': 'not-an-object-id'}),
+            content_type='application/json',
+        )
+        missing_product_request.session = {'user_id': self.viewer.user_id}
+        missing_product_response = place_order(missing_product_request)
+
+        anonymous_request = self.factory.post(
+            reverse('place_order'),
+            data=json.dumps({'product_id': '0123456789abcdef01234567'}),
+            content_type='application/json',
+        )
+        anonymous_request.session = {}
+        anonymous_response = place_order(anonymous_request)
+
+        self.assertEqual(missing_product_response.status_code, 404)
+        self.assertEqual(anonymous_response.status_code, 401)
+        self.assertFalse(MarketOrder.objects.exists())
+
+    def test_achievement_charts_use_real_followers_post_and_story_activity(self):
+        first_post = UserPost.objects.create(author=self.owner)
+        second_post = UserPost.objects.create(author=self.owner)
+        first_post.likes.add(self.viewer)
+        second_post.likes.add(self.viewer)
+        PostView.objects.create(post=first_post, viewer_id='post-viewer')
+        PostView.objects.create(post=second_post, viewer_id='post-viewer')
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                story = Story.objects.create(
+                    author=self.owner,
+                    story_media=SimpleUploadedFile('achievement-story.jpg', b'story'),
+                    media_type='image',
+                )
+                StoryView.objects.create(story=story, viewer_id='story-viewer-1')
+                StoryView.objects.create(story=story, viewer_id='story-viewer-2')
+
+                request = self.factory.get(reverse('achievement_view'))
+                request.session = {'user_id': self.owner.user_id}
+                response = achievement_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '9+')
+        self.assertContains(response, '>1</h3><p>FOLLOWERS</p>')
+        self.assertContains(response, '[1, 1]')
+        self.assertContains(response, '[2]')
+        self.assertNotContains(response, '84%')
+
+    def test_partial_privacy_save_does_not_reset_other_choices(self):
+        self.owner.who_can_comment = 'no_one'
+        self.owner.who_can_read = 'trackers'
+        self.owner.who_can_message = 'no_one'
+        self.owner.save()
+        request = self.factory.post(
+            reverse('privacy'),
+            {'who_can_story': 'no_one'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        request.session = {'user_id': self.owner.user_id}
+
+        response = privacy_view(request)
+        self.owner.refresh_from_db()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.owner.who_can_story, 'no_one')
+        self.assertEqual(self.owner.who_can_comment, 'no_one')
+        self.assertEqual(self.owner.who_can_read, 'trackers')
+        self.assertEqual(self.owner.who_can_message, 'no_one')
+
+        page_request = self.factory.get(reverse('privacy'))
+        page_request.session = {'user_id': self.owner.user_id}
+        page_response = privacy_view(page_request)
+        self.assertEqual(page_response.status_code, 200)
+        self.assertContains(page_response, 'Who can reply to your story?')
+        self.assertContains(page_response, 'Who can message you?')
+
+    def test_story_media_endpoint_respects_nobody_and_followers_only(self):
+        story = Story.objects.create(
+            author=self.owner,
+            story_media=SimpleUploadedFile('story.jpg', b'private-media', content_type='image/jpeg'),
+            media_type='image',
+            mentions=[self.viewer.user_id],
+        )
+        self.owner.who_can_story = 'no_one'
+        self.owner.save()
+        request = self.factory.get(reverse('protected_story_media', args=[story.id]))
+        request.session = {'user_id': self.viewer.user_id}
+
+        hidden_response = protected_story_media(request, str(story.id))
+        self.assertEqual(hidden_response.status_code, 404)
+
+        self.owner.who_can_story = 'trackers'
+        self.owner.save()
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        self.owner.blocked_users.add(self.viewer)
+        blocked_response = protected_story_media(request, str(story.id))
+        self.assertEqual(blocked_response.status_code, 404)
+        self.owner.blocked_users.remove(self.viewer)
+
+        visible_response = protected_story_media(request, str(story.id))
+        self.assertEqual(visible_response.status_code, 200)
+        visible_response.close()
+
+    def test_story_page_only_includes_stories_for_allowed_followers(self):
+        story = Story.objects.create(
+            author=self.owner,
+            story_media=SimpleUploadedFile('story.jpg', b'private-media', content_type='image/jpeg'),
+            media_type='image',
+            music_url='https://example.com/song-preview.mp3',
+            music_start_seconds=7.5,
+            music_duration_seconds=20,
+        )
+        self.owner.who_can_story = 'no_one'
+        self.owner.save()
+        request = self.factory.get(reverse('view_stories', args=[self.owner.user_id]))
+        request.session = {'user_id': self.viewer.user_id}
+
+        hidden_response = view_stories(request, self.owner.user_id)
+        self.assertEqual(hidden_response.status_code, 302)
+
+        self.owner.who_can_story = 'trackers'
+        self.owner.save()
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        visible_response = view_stories(request, self.owner.user_id)
+        self.assertEqual(visible_response.status_code, 200)
+        self.assertContains(visible_response, f'/story_media/{story.id}/')
+        self.assertContains(
+            visible_response,
+            'data-music-start="7.5" data-music-duration="20"',
+        )
+        self.assertContains(visible_response, 'Add to yours')
+
+        selected_request = self.factory.get(
+            reverse('view_stories', args=[self.owner.user_id]),
+            {'start_id': str(story.id)},
+        )
+        selected_request.session = {'user_id': self.viewer.user_id}
+        selected_response = view_stories(selected_request, self.owner.user_id)
+        self.assertContains(
+            selected_response,
+            f"const requestedStoryId = '{story.id}';",
+        )
+
+    def test_always_memories_saves_story_once_and_folder_id_route_accepts_object_id(self):
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                story = Story.objects.create(
+                    author=self.owner,
+                    story_media=SimpleUploadedFile(
+                        'memory.jpg',
+                        b'story-media',
+                        content_type='image/jpeg',
+                    ),
+                    media_type='image',
+                    allow_gallery_save=True,
+                    music_start_seconds=6.5,
+                    music_duration_seconds=20,
+                    music_embedded=True,
+                )
+                request = self.factory.post(
+                    reverse('save_to_memories'),
+                    {'story_id': str(story.id), 'memory_name': 'Memories'},
+                )
+                request.session = {'user_id': self.owner.user_id}
+
+                first_save = save_to_memories(request)
+                second_save = save_to_memories(request)
+                folder = MemoryFolder.objects.get(user=self.owner, memory_name='Memories')
+                get_request = self.factory.get(
+                    reverse('get_memory_stories', args=[str(folder.id)]),
+                )
+                get_request.session = {'user_id': self.owner.user_id}
+                memory_response = get_memory_stories(
+                    get_request,
+                    str(folder.id),
+                )
+
+                self.assertEqual(first_save.status_code, 200)
+                self.assertEqual(json.loads(first_save.content)['status'], 'success')
+                self.assertEqual(second_save.status_code, 200)
+                self.assertTrue(json.loads(second_save.content)['already_saved'])
+                self.assertEqual(StoryMemory.objects.filter(folder=folder).count(), 1)
+                self.assertEqual(memory_response.status_code, 200, memory_response.content)
+                self.assertEqual(
+                    json.loads(memory_response.content)['stories'][0]['media_type'],
+                    'image',
+                )
+                self.assertEqual(
+                    json.loads(memory_response.content)['stories'][0]['music_start_seconds'],
+                    6.5,
+                )
+                self.assertEqual(
+                    json.loads(memory_response.content)['stories'][0]['music_duration_seconds'],
+                    20,
+                )
+                self.assertTrue(
+                    json.loads(memory_response.content)['stories'][0]['music_embedded'],
+                )
+
+    def test_always_memories_only_allows_story_owner_to_save(self):
+        story = Story.objects.create(
+            author=self.owner,
+            story_media=SimpleUploadedFile(
+                'memory.jpg',
+                b'story-media',
+                content_type='image/jpeg',
+            ),
+            media_type='image',
+        )
+        request = self.factory.post(
+            reverse('save_to_memories'),
+            {'story_id': str(story.id), 'memory_name': 'Memories'},
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = save_to_memories(request)
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_gallery_export_returns_media_metadata_without_saving_to_memories(self):
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                story = Story.objects.create(
+                    author=self.owner,
+                    story_media=SimpleUploadedFile('story.mp4', b'story-media'),
+                    media_type='video',
+                    music_title='Story song',
+                    music_artist='Story artist',
+                    music_url='https://example.com/story-preview.mp3',
+                    music_embedded=True,
+                    allow_gallery_save=True,
+                )
+                story_request = self.factory.post(
+                    reverse('save_story_to_gallery'),
+                    {'story_id': str(story.id)},
+                )
+                story_request.session = {'user_id': self.viewer.user_id}
+                story_response = save_story_to_gallery(story_request)
+
+                post = UserPost.objects.create(
+                    author=self.owner,
+                    post_image=SimpleUploadedFile('post.jpg', b'post-media'),
+                    media_type='image',
+                    post_music='Post soundtrack',
+                    allow_gallery_save=True,
+                )
+                post_request = self.factory.post(
+                    reverse('save_post_to_gallery'),
+                    {'post_id': str(post.id)},
+                )
+                post_request.session = {'user_id': self.viewer.user_id}
+                post_response = save_post_to_gallery(post_request)
+
+                self.assertEqual(story_response.status_code, 200)
+                self.assertEqual(post_response.status_code, 200)
+                self.assertEqual(
+                    json.loads(story_response.content)['music_url'],
+                    'https://example.com/story-preview.mp3',
+                )
+                self.assertTrue(
+                    json.loads(story_response.content)['music_embedded'],
+                )
+                self.assertEqual(
+                    json.loads(post_response.content)['media_type'],
+                    'image',
+                )
+                self.assertFalse(
+                    MemoryFolder.objects.filter(
+                        user=self.viewer,
+                        memory_name='Memories',
+                    ).exists()
+                )
+
+    def test_gallery_export_is_available_without_a_creator_prompt(self):
+        story = Story.objects.create(
+            author=self.owner,
+            story_media=SimpleUploadedFile('story.jpg', b'story-media'),
+            media_type='image',
+        )
+        post = UserPost.objects.create(
+            author=self.owner,
+            post_image=SimpleUploadedFile('post.jpg', b'post-media'),
+            media_type='image',
+        )
+
+        story_request = self.factory.post(
+            reverse('save_story_to_gallery'),
+            {'story_id': str(story.id)},
+        )
+        story_request.session = {'user_id': self.viewer.user_id}
+        post_request = self.factory.post(
+            reverse('save_post_to_gallery'),
+            {'post_id': str(post.id)},
+        )
+        post_request.session = {'user_id': self.viewer.user_id}
+
+        self.assertEqual(save_story_to_gallery(story_request).status_code, 200)
+        self.assertEqual(save_post_to_gallery(post_request).status_code, 200)
+
+    def test_profile_movement_grid_opens_the_selected_memory_item(self):
+        folder = MemoryFolder.objects.create(user=self.owner, memory_name='Memories')
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                memory = StoryMemory.objects.create(
+                    folder=folder,
+                    story_media=SimpleUploadedFile('movement.jpg', b'movement'),
+                    media_type='image',
+                )
+                request = self.factory.get(reverse('tm_profile', args=[self.owner.user_id]))
+                request.session = {'user_id': self.owner.user_id}
+
+                response = profile_view(request, self.owner.user_id)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(
+                    response,
+                    f"openMemoryPanel('{folder.id}', '{memory.id}')",
+                )
+                self.assertContains(response, f"deleteMemory(event, '{memory.id}')")
+
+    def test_delete_memory_only_allows_owner_and_removes_media(self):
+        folder = MemoryFolder.objects.create(user=self.owner, memory_name='Memories')
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                memory = StoryMemory.objects.create(
+                    folder=folder,
+                    story_media=SimpleUploadedFile('movement.jpg', b'movement'),
+                    media_type='image',
+                )
+                media_name = memory.story_media.name
+                request = self.factory.post(
+                    reverse('delete_memory', args=[str(memory.id)]),
+                )
+                request.session = {'user_id': self.viewer.user_id}
+                denied_response = delete_memory(request, str(memory.id))
+                self.assertEqual(denied_response.status_code, 403)
+                self.assertTrue(StoryMemory.objects.filter(id=memory.id).exists())
+
+                request.session = {'user_id': self.owner.user_id}
+                response = delete_memory(request, str(memory.id))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertFalse(StoryMemory.objects.filter(id=memory.id).exists())
+                self.assertFalse(memory.story_media.storage.exists(media_name))
+
+    def test_post_reaching_100_unique_views_sends_one_milestone_notification(self):
+        post = UserPost.objects.create(author=self.owner, post_caption='A milestone post')
+        for index in range(98):
+            PostView.objects.create(post=post, viewer_id=f'viewer-{index}')
+        request = self.factory.get(
+            reverse('show_user_posts', args=[self.owner.user_id]),
+            {'post_id': str(post.id)},
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        first_response = show_user_posts(request, self.owner.user_id)
+        repeat_response = show_user_posts(request, self.owner.user_id)
+
+        self.assertEqual(first_response.status_code, 200)
+        self.assertEqual(repeat_response.status_code, 200)
+        self.assertEqual(PostView.objects.filter(post=post).count(), 99)
+        # A second distinct account reaches the 100-view threshold.
+        second_viewer = self._create_user('second-viewer')
+        request.session = {'user_id': second_viewer.user_id}
+        show_user_posts(request, self.owner.user_id)
+        milestone = Notification.objects.filter(
+            user_id=self.owner.user_id,
+            notification_type='POST_MILESTONE',
+            sender_id=str(post.id),
+        )
+        self.assertEqual(PostView.objects.filter(post=post).count(), 100)
+        self.assertEqual(milestone.count(), 1)
+        self.assertIn('100 views', milestone.first().message)
+        follower_notice = Notification.objects.filter(
+            user_id=self.viewer.user_id,
+            notification_type='POST_MILESTONE',
+            sender_id=str(post.id),
+        )
+        self.assertEqual(follower_notice.count(), 1)
+
+    def test_public_story_reaching_100_views_notifies_all_users(self):
+        story = Story.objects.create(
+            author=self.owner,
+            story_media=SimpleUploadedFile('milestone.jpg', b'story'),
+            media_type='image',
+        )
+        for index in range(99):
+            StoryView.objects.create(story=story, viewer_id=f'story-viewer-{index}')
+        request = self.factory.post(
+            reverse('record_story_view', args=[str(story.id)]),
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = record_story_view(request, str(story.id))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(StoryView.objects.filter(story=story).count(), 100)
+        self.assertTrue(Notification.objects.filter(
+            user_id=self.viewer.user_id,
+            display_id=self.owner.user_id,
+            notification_type='STORY_MILESTONE',
+            sender_id=str(story.id),
+            message__contains='100 views',
+        ).exists())
+
+    def test_post_reaching_100_likes_sends_milestone_notification(self):
+        post = UserPost.objects.create(author=self.owner)
+        for index in range(98):
+            liker = self._create_user(f'liker-{index}')
+            PostLike.objects.create(post=post, user=liker)
+        post.likes.add(self.viewer)
+        request = self.factory.post(
+            reverse('toggle_like'),
+            data=json.dumps({'post_id': str(post.id)}),
+            content_type='application/json',
+        )
+        request.session = {'user_id': self._create_user('last-liker').user_id}
+
+        response = toggle_like_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        milestone = Notification.objects.get(
+            user_id=self.owner.user_id,
+            notification_type='POST_MILESTONE',
+            sender_id=str(post.id),
+        )
+        self.assertIn('100 likes', milestone.message)
+
+    def test_post_comment_and_share_notify_post_owner(self):
+        post = UserPost.objects.create(author=self.owner)
+        comment_request = self.factory.post(
+            reverse('add_comment'),
+            data=json.dumps({'post_id': str(post.id), 'text': 'Nice post'}),
+            content_type='application/json',
+        )
+        comment_request.session = {'user_id': self.viewer.user_id}
+        comment_response = add_comment_view(comment_request)
+
+        share_request = self.factory.post(
+            reverse('share_post'),
+            data=json.dumps({
+                'post_id': str(post.id),
+                'receiver_id': self._create_user('share-recipient').user_id,
+            }),
+            content_type='application/json',
+        )
+        share_request.session = {'user_id': self.viewer.user_id}
+        share_response = share_post_direct(share_request)
+
+        self.assertEqual(comment_response.status_code, 200)
+        self.assertEqual(share_response.status_code, 200)
+        self.assertTrue(Notification.objects.filter(
+            user_id=self.owner.user_id,
+            display_id=self.viewer.user_id,
+            notification_type='POST_COMMENT',
+            sender_id=str(post.id),
+        ).exists())
+        share_notice = Notification.objects.get(
+            user_id=self.owner.user_id,
+            display_id=self.viewer.user_id,
+            notification_type='POST_SHARE',
+            sender_id=str(post.id),
+        )
+        self.assertIn('share-recipient', share_notice.message)
+        shared_message = Message.objects.get(
+            sender=self.viewer,
+            receiver__user_id='share-recipient',
+        )
+        self.assertEqual(shared_message.body, f'moon-post:{post.id}')
+
+    def test_profile_share_sends_profile_identity_not_url(self):
+        request = self.factory.post(
+            reverse('api_send_link'),
+            data=json.dumps({
+                'receiver_id': self.owner.user_id,
+                'link': f'/tm_profile/{self.viewer.user_id}/',
+            }),
+            content_type='application/json',
+        )
+        request.session = {'user_id': self.owner.user_id}
+
+        response = api_send_profile_link(request)
+        shared_message = Message.objects.get(
+            sender=self.owner,
+            receiver=self.owner,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(shared_message.body, f'moon-profile:{self.viewer.user_id}')
+
+    def test_personal_chat_renders_share_cards_local_time_and_seen_status(self):
+        post = UserPost.objects.create(author=self.viewer, post_caption='A shared caption')
+        sent_post = Message.objects.create(
+            sender=self.viewer,
+            receiver=self.owner,
+            body=f'moon-post:{post.id}',
+        )
+        sent_profile = Message.objects.create(
+            sender=self.viewer,
+            receiver=self.owner,
+            body=f'moon-profile:{self.owner.user_id}',
+        )
+        incoming = Message.objects.create(
+            sender=self.owner,
+            receiver=self.viewer,
+            body='Hello',
+            is_read=False,
+            is_seen=False,
+        )
+
+        request = self.factory.get(reverse('personal_chat', args=[self.owner.user_id]))
+        request.session = {'user_id': self.viewer.user_id}
+        response = personal_chat(request, self.owner.user_id)
+
+        incoming.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'/show_user_posts/{self.viewer.user_id}/?post_id={post.id}')
+        self.assertContains(response, 'A shared caption')
+        self.assertContains(response, f'/tm_profile/{self.owner.user_id}/')
+        self.assertContains(response, 'data-timestamp=')
+        self.assertContains(response, 'Intl.DateTimeFormat')
+        self.assertContains(response, 'message-seen-dot unseen')
+        self.assertContains(response, 'chatBox.scrollTop = chatBox.scrollHeight')
+        self.assertContains(response, 'flex:1 1 0; min-height:0; overflow-y:auto')
+        self.assertContains(response, "if (savedTarget) savedTarget.scrollIntoView({ block: 'center' });")
+        self.assertContains(response, 'else chatBox.scrollTop = chatBox.scrollHeight;')
+        self.assertNotContains(response, 'chatScrollStateKey')
+        self.assertTrue(incoming.is_read)
+        self.assertTrue(incoming.is_seen)
+        self.assertEqual(sent_post.receiver, self.owner)
+        self.assertEqual(sent_profile.receiver, self.owner)
+
+    def test_chat_seen_status_only_exposes_this_senders_messages(self):
+        sent = Message.objects.create(
+            sender=self.viewer,
+            receiver=self.owner,
+            body='Sent',
+            is_seen=True,
+        )
+        other = self._create_user('other')
+        Message.objects.create(sender=self.viewer, receiver=other, body='Other chat', is_seen=True)
+        request = self.factory.get(
+            reverse('personal_chat_seen_status', args=[self.owner.user_id]),
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = personal_chat_seen_status(request, self.owner.user_id)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            json.loads(response.content)['seen_message_ids'],
+            [str(sent.id)],
+        )
+
+    def test_profile_share_notifies_profile_owner(self):
+        recipient = self._create_user('profile-recipient')
+        request = self.factory.post(
+            reverse('api_send_link'),
+            data=json.dumps({
+                'receiver_id': recipient.user_id,
+                'link': f'/tm_profile/{self.owner.user_id}/',
+            }),
+            content_type='application/json',
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = api_send_profile_link(request)
+
+        self.assertEqual(response.status_code, 200)
+        notice = Notification.objects.get(
+            user_id=self.owner.user_id,
+            display_id=self.viewer.user_id,
+            notification_type='PROFILE_SHARE',
+        )
+        self.assertIn(recipient.user_id, notice.message)
+
+    def test_notify_page_renders_new_alert_types_and_marks_them_read(self):
+        milestone = Notification.objects.create(
+            user_id=self.owner.user_id,
+            display_id=self.owner.user_id,
+            sender_id='0123456789abcdef01234567',
+            notification_type='POST_MILESTONE',
+            message='Your post reached 100 views.',
+        )
+        share_alert = Notification.objects.create(
+            user_id=self.owner.user_id,
+            display_id=self.viewer.user_id,
+            sender_id='0123456789abcdef01234567',
+            notification_type='POST_SHARE',
+            message='shared your post with @recipient.',
+        )
+        Notification.objects.create(
+            user_id=self.owner.user_id,
+            display_id=self.viewer.user_id,
+            sender_id='0123456789abcdef01234567',
+            notification_type='POST_LIKE',
+            message='liked your post.',
+        )
+        Notification.objects.create(
+            user_id=self.owner.user_id,
+            display_id=self.viewer.user_id,
+            sender_id='0123456789abcdef01234567',
+            notification_type='POST_COMMENT',
+            message='commented on your post: "Nice post"',
+        )
+        Notification.objects.create(
+            user_id=self.owner.user_id,
+            display_id=self.viewer.user_id,
+            sender_id='0123456789abcdef01234567',
+            notification_type='STORY_MENTION',
+            message='@viewer mentioned you in a story.',
+        )
+        request = self.factory.get(reverse('tm_notify'))
+        request.session = {'user_id': self.owner.user_id}
+
+        response = notify_view(request)
+        milestone.refresh_from_db()
+        share_alert.refresh_from_db()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Your post reached 100 views.')
+        self.assertContains(response, 'shared your post with @recipient.')
+        self.assertContains(response, 'liked your post.')
+        self.assertContains(response, 'commented on your post')
+        self.assertContains(response, 'mentioned you in a story.')
+        self.assertContains(
+            response,
+            "/view_stories/viewer/?start_id=0123456789abcdef01234567",
+        )
+        self.assertContains(response, '5 New')
+        self.assertTrue(milestone.is_read)
+        self.assertTrue(share_alert.is_read)
+
+    def test_two_factor_sends_owner_approval_and_waits_until_approved(self):
+        self.owner.security_question = 'Favorite color?'
+        self.owner.security_answer = 'blue'
+        self.owner.two_factor_auth = True
+        self.owner.save()
+        request = self.factory.post(
+            reverse('two_factor_verify'),
+            {'answer': 'BLUE'},
+            HTTP_USER_AGENT='Test login device',
+        )
+        request.session = {'temp_login_user': self.owner.user_id}
+
+        verify_response = two_factor_verify_view(request)
+        approval_request = LoginApprovalRequest.objects.get(user=self.owner)
+        notice = Notification.objects.get(
+            user_id=self.owner.user_id,
+            notification_type='LOGIN_APPROVAL',
+            sender_id=str(approval_request.id),
+        )
+        self.assertEqual(verify_response.status_code, 200)
+        self.assertEqual(json.loads(verify_response.content)['status'], 'waiting_approval')
+        self.assertIn('Test login device', notice.message)
+
+        waiting_request = self.factory.get(reverse('device_waiting'))
+        waiting_request.session = {
+            'temp_login_user': self.owner.user_id,
+            'pending_approval_user': self.owner.user_id,
+            'login_approval_request_id': str(approval_request.id),
+        }
+        waiting_response = device_waiting_view(waiting_request)
+        self.assertEqual(waiting_response.status_code, 200)
+        self.assertContains(waiting_response, 'Check the Moon Alerts')
+
+        owner_request = self.factory.post(
+            reverse('login_approval', args=[str(approval_request.id)]),
+            {'action': 'approve'},
+        )
+        owner_request.session = {'user_id': self.owner.user_id}
+        approval_page_request = self.factory.get(
+            reverse('login_approval', args=[str(approval_request.id)]),
+        )
+        approval_page_request.session = {'user_id': self.owner.user_id}
+        approval_page_response = login_approval_view(
+            approval_page_request,
+            str(approval_request.id),
+        )
+        self.assertContains(approval_page_response, 'Close approval request')
+        self.assertContains(approval_page_response, reverse('tm_notify'))
+
+        approve_response = login_approval_view(owner_request, str(approval_request.id))
+        self.assertEqual(approve_response.status_code, 200)
+        self.assertEqual(json.loads(approve_response.content)['status'], 'approved')
+
+        poll_request = self.factory.get(reverse('login_approval_status'))
+        poll_request.session = {
+            'temp_login_user': self.owner.user_id,
+            'pending_approval_user': self.owner.user_id,
+            'login_approval_request_id': str(approval_request.id),
+        }
+        poll_response = login_approval_status(poll_request)
+        self.assertEqual(json.loads(poll_response.content)['status'], 'approved')
+        self.assertEqual(poll_request.session['user_id'], self.owner.user_id)
+
+    def test_other_account_cannot_approve_login_request(self):
+        approval_request = LoginApprovalRequest.objects.create(
+            user=self.owner,
+            expires_at=timezone.now() + timedelta(minutes=10),
+        )
+        request = self.factory.post(
+            reverse('login_approval', args=[str(approval_request.id)]),
+            {'action': 'approve'},
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = login_approval_view(request, str(approval_request.id))
+
+        self.assertEqual(response.status_code, 403)
+        approval_request.refresh_from_db()
+        self.assertEqual(approval_request.status, 'pending')
+
+    def test_story_comment_notifies_story_owner(self):
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                story = Story.objects.create(
+                    author=self.owner,
+                    story_media=SimpleUploadedFile('commented-story.jpg', b'story'),
+                    media_type='image',
+                )
+                request = self.factory.post(
+                    reverse('add_story_comment', args=[str(story.id)]),
+                    data=json.dumps({'comment': 'Lovely story'}),
+                    content_type='application/json',
+                )
+                request.session = {'user_id': self.viewer.user_id}
+
+                response = add_story_comment(request, str(story.id))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(Notification.objects.filter(
+                    user_id=self.owner.user_id,
+                    display_id=self.viewer.user_id,
+                    notification_type='STORY_COMMENT',
+                    sender_id=str(story.id),
+                ).exists())
+
+    def test_story_owner_can_see_unique_viewers_and_open_counts(self):
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                story = Story.objects.create(
+                    author=self.owner,
+                    story_media=SimpleUploadedFile('view-count-story.jpg', b'story'),
+                    media_type='image',
+                )
+                request = self.factory.post(
+                    reverse('record_story_view', args=[str(story.id)]),
+                )
+                request.session = {'user_id': self.viewer.user_id}
+
+                first_view = record_story_view(request, str(story.id))
+                second_view = record_story_view(request, str(story.id))
+
+                owner_request = self.factory.get(
+                    reverse('get_story_viewers', args=[str(story.id)]),
+                )
+                owner_request.session = {'user_id': self.owner.user_id}
+                viewers_response = get_story_viewers(owner_request, str(story.id))
+
+                non_owner_request = self.factory.get(
+                    reverse('get_story_viewers', args=[str(story.id)]),
+                )
+                non_owner_request.session = {'user_id': self.viewer.user_id}
+                forbidden_response = get_story_viewers(
+                    non_owner_request,
+                    str(story.id),
+                )
+
+        self.assertEqual(first_view.status_code, 200)
+        self.assertEqual(second_view.status_code, 200, second_view.content)
+        self.assertEqual(forbidden_response.status_code, 403)
+        result = json.loads(viewers_response.content)
+        self.assertEqual(result['count'], 1)
+        self.assertEqual(result['total_views'], 2)
+        self.assertEqual(result['viewers'][0]['user_id'], self.viewer.user_id)
+        self.assertEqual(result['viewers'][0]['view_count'], 2)
+
+    def test_story_owner_open_does_not_count_as_a_view(self):
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                story = Story.objects.create(
+                    author=self.owner,
+                    story_media=SimpleUploadedFile('own-story.jpg', b'story'),
+                    media_type='image',
+                )
+                request = self.factory.post(
+                    reverse('record_story_view', args=[str(story.id)]),
+                )
+                request.session = {'user_id': self.owner.user_id}
+                response = record_story_view(request, str(story.id))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(StoryView.objects.filter(story=story).exists())
+        self.assertEqual(story.viewers.count(), 0)
+
+    def test_story_reply_is_delivered_as_a_chat_message(self):
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                story = Story.objects.create(
+                    author=self.owner,
+                    story_media=SimpleUploadedFile('reply-story.jpg', b'story'),
+                    media_type='image',
+                )
+                request = self.factory.post(
+                    reverse('send_story_message'),
+                    data=json.dumps({
+                        'story_id': str(story.id),
+                        'message': 'Lovely story',
+                    }),
+                    content_type='application/json',
+                )
+                request.session = {'user_id': self.viewer.user_id}
+
+                response = send_story_message(request)
+
+        self.assertEqual(response.status_code, 200)
+        chat_message = Message.objects.get(
+            sender=self.viewer,
+            receiver=self.owner,
+        )
+        self.assertEqual(
+            chat_message.body,
+            f'moon-story:{story.id}\nReplied to your story: Lovely story',
+        )
+
+        chat_request = self.factory.get(
+            reverse('personal_chat', args=[self.viewer.user_id]),
+        )
+        chat_request.session = {'user_id': self.owner.user_id}
+        chat_response = personal_chat(chat_request, self.viewer.user_id)
+
+        self.assertEqual(chat_response.status_code, 200)
+        self.assertContains(
+            chat_response,
+            f'/view_stories/{self.owner.user_id}/?start_id={story.id}',
+        )
+        self.assertContains(chat_response, f'/story_media/{story.id}/')
+        self.assertContains(chat_response, 'Replied to your story: Lovely story')
+
+    def test_story_reply_respects_reply_privacy_and_chat_blocks(self):
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                story = Story.objects.create(
+                    author=self.owner,
+                    story_media=SimpleUploadedFile('restricted-story.jpg', b'story'),
+                    media_type='image',
+                )
+                request = self.factory.post(
+                    reverse('send_story_message'),
+                    data=json.dumps({
+                        'story_id': str(story.id),
+                        'message': 'A reply',
+                    }),
+                    content_type='application/json',
+                )
+                request.session = {'user_id': self.viewer.user_id}
+
+                self.owner.who_can_story_comment = 'no_one'
+                self.owner.save()
+                privacy_response = send_story_message(request)
+
+                self.owner.who_can_story_comment = 'all_over'
+                self.owner.who_can_message = 'no_one'
+                self.owner.save()
+                message_privacy_response = send_story_message(request)
+
+                self.owner.who_can_message = 'all_over'
+                self.owner.save()
+                BlockList.objects.create(blocker=self.owner, blocked=self.viewer)
+                blocked_response = send_story_message(request)
+
+        self.assertEqual(privacy_response.status_code, 403)
+        self.assertEqual(message_privacy_response.status_code, 403)
+        self.assertEqual(blocked_response.status_code, 403)
+        self.assertFalse(Message.objects.filter(sender=self.viewer, receiver=self.owner).exists())
+
+    def test_unfollow_and_followed_story_create_notifications(self):
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        unfollow_request = self.factory.post(
+            reverse('toggle_follow'),
+            data=json.dumps({'target_user_id': self.owner.user_id}),
+            content_type='application/json',
+        )
+        unfollow_request.session = {'user_id': self.viewer.user_id}
+        unfollow_response = toggle_follow_view(unfollow_request)
+        unfollow_notice = Notification.objects.filter(
+            user_id=self.owner.user_id,
+            display_id=self.viewer.user_id,
+            notification_type='UNFOLLOW_ALERT',
+        )
+
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                story_request = self.factory.post(
+                    reverse('upload_story_url'),
+                    {'story_file': SimpleUploadedFile('new-story.jpg', b'story')},
+                )
+                story_request.session = {'user_id': self.owner.user_id}
+                story_response = upload_story(story_request)
+
+        self.assertEqual(unfollow_response.status_code, 200)
+        self.assertEqual(unfollow_notice.count(), 1)
+        self.assertEqual(story_response.status_code, 200)
+        self.assertTrue(Notification.objects.filter(
+            user_id=self.viewer.user_id,
+            display_id=self.owner.user_id,
+            notification_type='STORY_ALERT',
+        ).exists())
+
+    def test_post_stars_show_giver_and_their_star_count(self):
+        post = UserPost.objects.create(author=self.owner, allow_stars=True)
+        PostStar.objects.create(post=post, user=self.viewer, stars_given=4)
+        request = self.factory.get(reverse('post_star_details', args=[post.id]))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = post_star_details(request, str(post.id))
+
+        self.assertEqual(response.status_code, 200)
+        payload = json.loads(response.content)
+        self.assertEqual(payload['star_givers'], [
+            {'user_id': self.viewer.user_id, 'stars_given': 4},
+        ])
+
+    def test_show_user_posts_renders_enabled_stars_below_post(self):
+        post = UserPost.objects.create(author=self.owner, allow_stars=True)
+        PostStar.objects.create(post=post, user=self.viewer, stars_given=3)
+        request = self.factory.get(
+            reverse('show_user_posts', args=[self.owner.user_id]),
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = show_user_posts(request, self.owner.user_id)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'You: 3/5')
+        self.assertContains(response, f'id="star-box-{post.id}"')
+
+    def test_feed_renders_enabled_stars_below_post(self):
+        post = UserPost.objects.create(author=self.owner, allow_stars=True)
+        PostStar.objects.create(post=post, user=self.viewer, stars_given=2)
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+        request = self.factory.get(reverse('tm_feed_area'))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = tm_feed_area_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'You: 2/5')
+        self.assertContains(response, f'id="star-box-{post.id}"')
+
+    def test_feed_shows_animated_unread_notification_indicator_only_when_unread(self):
+        request = self.factory.get(reverse('tm_feed_area'))
+        request.session = {'user_id': self.viewer.user_id}
+
+        no_alert_response = tm_feed_area_view(request)
+        self.assertNotContains(no_alert_response, 'aria-label="0 unread notifications"')
+
+        Notification.objects.create(
+            user_id=self.viewer.user_id,
+            display_id=self.owner.user_id,
+            notification_type='POST_LIKE',
+            message='liked your post.',
+        )
+        unread_response = tm_feed_area_view(request)
+
+        self.assertContains(unread_response, 'notification-unread-dot')
+        self.assertContains(unread_response, '1 unread notifications')
+
+    def test_feed_shows_animated_chat_indicator_only_when_messages_are_unread(self):
+        request = self.factory.get(reverse('tm_feed_area'))
+        request.session = {'user_id': self.viewer.user_id}
+
+        no_message_response = tm_feed_area_view(request)
+        self.assertNotContains(no_message_response, 'aria-label="0 unread messages"')
+
+        Message.objects.create(
+            sender=self.owner,
+            receiver=self.viewer,
+            body='Unread message',
+        )
+        unread_response = tm_feed_area_view(request)
+
+        self.assertContains(unread_response, 'aria-label="1 unread messages"')
+        self.assertContains(unread_response, '1 unread messages')
+
+    def test_feed_explore_more_shows_readable_posts_from_public_accounts(self):
+        followed_post = UserPost.objects.create(
+            author=self.owner,
+            post_caption='Followed post',
+        )
+        follower_following.objects.create(
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
+        )
+
+        public_user = self._create_user('public-explore')
+        public_post = UserPost.objects.create(
+            author=public_user,
+            post_caption='Public explore post',
+        )
+        private_user = self._create_user('private-explore')
+        private_user.is_private = True
+        private_user.save()
+        UserPost.objects.create(
+            author=private_user,
+            post_caption='Private account post',
+        )
+        restricted_user = self._create_user('restricted-explore')
+        restricted_user.who_can_read = 'trackers'
+        restricted_user.save()
+        UserPost.objects.create(
+            author=restricted_user,
+            post_caption='Restricted public post',
+        )
+
+        request = self.factory.get(reverse('tm_feed_area'))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = tm_feed_area_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Explore More')
+        self.assertContains(response, 'Public explore post')
+        self.assertNotContains(response, 'Private account post')
+        self.assertNotContains(response, 'Restricted public post')
+        self.assertLess(
+            response.content.index(b'Followed post'),
+            response.content.index(b'Explore More'),
+        )
+        self.assertLess(
+            response.content.index(b'Explore More'),
+            response.content.index(b'Public explore post'),
+        )
+        self.assertContains(response, f'id="feed-post-{followed_post.id}"')
+        self.assertContains(response, f'id="feed-post-{public_post.id}"')
+
+    def test_chat_list_shows_unread_count_until_conversation_is_opened(self):
+        Message.objects.create(
+            sender=self.owner,
+            receiver=self.viewer,
+            body='Unread message',
+        )
+        Message.objects.create(
+            sender=self.viewer,
+            receiver=self.owner,
+            body='Reply',
+        )
+        request = self.factory.get(reverse('chat_mate'))
+        request.session = {'user_id': self.viewer.user_id}
+
+        chat_list_response = talk_view(request)
+
+        self.assertEqual(chat_list_response.status_code, 200)
+        self.assertContains(chat_list_response, '1 unread · Open to see')
+        self.assertContains(chat_list_response, 'class="recent-unread-id"')
+        self.assertContains(chat_list_response, f'@{self.owner.user_id}')
+
+        open_chat_request = self.factory.get(
+            reverse('personal_chat', args=[self.owner.user_id]),
+        )
+        open_chat_request.session = {'user_id': self.viewer.user_id}
+        personal_chat(open_chat_request, self.owner.user_id)
+
+        chat_list_response = talk_view(request)
+        self.assertNotContains(chat_list_response, 'unread · Open to see')
+        self.assertNotContains(chat_list_response, 'recent-unread-id')
+
+    def test_group_unread_count_is_shown_until_group_chat_is_opened(self):
+        group = Group.objects.create(name='Moon Group', created_by=self.viewer)
+        group.members.set([self.viewer, self.owner])
+        GroupMessage.objects.create(
+            group=group,
+            sender=self.owner,
+            body='New group message',
+        )
+        request = self.factory.get(reverse('chat_mate'))
+        request.session = {'user_id': self.viewer.user_id}
+
+        chat_list_response = talk_view(request)
+
+        self.assertContains(chat_list_response, 'Moon Group')
+        self.assertContains(chat_list_response, '1 unread · Open to see')
+
+        group_chat_request = self.factory.get(
+            reverse('group_chat', args=[str(group.id)]),
+        )
+        group_chat_request.session = {'user_id': self.viewer.user_id}
+        group_chat_response = group_chat_view(group_chat_request, str(group.id))
+
+        self.assertEqual(group_chat_response.status_code, 200)
+        self.assertTrue(
+            GroupReadState.objects.filter(group=group, user=self.viewer).exists(),
+        )
+        self.assertContains(group_chat_response, 'chatBox.scrollTop = chatBox.scrollHeight')
+
+        chat_list_response = talk_view(request)
+        self.assertNotContains(chat_list_response, 'unread · Open to see')
+
+    def test_feed_chat_indicator_includes_unread_group_messages(self):
+        group = Group.objects.create(name='Moon Group', created_by=self.viewer)
+        group.members.set([self.viewer, self.owner])
+        GroupMessage.objects.create(
+            group=group,
+            sender=self.owner,
+            body='Unread group message',
+        )
+        request = self.factory.get(reverse('tm_feed_area'))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = tm_feed_area_view(request)
+
+        self.assertContains(response, 'aria-label="1 unread messages"')
+        self.assertContains(response, 'chat-unread-dot')
+
+    @patch('core.views.random.shuffle', side_effect=lambda posts: None)
+    def test_feed_order_changes_on_revisit_and_response_is_not_cached(self, _shuffle):
+        first_post = UserPost.objects.create(author=self.viewer)
+        second_post = UserPost.objects.create(author=self.viewer)
+        previous_ids = [
+            str(post.id)
+            for post in UserPost.objects.filter(author=self.viewer).order_by('-created_at')
+        ]
+        request = self.factory.get(reverse('tm_feed_area'))
+        request.session = {
+            'user_id': self.viewer.user_id,
+            'feed_post_order': previous_ids,
+            'feed_post_order_user': self.viewer.user_id,
+        }
+
+        response = tm_feed_area_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        current_ids = request.session['feed_post_order']
+        self.assertNotEqual(current_ids, previous_ids)
+        self.assertEqual(set(current_ids), {str(first_post.id), str(second_post.id)})
+        self.assertEqual(response['Cache-Control'], 'private, no-store')
+
+    def test_disabled_post_rejects_star_details_and_giving_stars(self):
+        post = UserPost.objects.create(author=self.owner, allow_stars=False)
+        details_request = self.factory.get(
+            reverse('post_star_details', args=[post.id]),
+        )
+        details_request.session = {'user_id': self.viewer.user_id}
+        give_request = self.factory.post(
+            reverse('give_star'),
+            data=json.dumps({'post_id': str(post.id)}),
+            content_type='application/json',
+        )
+        give_request.session = {'user_id': self.viewer.user_id}
+
+        details_response = post_star_details(details_request, str(post.id))
+        give_response = give_star_view(give_request)
+
+        self.assertEqual(details_response.status_code, 404)
+        self.assertEqual(give_response.status_code, 403)
+
+    def test_give_star_caps_each_user_at_five(self):
+        post = UserPost.objects.create(author=self.owner, allow_stars=True)
+        PostStar.objects.create(post=post, user=self.viewer, stars_given=5)
+        request = self.factory.post(
+            reverse('give_star'),
+            data=json.dumps({'post_id': str(post.id)}),
+            content_type='application/json',
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = give_star_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content)['status'], 'limit_reached')
+
+    def test_giving_star_notifies_post_owner_with_current_star_total(self):
+        post = UserPost.objects.create(author=self.owner, allow_stars=True)
+        request = self.factory.post(
+            reverse('give_star'),
+            data=json.dumps({'post_id': str(post.id)}),
+            content_type='application/json',
+        )
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = give_star_view(request)
+        notification = Notification.objects.get(
+            user_id=self.owner.user_id,
+            display_id=self.viewer.user_id,
+            notification_type='POST_STAR',
+            sender_id=str(post.id),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content)['user_stars'], 1)
+        self.assertIn('1 star ', notification.message)
+
+    def test_watch_comments_endpoint_returns_comments_for_post(self):
+        post = UserPost.objects.create(author=self.owner)
+        PostComment.objects.create(
+            post=post,
+            author=self.viewer,
+            text='A watch-page comment',
+        )
+        request = self.factory.get(reverse('fetch_comments', args=[post.id]))
+        request.session = {'user_id': self.viewer.user_id}
+
+        response = fetch_video_comments(request, str(post.id))
+
+        self.assertEqual(response.status_code, 200)
+        payload = json.loads(response.content)
+        self.assertEqual(payload['status'], 'success')
+        self.assertEqual(
+            payload['comments'],
+            [{'user': self.viewer.user_id, 'text': 'A watch-page comment'}],
+        )
+
+    def test_post_likes_endpoint_lists_users_and_enforces_like_privacy(self):
+        post = UserPost.objects.create(author=self.owner)
+        post.likes.add(self.viewer)
+        legacy_user = self._create_user('legacy-liker')
+        PostLike.objects.create(post=post, user=legacy_user)
+        request = self.factory.get(reverse('post_likes', args=[post.id]))
+        request.session = {'user_id': self.owner.user_id}
+
+        response = post_likes_view(request, str(post.id))
+
+        self.assertEqual(response.status_code, 200)
+        payload = json.loads(response.content)
+        self.assertEqual(set(payload['liked_by']), {self.viewer.user_id, legacy_user.user_id})
+        self.assertEqual(payload['likes_count'], 2)
+
+        self.owner.who_can_see_like = 'no_one'
+        self.owner.save()
+        request.session = {'user_id': self.viewer.user_id}
+        denied_response = post_likes_view(request, str(post.id))
+        self.assertEqual(denied_response.status_code, 403)
+
+    def test_toggle_like_records_user_for_long_press_likes_list(self):
+        post = UserPost.objects.create(author=self.owner)
+        toggle_request = self.factory.post(
+            reverse('toggle_like'),
+            data=json.dumps({'post_id': str(post.id)}),
+            content_type='application/json',
+        )
+        toggle_request.session = {'user_id': self.viewer.user_id}
+
+        toggle_response = toggle_like_view(toggle_request)
+        likes_request = self.factory.get(reverse('post_likes', args=[post.id]))
+        likes_request.session = {'user_id': self.viewer.user_id}
+        likes_response = post_likes_view(likes_request, str(post.id))
+
+        self.assertEqual(toggle_response.status_code, 200)
+        self.assertEqual(json.loads(toggle_response.content)['liked'], True)
+        self.assertEqual(likes_response.status_code, 200)
+        self.assertEqual(
+            json.loads(likes_response.content)['liked_by'],
+            [self.viewer.user_id],
+        )
+        self.assertTrue(Notification.objects.filter(
+            user_id=self.owner.user_id,
+            display_id=self.viewer.user_id,
+            notification_type='POST_LIKE',
+            sender_id=str(post.id),
+        ).exists())
+
+    def test_watch_like_and_comment_notify_post_owner(self):
+        post = UserPost.objects.create(author=self.owner)
+        like_request = self.factory.post(
+            reverse('toggle_video_like', args=[str(post.id)]),
+        )
+        like_request.session = {'user_id': self.viewer.user_id}
+        like_response = toggle_video_like(like_request, str(post.id))
+
+        comment_request = self.factory.post(
+            reverse('add_video_comment', args=[str(post.id)]),
+            data=json.dumps({'comment_text': 'Watch comment'}),
+            content_type='application/json',
+        )
+        comment_request.session = {'user_id': self.viewer.user_id}
+        comment_response = add_video_comment(comment_request, str(post.id))
+
+        self.assertEqual(like_response.status_code, 200)
+        self.assertEqual(comment_response.status_code, 200)
+        self.assertTrue(Notification.objects.filter(
+            user_id=self.owner.user_id,
+            display_id=self.viewer.user_id,
+            notification_type='POST_LIKE',
+            sender_id=str(post.id),
+        ).exists())
+        self.assertTrue(Notification.objects.filter(
+            user_id=self.owner.user_id,
+            display_id=self.viewer.user_id,
+            notification_type='POST_COMMENT',
+            sender_id=str(post.id),
+        ).exists())
+
+    @patch('core.views.UserPost.objects.create')
+    def test_final_post_saves_the_allow_stars_choice(self, create_post):
+        requests = [
+            self.factory.post(
+                reverse('save_final_post'),
+                {
+                    'image_data': 'data:image/jpeg;base64,aGVsbG8=',
+                    'allow_stars': 'false',
+                },
+            ),
+            self.factory.post(
+                reverse('save_final_post'),
+                {'image_data': 'data:image/jpeg;base64,aGVsbG8='},
+            ),
+        ]
+        for request in requests:
+            request.session = {'user_id': self.owner.user_id}
+            response = save_final_post(request)
+            self.assertEqual(response.status_code, 200)
+
+        self.assertFalse(create_post.call_args_list[0].kwargs['allow_stars'])
+        self.assertTrue(create_post.call_args_list[1].kwargs['allow_stars'])
+
+
+class PersonalMessageActionTests(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.viewer = self._create_user('message-owner')
+        self.owner = self._create_user('message-recipient')
+        self.other = self._create_user('forward-recipient')
+
+    def _create_user(self, user_id):
+        return UserProfile.objects.create(
+            first_name=user_id,
+            last_name='User',
+            user_id=user_id,
+            password='test',
+            contact_method='email',
+            gender='other',
+            address_line_1='x',
+            city='y',
+            zip_code='00000',
+            country='z',
+        )
+
+    def _post_as_viewer(self, route_name, values):
+        request = self.factory.post(reverse(route_name), values)
+        request.session = {'user_id': self.viewer.user_id}
+        return request
+
+    def test_sent_text_can_be_edited_resent_and_forwarded(self):
+        original = Message.objects.create(
+            sender=self.viewer,
+            receiver=self.owner,
+            body='Original text',
+        )
+
+        edit_response = edit_personal_chat_message(self._post_as_viewer(
+            'edit_personal_chat_message',
+            {
+                'msg_id': str(original.id),
+                'receiver_id': self.owner.user_id,
+                'message': 'Edited text',
+            },
+        ))
+        self.assertEqual(edit_response.status_code, 200)
+        original.refresh_from_db()
+        self.assertEqual(original.body, 'Edited text')
+
+        resend_response = duplicate_personal_chat_message(self._post_as_viewer(
+            'duplicate_personal_chat_message',
+            {
+                'msg_id': str(original.id),
+                'receiver_id': self.owner.user_id,
+                'target_user_id': self.owner.user_id,
+                'action': 'resend',
+            },
+        ))
+        forward_response = duplicate_personal_chat_message(self._post_as_viewer(
+            'duplicate_personal_chat_message',
+            {
+                'msg_id': str(original.id),
+                'receiver_id': self.owner.user_id,
+                'target_user_id': self.other.user_id,
+                'action': 'forward',
+            },
+        ))
+
+        self.assertEqual(resend_response.status_code, 200)
+        self.assertEqual(forward_response.status_code, 200)
+        self.assertEqual(Message.objects.filter(
+            sender=self.viewer,
+            receiver=self.owner,
+            body='Edited text',
+        ).count(), 2)
+        self.assertTrue(Message.objects.filter(
+            sender=self.viewer,
+            receiver=self.other,
+            body='Edited text',
+        ).exists())
+
+    def test_received_message_cannot_be_edited_or_unsent_but_can_be_stored(self):
+        incoming = Message.objects.create(
+            sender=self.owner,
+            receiver=self.viewer,
+            body='Incoming text',
+        )
+        values = {
+            'msg_id': str(incoming.id),
+            'receiver_id': self.owner.user_id,
+        }
+
+        edit_response = edit_personal_chat_message(self._post_as_viewer(
+            'edit_personal_chat_message',
+            {**values, 'message': 'Not allowed'},
+        ))
+        save_response = toggle_save_chat_message(self._post_as_viewer(
+            'toggle_save_chat_message',
+            values,
+        ))
+        unsend_response = unsent_message_view(self._post_as_viewer(
+            'unsent_message',
+            values,
+        ))
+
+        self.assertEqual(edit_response.status_code, 403)
+        self.assertEqual(save_response.status_code, 200)
+        self.assertEqual(unsend_response.status_code, 403)
+        incoming.refresh_from_db()
+        self.assertEqual(incoming.body, 'Incoming text')
+        self.assertTrue(SavedChatMessage.objects.filter(
+            user=self.viewer,
+            message=incoming,
+        ).exists())
+
+    def test_received_message_can_be_resent_forwarded_and_stored_by_sender(self):
+        incoming = Message.objects.create(
+            sender=self.owner,
+            receiver=self.viewer,
+            body='Send this back from me',
+        )
+        resend_response = duplicate_personal_chat_message(self._post_as_viewer(
+            'duplicate_personal_chat_message',
+            {
+                'msg_id': str(incoming.id),
+                'receiver_id': self.owner.user_id,
+                'target_user_id': self.owner.user_id,
+                'action': 'resend',
+            },
+        ))
+        forward_response = duplicate_personal_chat_message(self._post_as_viewer(
+            'duplicate_personal_chat_message',
+            {
+                'msg_id': str(incoming.id),
+                'receiver_id': self.owner.user_id,
+                'target_user_id': self.other.user_id,
+                'action': 'forward',
+            },
+        ))
+        save_response = toggle_save_chat_message(self._post_as_viewer(
+            'toggle_save_chat_message',
+            {
+                'msg_id': str(incoming.id),
+                'receiver_id': self.owner.user_id,
+            },
+        ))
+        settings_request = self.factory.get(
+            reverse('personal_chat_settings', args=[self.owner.user_id]),
+        )
+        settings_request.session = {'user_id': self.viewer.user_id}
+        settings_response = personal_chat_setting_view(
+            settings_request,
+            self.owner.user_id,
+        )
+
+        self.assertEqual(resend_response.status_code, 200)
+        self.assertEqual(forward_response.status_code, 200)
+        self.assertEqual(save_response.status_code, 200)
+        self.assertTrue(Message.objects.filter(
+            sender=self.viewer,
+            receiver=self.owner,
+            body='Send this back from me',
+        ).exists())
+        self.assertTrue(Message.objects.filter(
+            sender=self.viewer,
+            receiver=self.other,
+            body='Send this back from me',
+        ).exists())
+        self.assertContains(settings_response, 'Stored Messages · They sent you')
+        self.assertContains(settings_response, 'Send this back from me')
+
+    def test_store_message_appears_in_that_chat_settings(self):
+        message = Message.objects.create(
+            sender=self.viewer,
+            receiver=self.owner,
+            body='Keep this note',
+        )
+        save_response = toggle_save_chat_message(self._post_as_viewer(
+            'toggle_save_chat_message',
+            {
+                'msg_id': str(message.id),
+                'receiver_id': self.owner.user_id,
+            },
+        ))
+        settings_request = self.factory.get(
+            reverse('personal_chat_settings', args=[self.owner.user_id]),
+        )
+        settings_request.session = {'user_id': self.viewer.user_id}
+        settings_response = personal_chat_setting_view(
+            settings_request,
+            self.owner.user_id,
+        )
+
+        self.assertEqual(save_response.status_code, 200)
+        self.assertContains(settings_response, 'Stored Messages')
+        self.assertContains(settings_response, 'Keep this note')
+        self.assertContains(
+            settings_response,
+            f'/personal_chat/{self.owner.user_id}/#message-{message.id}',
+        )
+
+
+class HiddenPersonalChatTests(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.hider = self._create_user('hide-owner')
+        self.partner = self._create_user('hide-partner')
+        Message.objects.create(
+            sender=self.hider,
+            receiver=self.partner,
+            body='Existing conversation',
+        )
+
+    def _create_user(self, user_id):
+        return UserProfile.objects.create(
+            first_name=user_id,
+            last_name='User',
+            user_id=user_id,
+            password='test',
+            contact_method='email',
+            gender='other',
+            address_line_1='x',
+            city='y',
+            zip_code='00000',
+            country='z',
+        )
+
+    def _hide(self, user, partner, code='private-code'):
+        request = self.factory.post(
+            reverse('hide_personal_chat', args=[partner.user_id]),
+            {'hide_code': code},
+        )
+        request.session = {'user_id': user.user_id}
+        return hide_personal_chat(request, partner.user_id)
+
+    def _unhide(self, user, partner):
+        request = self.factory.post(
+            reverse('unhide_personal_chat', args=[partner.user_id]),
+        )
+        request.session = {'user_id': user.user_id}
+        return unhide_personal_chat(request, partner.user_id)
+
+    def test_hiding_keeps_chat_in_both_lists_without_showing_messages(self):
+        response = self._hide(self.hider, self.partner)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(HiddenPersonalChat.objects.filter(owner=self.hider).exists())
+        for user, hidden_partner in (
+            (self.hider, self.partner),
+            (self.partner, self.hider),
+        ):
+            request = self.factory.get(reverse('chat_mate'))
+            request.session = {'user_id': user.user_id}
+            list_response = talk_view(request)
+            self.assertContains(
+                list_response,
+                f'/personal_chat/{hidden_partner.user_id}/',
+            )
+            self.assertContains(list_response, 'Hidden chat · Enter code to view')
+            self.assertNotContains(list_response, 'Existing conversation')
+
+        locked_chat_request = self.factory.get(
+            reverse('personal_chat', args=[self.partner.user_id]),
+        )
+        locked_chat_request.session = {'user_id': self.hider.user_id}
+        locked_chat_response = personal_chat(locked_chat_request, self.partner.user_id)
+        self.assertContains(locked_chat_response, 'Enter the passcode')
+        self.assertNotContains(locked_chat_response, 'Existing conversation')
+
+        duplicate_response = self._hide(self.partner, self.hider)
+        self.assertEqual(duplicate_response.status_code, 409)
+
+    def test_correct_code_opens_chat_once_per_visit_and_requires_code_for_both_users(self):
+        self._hide(self.hider, self.partner)
+        hidden_chat = HiddenPersonalChat.objects.get(owner=self.hider)
+        hidden_chat.is_unlocked = True
+        hidden_chat.save()
+        partner_session = {'user_id': self.partner.user_id}
+        request = self.factory.post(
+            reverse('personal_chat', args=[self.hider.user_id]),
+            {'hide_code': 'private-code'},
+        )
+        request.session = partner_session
+
+        unlock_response = personal_chat(request, self.hider.user_id)
+
+        self.assertEqual(unlock_response.status_code, 302)
+        opened_request = self.factory.get(
+            reverse('personal_chat', args=[self.hider.user_id]),
+        )
+        opened_request.session = partner_session
+        opened_response = personal_chat(opened_request, self.hider.user_id)
+        self.assertEqual(opened_response.status_code, 200)
+        self.assertEqual(opened_response['Cache-Control'], 'no-store, private')
+        self.assertContains(opened_response, 'Existing conversation')
+
+        send_request = self.factory.post(
+            reverse('personal_chat', args=[self.hider.user_id]),
+            {'message': 'Reply while unlocked'},
+        )
+        send_request.session = partner_session
+        send_response = personal_chat(send_request, self.hider.user_id)
+        self.assertEqual(send_response.status_code, 302)
+
+        after_send_request = self.factory.get(
+            reverse('personal_chat', args=[self.hider.user_id]),
+        )
+        after_send_request.session = partner_session
+        after_send_response = personal_chat(after_send_request, self.hider.user_id)
+        self.assertContains(after_send_response, 'Reply while unlocked')
+
+        reopened_request = self.factory.get(
+            reverse('personal_chat', args=[self.hider.user_id]),
+        )
+        reopened_request.session = partner_session
+        reopened_response = personal_chat(reopened_request, self.hider.user_id)
+        self.assertContains(reopened_response, 'Enter the passcode')
+
+        hider_request = self.factory.get(
+            reverse('personal_chat', args=[self.partner.user_id]),
+        )
+        hider_request.session = {'user_id': self.hider.user_id}
+        hider_response = personal_chat(hider_request, self.partner.user_id)
+        self.assertContains(hider_response, 'Enter the passcode')
+        self.assertEqual(self._hide(self.partner, self.hider).status_code, 409)
+
+    def test_hidden_chat_stays_listed_if_all_messages_are_deleted(self):
+        self._hide(self.hider, self.partner)
+        Message.objects.filter(
+            Q(sender=self.hider, receiver=self.partner)
+            | Q(sender=self.partner, receiver=self.hider),
+        ).delete()
+        request = self.factory.get(reverse('chat_mate'))
+        request.session = {'user_id': self.hider.user_id}
+
+        response = talk_view(request)
+
+        self.assertContains(
+            response,
+            f'/personal_chat/{self.partner.user_id}/',
+        )
+        self.assertContains(response, 'Hidden chat · Enter code to view')
+
+    def test_wrong_code_attempts_are_throttled(self):
+        self._hide(self.hider, self.partner)
+        session = {'user_id': self.partner.user_id}
+        for _ in range(5):
+            request = self.factory.post(
+                reverse('personal_chat', args=[self.hider.user_id]),
+                {'hide_code': 'incorrect'},
+            )
+            request.session = session
+            response = personal_chat(request, self.hider.user_id)
+
+        self.assertContains(response, 'Too many incorrect codes')
+        correct_request = self.factory.post(
+            reverse('personal_chat', args=[self.hider.user_id]),
+            {'hide_code': 'private-code'},
+        )
+        correct_request.session = session
+        throttled_response = personal_chat(correct_request, self.hider.user_id)
+        self.assertContains(throttled_response, 'Too many incorrect codes')
+        self.assertFalse(HiddenPersonalChat.objects.get(owner=self.hider).is_unlocked)
+
+    def test_only_hider_can_unhide(self):
+        self._hide(self.hider, self.partner)
+
+        forbidden_response = self._unhide(self.partner, self.hider)
+
+        self.assertEqual(forbidden_response.status_code, 403)
+        self.assertTrue(HiddenPersonalChat.objects.filter(owner=self.hider).exists())
+        owner_response = self._unhide(self.hider, self.partner)
+        self.assertEqual(owner_response.status_code, 200)
+        self.assertFalse(HiddenPersonalChat.objects.exists())
+
+        chat_request = self.factory.get(
+            reverse('personal_chat', args=[self.partner.user_id]),
+        )
+        chat_request.session = {'user_id': self.hider.user_id}
+        chat_response = personal_chat(chat_request, self.partner.user_id)
+        self.assertContains(chat_response, 'Existing conversation')
+
+
+class VoiceNoteTests(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.user = UserProfile.objects.create(
+            first_name='Voice',
+            last_name='User',
+            user_id='voice-user',
+            password='test',
+            contact_method='email',
+            gender='other',
+            address_line_1='x',
+            city='y',
+            zip_code='00000',
+            country='z',
+        )
+
+    @patch('core.views.VoiceNote.objects.create')
+    def test_authenticated_voice_upload_is_saved(self, create_voice):
+        audio = SimpleUploadedFile(
+            'voice.webm',
+            b'audio-bytes',
+            content_type='audio/webm',
+        )
+        request = self.factory.post(
+            reverse('save_voice_note'),
+            {'audio': audio},
+        )
+        request.session = {'user_id': self.user.user_id}
+
+        response = save_voice_note(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content)['status'], 'success')
+        create_voice.assert_called_once()
+        self.assertEqual(create_voice.call_args.kwargs['user'], self.user)
+        saved_audio = create_voice.call_args.kwargs['audio_file']
+        self.assertEqual(saved_audio.name, audio.name)
+        self.assertEqual(saved_audio.content_type, audio.content_type)
+
+    def test_voice_notes_page_requires_login_and_displays_empty_state(self):
+        anonymous_request = self.factory.get(reverse('listen_voice'))
+        anonymous_request.session = {}
+        self.assertEqual(voice_search_view(anonymous_request).status_code, 302)
+
+        request = self.factory.get(reverse('listen_voice'))
+        request.session = {'user_id': self.user.user_id}
+        response = voice_search_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No voice notes yet')
+
+    @patch('core.views.VoiceNote.objects.select_related')
+    def test_voice_list_hides_private_and_blocked_users_until_access_is_allowed(
+        self,
+        select_related,
+    ):
+        private_owner = UserProfile.objects.create(
+            first_name='Private',
+            last_name='Owner',
+            user_id='private-voice-owner',
+            password='test',
+            contact_method='email',
+            gender='other',
+            address_line_1='x',
+            city='y',
+            zip_code='00000',
+            country='z',
+            is_private=True,
+        )
+        blocked_owner = UserProfile.objects.create(
+            first_name='Blocked',
+            last_name='Owner',
+            user_id='blocked-voice-owner',
+            password='test',
+            contact_method='email',
+            gender='other',
+            address_line_1='x',
+            city='y',
+            zip_code='00000',
+            country='z',
+        )
+        voices = [
+            SimpleNamespace(
+                id='private-voice',
+                user=private_owner,
+                created_at=None,
+                audio_file=SimpleNamespace(url='/media/private.webm'),
+            ),
+            SimpleNamespace(
+                id='blocked-voice',
+                user=blocked_owner,
+                created_at=None,
+                audio_file=SimpleNamespace(url='/media/blocked.webm'),
+            ),
+            SimpleNamespace(
+                id='own-voice',
+                user=self.user,
+                created_at=None,
+                audio_file=SimpleNamespace(url='/media/own.webm'),
+            ),
+        ]
+        select_related.return_value.all.return_value = voices
+        self.user.blocked_users.add(blocked_owner)
+
+        def get_voice_page():
+            request = self.factory.get(reverse('listen_voice'))
+            request.session = {'user_id': self.user.user_id}
+            return voice_search_view(request)
+
+        response = get_voice_page()
+        self.assertNotContains(response, 'private-voice-owner')
+        self.assertNotContains(response, 'blocked-voice-owner')
+        self.assertContains(response, 'voice-user')
+        self.assertNotContains(response, '/media/private.webm')
+        self.assertNotContains(response, '/media/blocked.webm')
+
+        follower_following.objects.create(
+            follower_id=self.user.user_id,
+            following_id=private_owner.user_id,
+        )
+        follower_following.objects.create(
+            follower_id=private_owner.user_id,
+            following_id=self.user.user_id,
+        )
+        response = get_voice_page()
+        self.assertContains(response, 'private-voice-owner')
+        self.assertContains(response, '/media/private.webm')
+
+        self.user.blocked_users.remove(blocked_owner)
+        blocked_owner.blocked_users.add(self.user)
+        response = get_voice_page()
+        self.assertNotContains(response, 'blocked-voice-owner')
+        self.assertNotContains(response, '/media/blocked.webm')
+
+    @patch('core.views.VoiceNote.objects.filter')
+    def test_profile_radio_tab_loads_only_profile_owners_voice_notes(self, filter_voice_notes):
+        voice = SimpleNamespace(
+            user=self.user,
+            created_at=None,
+            audio_file=SimpleNamespace(url='/media/voice_notes/mine.webm'),
+        )
+        filter_voice_notes.return_value.order_by.return_value = [voice]
+        request = self.factory.get(reverse('tm_profile', args=[self.user.user_id]))
+        request.session = {'user_id': self.user.user_id}
+
+        response = profile_view(request, self.user.user_id)
+
+        self.assertEqual(response.status_code, 200)
+        filter_voice_notes.assert_called_once_with(user=self.user)
+        self.assertContains(response, '/media/voice_notes/mine.webm')
+        self.assertNotContains(response, 'No voice notes posted on this profile yet.')
+
+    @patch('core.views.random.shuffle', side_effect=lambda items: None)
+    @patch('core.views.VoiceNote.objects.select_related')
+    def test_voice_list_shuffles_on_revisit_and_disables_cache(self, select_related, _shuffle):
+        voices = [
+            SimpleNamespace(
+                id='voice-a',
+                user=self.user,
+                created_at=None,
+                audio_file=SimpleNamespace(url='/media/a.webm'),
+            ),
+            SimpleNamespace(
+                id='voice-b',
+                user=self.user,
+                created_at=None,
+                audio_file=SimpleNamespace(url='/media/b.webm'),
+            ),
+        ]
+        select_related.return_value.all.return_value = voices
+        request = self.factory.get(reverse('listen_voice'))
+        request.session = {
+            'user_id': self.user.user_id,
+            'voice_note_order': ['voice-a', 'voice-b'],
+            'voice_note_order_user': self.user.user_id,
+        }
+
+        response = voice_search_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(request.session['voice_note_order'], ['voice-b', 'voice-a'])
+        self.assertEqual(response['Cache-Control'], 'private, no-store')
+
+    @patch('core.views.random.shuffle', side_effect=lambda items: None)
+    def test_watch_video_order_changes_on_revisit(self, _shuffle):
+        first_video = UserPost.objects.create(author=self.user, media_type='video')
+        second_video = UserPost.objects.create(author=self.user, media_type='video')
+        previous_ids = [
+            str(post.id)
+            for post in UserPost.objects.filter(author=self.user).order_by('-created_at')
+        ]
+        request = self.factory.get(reverse('watch_show'))
+        request.session = {
+            'user_id': self.user.user_id,
+            'watch_post_order': previous_ids,
+            'watch_post_order_user': self.user.user_id,
+        }
+
+        response = watch_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotEqual(request.session['watch_post_order'], previous_ids)
+        self.assertEqual(
+            set(request.session['watch_post_order']),
+            {str(first_video.id), str(second_video.id)},
+        )
+        self.assertEqual(response['Cache-Control'], 'private, no-store')
+
+
+class MentionBackTests(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.viewer = UserProfile.objects.create(
+            first_name='Viewer',
+            last_name='User',
+            user_id='viewer',
+            password='test',
+            contact_method='email',
+            gender='other',
+            address_line_1='x',
+            city='y',
+            zip_code='00000',
+            country='z',
+        )
+        self.author = UserProfile.objects.create(
+            first_name='Author',
+            last_name='User',
+            user_id='author',
+            password='test',
+            contact_method='email',
+            gender='other',
+            address_line_1='x',
+            city='y',
+            zip_code='00000',
+            country='z',
+        )
+
+    def test_viewed_story_mentions_return_story_author(self):
+        story = Story.objects.create(
+            author=self.author,
+            story_media=SimpleUploadedFile('story.jpg', b'data', content_type='image/jpeg'),
+            media_type='image',
+            mentions=['viewer'],
+        )
+        story.viewers.add(self.viewer)
+
+        mention_back_users = get_mention_back_users_from_viewed_stories(self.viewer.user_id)
+
+        self.assertEqual(mention_back_users, ['author'])
+
+    def test_merge_mention_back_users_combines_session_and_viewed_story_ids(self):
+        story = Story.objects.create(
+            author=self.author,
+            story_media=SimpleUploadedFile('story.jpg', b'data', content_type='image/jpeg'),
+            media_type='image',
+            mentions=['viewer'],
+        )
+        story.viewers.add(self.viewer)
+
+        request = self.factory.post('/dummy')
+        request.session = self.client.session
+        request.session['mention_back_users'] = ['other-user']
+        request.session.save()
+
+        merged = merge_mention_back_users(request, self.viewer.user_id, ['manual-user'])
+
+        self.assertEqual(merged, ['manual-user', 'other-user', 'author'])
+
+    def test_story_mentions_are_validated_and_notify_the_mentioned_user(self):
+        self.assertEqual(
+            _normalize_story_mentions('author', ['viewer', 'missing', 'viewer', 'author']),
+            ['viewer'],
+        )
+
+        with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            request = self.factory.post(
+                '/upload_story_url/',
+                data={
+                    'story_file': SimpleUploadedFile(
+                        'story.webm',
+                        b'story media',
+                        content_type='video/webm',
+                    ),
+                    'mentions': json.dumps(['viewer']),
+                    'music_data': json.dumps({
+                        'title': 'Selected track',
+                        'artist': 'Selected artist',
+                        'preview': 'https://example.com/preview.mp3',
+                        'start': 7.5,
+                        'duration': 20,
+                    }),
+                    'music_embedded': '1',
+                },
+            )
+            request.session = {'user_id': self.author.user_id}
+            with patch('core.views.follower_following.objects.filter') as follower_filter:
+                follower_filter.return_value.values_list.return_value = []
+                response = upload_story(request)
+
+            self.assertEqual(response.status_code, 200)
+            story = Story.objects.get(author=self.author, music_title='Selected track')
+            self.assertEqual(story.music_start_seconds, 7.5)
+            self.assertEqual(story.music_duration_seconds, 20)
+            self.assertTrue(story.music_embedded)
+            self.assertEqual(story.media_type, 'video')
+            memory = StoryMemory.objects.get(original_story=story)
+            self.assertTrue(memory.music_embedded)
+            self.assertTrue(Notification.objects.filter(
+                user_id=self.viewer.user_id,
+                notification_type='STORY_MENTION',
+            ).exists())
+
+    def test_mentioned_user_can_add_story_to_their_own_stories(self):
+        with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            original = Story.objects.create(
+                author=self.author,
+                story_media=SimpleUploadedFile(
+                    'story.webm',
+                    b'animated story',
+                    content_type='video/webm',
+                ),
+                media_type='video',
+                mentions=[self.viewer.user_id],
+            )
+            request = self.factory.post(f'/add_story_to_yours/{original.id}/')
+            request.session = {'user_id': self.viewer.user_id}
+
+            with patch('core.views.follower_following.objects.filter') as follower_filter:
+                follower_filter.return_value.values_list.return_value = []
+                response = add_story_to_yours(request, str(original.id))
+
+            result = json.loads(response.content)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(result['status'], 'success')
+            copied_story = Story.objects.filter(author=self.viewer).order_by('-created_at').first()
+            self.assertIsNotNone(copied_story)
+            self.assertEqual(copied_story.author, self.viewer)
+            self.assertEqual(copied_story.media_type, 'video')
+            self.assertEqual(copied_story.mentions, [])
+            with copied_story.story_media.open('rb') as copied_media:
+                self.assertEqual(copied_media.read(), b'animated story')

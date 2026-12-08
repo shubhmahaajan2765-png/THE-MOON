@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moon Career | Build Your Online Business</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --moon-blue: #5FBDFF; --bg-dark: #000; }
+        body { background: var(--bg-dark); color: white; font-family: 'Plus Jakarta Sans', sans-serif; margin: 0; overflow-x: hidden; }
+        
+        /* Premium Header */
+        header { 
+            padding: 20px; display: flex; align-items: center; justify-content: space-between; 
+            position: sticky; top: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); z-index: 100;
+        }
+        .close-btn { cursor: pointer; font-size: 1.5rem; color: var(--moon-blue); }
+
+        .container { padding: 40px 20px; max-width: 800px; margin: auto; }
+        h1 { font-size: 2.5rem; color: var(--moon-blue); margin-bottom: 30px; animation: fadeInUp 0.8s; }
+        
+        .point { 
+            margin-bottom: 40px; padding: 20px; border-left: 3px solid var(--moon-blue);
+            background: #111; border-radius: 0 15px 15px 0; animation: slideIn 0.8s ease-out;
+        }
+        h3 { color: var(--moon-blue); margin-top: 0; }
+        
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-50px); } to { opacity: 1; transform: translateX(0); } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div style="font-weight:bold; font-size: 1.2rem;">Moon Career</div>
+        <i class="fa-solid fa-xmark close-btn" onclick="location.href='/tm_feed_area/'"></i>
+    </header>
+
+    <div class="container">
+        <h1>Build Your Digital Future.</h1>
+
+        <div class="point">
+            <h3>Moon Social Career</h3>
+            <p>Step into a dynamic digital ecosystem designed for creators, entrepreneurs, and digital visionaries to build thriving online careers from the ground up.</p>
+        </div>
+
+        <div class="point">
+            <h3>Gear Up Your Business</h3>
+            <p>Leverage advanced digital utilities, professional tools, and streamlined workflows to setup, manage, and scale your online business effectively.</p>
+        </div>
+
+        <div class="point">
+            <h3>Monetize & Scale</h3>
+            <p>Transform your passion and content into a steady revenue stream using integrated digital tools, direct audience connection, and smart monetization channels.</p>
+        </div>
+
+        <div class="point">
+            <h3>Your Digital Empire</h3>
+            <p>Whether you are launching a personal brand, digital storefront, or community business, Moon provides the ultimate platform to grow and succeed.</p>
+        </div>
+    </div>
+
+    <script>
+        // Simple scroll reveal effect
+        const points = document.querySelectorAll('.point');
+        window.addEventListener('scroll', () => {
+            points.forEach(p => {
+                const rect = p.getBoundingClientRect();
+                if(rect.top < window.innerHeight - 100) p.style.opacity = "1";
+            });
+        });
+    </script>
+</body>
+</html>

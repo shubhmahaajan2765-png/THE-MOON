@@ -1,0 +1,937 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>The Ⲙ∞Ꮑ - @{{ target_user.user_id }}'s Orbit</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root { --moon-pink: #ff1493; --moon-blue: #5FBDFF; --moon-purple: #2F0D66; }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body { font-family: 'Roboto', sans-serif; background: black; color: #fff; overflow-x: hidden; min-height: 100vh; }
+        
+        /* Background Stars */
+        .stars { position: fixed; width: 100%; height: 100%; background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat; z-index: 0; opacity: 0.3; pointer-events: none; }
+
+        /* Header */
+        .header {
+            position: sticky; top: 0; background: rgba(0,0,0,0.9);
+            padding: 15px 20px; display: flex; align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1); z-index: 1000; backdrop-filter: blur(10px);
+        }
+        .header i { font-size: 20px; margin-right: 20px; color: var(--moon-blue); cursor: pointer; transition: transform 0.2s; }
+        .header i:active { transform: scale(0.9); }
+
+        /* Post Cards Container */
+        .post-container { max-width: 500px; margin: 0 auto; padding: 20px 10px 80px; position: relative; z-index: 1; }
+        
+        /* Post Card - Transparent & Capsule Look */
+        .post-card { border: none !important; background: transparent !important; margin-bottom: 50px; position: relative; scroll-margin-top: 85px; }
+        
+        /* User Info Header */
+        .post-header-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; }
+        .post-user-info { display: flex; align-items: center; text-decoration: none; }
+        .post-user-info img { width: 35px; height: 35px; border-radius: 50%; margin-right: 12px; border: 1.5px solid var(--moon-blue); object-fit: cover; }
+        .post-user-info b { font-size: 14px; color: var(--moon-blue); letter-spacing: 0.5px; }
+
+        /* Post Options Menu Dropdown */
+        .post-options-container { position: relative; }
+        .options-btn { color: #888; font-size: 18px; cursor: pointer; padding: 5px 10px; transition: color 0.2s; }
+        .options-btn:hover { color: #fff; }
+
+        .options-dropdown {
+            display: none; position: absolute; right: 0; top: 30px;
+            background: #111; border: 1px solid var(--moon-blue);
+            border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.8);
+            z-index: 99; min-width: 160px; overflow: hidden;
+        }
+        .options-dropdown.show { display: block; }
+
+        .option-item {
+            padding: 12px 16px; font-size: 13px; font-weight: bold;
+            color: #fff; cursor: pointer; display: flex; align-items: center;
+            gap: 10px; transition: background 0.2s;
+        }
+        .option-item:hover { background: rgba(95, 189, 255, 0.15); }
+        .option-item.delete-item { color: #ff4d4d; }
+        .option-item.delete-item:hover { background: rgba(255, 77, 77, 0.15); }
+
+        /* Post Media - Capsule Shape */
+        .post-media { 
+            width: 100%; position: relative !important; overflow: hidden; 
+            background: transparent !important; padding: 0;
+            display: flex; justify-content: center;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 5;
+        }
+        
+        .post-media img, .post-media video { 
+            width: 95%; aspect-ratio: 2/3; object-fit: cover; 
+            display: block; border-radius: 45px; 
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.7);
+        }
+        
+        .post-zoom { transform: scale(1.05); }
+
+        /* VIP Actions Bar */
+        .post-actions { padding: 15px 25px; display: flex; align-items: center; gap: 10px; font-size: 22px; }
+        .post-actions i { cursor: pointer; transition: all 0.2s ease; color: #fff; }
+        .post-actions i:active { transform: scale(0.9); }
+        
+        .like-container { display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
+        .heart-btn { font-size: 38px !important; color: #555; transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        
+        .heart-btn.liked { 
+            color: #ff0000 !important; 
+            transform: scale(1.1); 
+            filter: drop-shadow(0 0 8px #ff0000); 
+        }
+        .heart-btn.like-pop { animation: heartLikePop .65s cubic-bezier(.2,.8,.2,1); }
+        .heart-btn.unlike-pop { animation: heartUnlikePop .5s ease-out; }
+        @keyframes heartLikePop {
+            0% { transform:scale(.75) rotate(0); }
+            35% { transform:scale(1.65) rotate(-12deg); }
+            65% { transform:scale(.92) rotate(5deg); }
+            100% { transform:scale(1.1) rotate(0); }
+        }
+        @keyframes heartUnlikePop {
+            0% { transform:scale(1.1); }
+            40% { transform:scale(.65) rotate(-14deg); filter:drop-shadow(0 0 9px #8b95a5); }
+            75% { transform:scale(1.12) rotate(5deg); }
+            100% { transform:scale(1); filter:none; }
+        }
+        .heart-particle {
+            position:absolute; z-index:8; top:50%; left:50%; font-size:15px;
+            pointer-events:none; animation:heartParticleBurst .8s cubic-bezier(.15,.7,.25,1) forwards;
+            color:var(--moon-pink); filter:drop-shadow(0 0 5px currentColor);
+        }
+        .heart-particle.unlike { color:#aab4c2; }
+        @keyframes heartParticleBurst {
+            0% { opacity:1; transform:translate(-50%,-50%) scale(.35) rotate(0); }
+            100% {
+                opacity:0;
+                transform:translate(calc(-50% + var(--particle-x)),calc(-50% + var(--particle-y))) scale(0) rotate(100deg);
+            }
+        }
+        
+        .count-text { font-size: 12px; color: #aaa; font-weight: bold; margin-left: 5px; margin-right: 12px; pointer-events: none; }
+        .likes-overlay { display: none; position: fixed; inset: 0; z-index: 12001; background: rgba(0,0,0,.8); align-items: flex-end; justify-content: center; }
+        .likes-panel { width: 100%; max-width: 520px; max-height: 70vh; overflow-y: auto; padding: 20px; border: 1px solid #333; border-radius: 24px 24px 0 0; background: #101010; color: white; }
+        .likes-user-row { padding: 12px 4px; border-bottom: 1px solid #222; color: var(--moon-blue); font-weight: bold; }
+
+        /* Caption & Comments Preview */
+        .post-caption-area { padding: 0 25px 15px; }
+        .post-caption-area p { font-size: 13px; color: #ccc; line-height: 1.5; }
+        .post-caption-area b { color: white; margin-right: 5px; }
+        .view-comments-btn { font-size: 11px; color: #555; margin-top: 8px; cursor: pointer; display: inline-block; font-weight: bold; }
+        .view-comments-btn:hover { color: var(--moon-blue); }
+        .post-star-rating { display: flex; align-items: center; gap: 7px; width: fit-content; margin: 0 25px 14px; padding: 7px 11px; border-radius: 18px; background: rgba(255,255,255,.05); cursor: pointer; touch-action: manipulation; user-select: none; }
+        .post-star-rating:active { background: rgba(255,215,0,.12); }
+        .post-star-rating .rating-star { color: #777; font-size: 16px; }
+        .post-star-rating .rating-star.is-given { color: #ffd700; filter: drop-shadow(0 0 4px #ffd700); }
+        .star-count-badge { font-size: 13px; font-weight: bold; color: #aaa; }
+        .user-star-given { font-size: 10px; color: #ffd700; font-weight: bold; }
+        .star-details-overlay { display: none; position: fixed; inset: 0; z-index: 12000; background: rgba(0,0,0,.8); align-items: flex-end; justify-content: center; }
+        .star-details-panel { width: 100%; max-width: 520px; max-height: 70vh; overflow-y: auto; padding: 20px; border: 1px solid #333; border-radius: 24px 24px 0 0; background: #101010; color: white; }
+        .star-details-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 4px; border-bottom: 1px solid #222; }
+        .star-details-given { color: #ffd700; letter-spacing: 2px; }
+
+        /* Bottom Sheets */
+        .sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; z-index: 9999; backdrop-filter: blur(5px); }
+        .comment-sheet { 
+            position: fixed; bottom: -100%; left: 0; width: 100%; height: 60vh; 
+            background: rgba(10, 10, 10, 0.98); border-top: 2px solid var(--moon-blue);
+            border-radius: 30px 30px 0 0; z-index: 10000;
+            transition: bottom 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            padding: 20px; backdrop-filter: blur(15px);
+            display: flex; flex-direction: column;
+        }
+        .comment-sheet.active { bottom: 0; }
+        .sheet-handle { width: 45px; height: 5px; background: rgba(255,255,255,0.2); border-radius: 10px; margin: 0 auto 15px; flex-shrink: 0; }
+        
+        .sheet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #222; flex-shrink: 0; }
+        .sheet-header h3 { font-size: 18px; color: var(--moon-blue); letter-spacing: 1px; }
+
+        /* Comment Input Box */
+        .comment-input-box { display: flex; gap: 10px; margin-top: auto; padding: 15px 0 5px; border-top: 1px solid #222; flex-shrink: 0; align-items: center; }
+        .comment-input-box input { flex:1; background: #111; border: 1px solid #222; color: white; padding: 12px 18px; border-radius: 25px; outline:none; font-size: 13px; }
+        .comment-input-box input:focus { border-color: var(--moon-blue); }
+
+        /* VIP Share Sheet Buttons */
+        .vip-send-btn {
+            background: linear-gradient(45deg, #5FBDFF, #2F0D66);
+            border: none; padding: 8px 20px; border-radius: 25px;
+            color: white; font-size: 11px; font-weight: bold; cursor: pointer;
+            text-transform: uppercase; letter-spacing: 1px;
+            box-shadow: 0 4px 10px rgba(95, 189, 255, 0.2); transition: all 0.2s;
+        }
+        .vip-send-btn:active { transform: scale(0.95); }
+        .vip-send-btn.sent { background: #222; color: #555; box-shadow: none; cursor: default; }
+
+        /* Balloon Rain (Like) */
+        .heart-balloon { 
+            position: fixed; top:var(--origin-y); left:var(--origin-x); font-size: 2.5rem; color: var(--moon-pink);
+            z-index: 10001; pointer-events: none;
+            animation: flyUpAndFade 3.5s cubic-bezier(.18,.67,.35,1) forwards;
+            filter: drop-shadow(0 0 10px var(--moon-pink));
+        }
+        @keyframes flyUpAndFade { 
+            0% { transform:translate(-50%,0) scale(.4) rotate(0); opacity:0; }
+            12% { opacity:1; }
+            100% { transform:translate(calc(-50% + var(--drift)), -100vh) scale(1.25) rotate(var(--spin)); opacity:0; }
+        }
+        
+        @media (prefers-reduced-motion:reduce) {
+            .heart-balloon, .heart-particle, .heart-btn.like-pop, .heart-btn.unlike-pop {
+                animation-duration:.01ms !important;
+            }
+            .post-media, .heart-btn { transition:none !important; }
+        }
+        
+        .no-post { text-align: center; margin-top: 100px; color: #444; }
+    </style>
+</head>
+<body>
+    <div class="stars"></div>
+
+    <div class="header">
+        <i class="fa-solid fa-arrow-left" onclick="history.back()"></i>
+        <div style="font-weight: bold; font-size: 16px; letter-spacing: 0.5px;">@{{ target_user.user_id }}'s Orbit</div>
+    </div>
+
+    <div class="post-container">
+        {% for post in posts %}
+        <div class="post-card" id="post-{{ post.id }}">
+            
+            <div class="post-header-bar">
+                <div class="post-user-info">
+                    <img src="{% if target_user.profile_picture %}{{ target_user.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" alt="">
+                    <b onclick="location.href='/tm_profile/{{ target_user.user_id }}/'" style="cursor:pointer;">@{{ target_user.user_id }}</b>
+                </div>
+
+                <!-- 🟢 Top-Right 3-Dots Menu Dropdown -->
+                <div class="post-options-container">
+                    <i class="fa-solid fa-ellipsis-vertical options-btn" onclick="toggleOptionsMenu(event, '{{ post.id }}')"></i>
+                    <div class="options-dropdown" id="dropdown-{{ post.id }}">
+                        {% if post.can_share %}<div class="option-item" onclick="triggerNativeAppShare('{{ post.id }}', '{{ target_user.user_id }}')">
+                            <i class="fa-solid fa-share-nodes" style="color:var(--moon-blue); font-size:16px;"></i> Share Post
+                        </div>
+                        {% endif %}
+
+                        {% if post.can_share %}<div class="option-item" onclick="openSheet('share-{{ post.id }}')">
+                            <i class="fa-solid fa-user-group" style="color:var(--moon-blue); font-size:14px;"></i> Send to Moon Mates
+                        </div>{% endif %}
+                        
+                        <div class="option-item" onclick="copyPostLink('{{ post.id }}')">
+                            <i class="fa-solid fa-link" style="color:var(--moon-blue); font-size:14px;"></i> Copy Link
+                        </div>
+
+                        <div class="option-item" onclick="savePostToGallery('{{ post.id }}')">
+                            <i class="fa-solid fa-download" style="color:var(--moon-blue); font-size:14px;"></i> Save to Gallery
+                        </div>
+
+                        {% if me.user_id == target_user.user_id %}
+                        <div class="option-item delete-item" onclick="deletePost('{{ post.id }}')">
+                            <i class="fa-solid fa-trash-can"></i> Delete Post
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="post-media" id="media-{{ post.id }}" ondblclick="toggleLike('{{ post.id }}')">
+                {% if post.post_image %}
+                    {% if post.media_type == 'video' %}
+                        <video class="moon-video" src="{{ post.post_image.url }}" loop muted playsinline loading="lazy"></video>
+                    {% else %}
+                        <img src="{{ post.post_image.url }}" alt="Orbit Media" loading="lazy">
+                    {% endif %}
+                {% else %}
+                    <div style="background:#111; height:300px; display:flex; align-items:center; justify-content:center; color:#555; border-radius:45px; width:95%;">No media available</div>
+                {% endif %}
+            </div>
+
+            <div class="post-actions">
+                <div class="like-container"
+                     {% if post.can_view_likes %}onpointerdown="startLikePress(event, '{{ post.id }}')"
+                     onpointerup="endLikePress('{{ post.id }}')"
+                     onpointerleave="endLikePress('{{ post.id }}')"
+                     onpointercancel="endLikePress('{{ post.id }}')"
+                     oncontextmenu="return false"{% endif %}
+                     {% if post.can_like %}onclick="handleLikeClick(event, '{{ post.id }}', true)"{% endif %}>
+                    {% if post.can_like %}
+                    <i class="fa-solid fa-heart heart-btn {% if post.id in user_liked_post_ids %}liked{% endif %}" id="btn-{{ post.id }}"></i>
+                    {% endif %}
+                    {% if post.can_view_likes %}
+                    <span class="count-text" id="count-{{ post.id }}">{{ post.total_likes|default:post.likes.count }}</span>
+                    {% endif %}
+                </div>
+
+                <i class="fa-regular fa-comment" style="font-size: 24px;" onclick="openSheet('comment-{{ post.id }}')"></i>
+                <span class="count-text" id="comment-count-display-{{ post.id }}">{{ post.comments.count }}</span>
+
+                <!-- 🟢 Updated Paper Plane Icon to trigger Native Share or Custom Sheet -->
+                {% if post.can_share %}
+                <i class="fa-regular fa-paper-plane" style="font-size: 24px;" role="button" aria-label="Share within Moon Orbit" onclick="openSheet('share-{{ post.id }}')"></i>
+                <span class="count-text" id="share-count-{{ post.id }}">{{ post.shares.count|default:"0" }}</span>
+                {% endif %}
+            </div>
+
+            <div class="post-caption-area">
+                <p>
+                    <b onclick="location.href='/tm_profile/{{ target_user.user_id }}/'" style="cursor:pointer; color:var(--moon-blue);">@{{ target_user.user_id }}</b> 
+                    {{ post.post_caption|default:"" }}
+                </p>
+                
+                <div id="preview-list-{{ post.id }}" style="margin-top: 8px;">
+                    {% for comment in post.comments.all|slice:":2" %}
+                        <p style="font-size: 12px; margin: 4px 0; color: #bbb;">
+                            <b style="color:var(--moon-blue); font-size: 12px;">@{{ comment.author.user_id }}</b> {{ comment.text }}
+                        </p>
+                    {% endfor %}
+                </div>
+                
+                {% if post.comments.count > 0 %}
+                <span class="view-comments-btn" id="view-all-btn-text-{{ post.id }}" onclick="openSheet('comment-{{ post.id }}')">
+                    View all {{ post.comments.count }} comments...
+                </span>
+                {% endif %}
+            </div>
+            {% if post.allow_stars %}
+            <div class="post-star-rating" id="star-box-{{ post.id }}" role="button" tabindex="0"
+                 aria-label="Give stars to this post; hold to see who gave stars"
+                 onpointerdown="startStarPress(event, '{{ post.id }}')"
+                 onpointerup="endStarPress('{{ post.id }}')"
+                 onpointerleave="endStarPress('{{ post.id }}')"
+                 onpointercancel="endStarPress('{{ post.id }}')"
+                 oncontextmenu="return false"
+                 onclick="handleStarClick(event, '{{ post.id }}')"
+                 onkeydown="if(event.key === 'Enter' || event.key === ' ') { event.preventDefault(); giveStar('{{ post.id }}'); }">
+                <span id="star-icons-{{ post.id }}">
+                    {% for star_value in post.star_values %}
+                    <i class="fa-{% if star_value <= post.user_given_stars %}solid{% else %}regular{% endif %} fa-star rating-star {% if star_value <= post.user_given_stars %}is-given{% endif %}"></i>
+                    {% endfor %}
+                </span>
+                <span class="star-count-badge" id="star-count-{{ post.id }}">{{ post.total_stars|default:"0" }}</span>
+                <span class="user-star-given" id="user-star-count-{{ post.id }}">
+                    {% if post.user_given_stars > 0 %}You: {{ post.user_given_stars }}/5{% endif %}
+                </span>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- COMMENT SHEET LAYER -->
+        <div class="sheet-overlay" id="overlay-comment-{{ post.id }}" onclick="closeSheet('comment-{{ post.id }}')"></div>
+        <div class="comment-sheet" id="sheet-comment-{{ post.id }}">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <h3>Comments Base</h3>
+                <i class="fa-solid fa-circle-xmark" style="color: #555; font-size: 22px; cursor:pointer;" onclick="closeSheet('comment-{{ post.id }}')"></i>
+            </div>
+            
+            <div style="flex: 1; overflow-y: auto; padding-right: 5px; margin-bottom: 10px;" id="list-{{ post.id }}">
+                {% for comment in post.comments.all %}
+                <p style="margin-bottom: 12px; font-size: 13px; line-height: 1.4; border-bottom: 1px solid #111; padding-bottom: 8px;">
+                    <b style="color:var(--moon-blue); font-size: 13px;">@{{ comment.user.user_id }}:</b> {{ comment.text }}
+                </p>
+                {% empty %}
+                <p id="empty-comment-{{ post.id }}" style="text-align: center; color: #444; font-size: 13px; margin-top: 30px;">No cosmic comments shared here yet.</p>
+                {% endfor %}
+            </div>
+            
+            {% if post.can_comment %}<div class="comment-input-box">
+                <input type="text" id="input-{{ post.id }}" placeholder="Add a comment to orbit...">
+                <button type="button" id="submit-btn-{{ post.id }}" onclick="addComment('{{ post.id }}')" style="background:var(--moon-blue); border:none; padding:12px 22px; border-radius:25px; font-weight:bold; color:black; font-size:12px; cursor:pointer;">Send</button>
+            </div>{% endif %}
+        </div>
+
+        <!-- 🟢 DIRECT ALL-APP & ORBIT SHARE SHEET LAYER -->
+        <div class="sheet-overlay" id="overlay-share-{{ post.id }}" onclick="closeSheet('share-{{ post.id }}')"></div>
+        <div class="comment-sheet" id="sheet-share-{{ post.id }}" style="height: 65vh; background: rgba(8,8,8,0.98);">
+            <div class="sheet-handle" style="background: var(--moon-blue); opacity: 0.3;"></div>
+            <div class="sheet-header">
+                <h3>Share within Moon Orbit</h3>
+                <i class="fa-solid fa-circle-xmark" style="color: #555; font-size: 22px; cursor:pointer;" onclick="closeSheet('share-{{ post.id }}')"></i>
+            </div>
+            
+            <p style="color:#aaa; font-size:12px; margin:10px 0 16px;">
+                Send this post to a Moon Mate.
+            </p>
+
+            <div style="font-size: 12px; color: var(--moon-blue); font-weight: bold; margin: 10px 0; letter-spacing: 0.5px;">
+                Direct Moon Mates:
+            </div>
+            
+            <!-- In-App Friends List -->
+            <div style="flex: 1; overflow-y: auto; padding: 5px;">
+                {% for friend in my_friends %}
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <img src="{% if friend.profile_picture %}{{ friend.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" style="width:42px; height:42px; border-radius:50%; border: 1px solid #222; object-fit: cover;">
+                        <div>
+                            <span style="font-size:14px; font-weight:bold; color:white;">@{{ friend.user_id }}</span><br>
+                            <span style="font-size:11px; color:#555;">Moon Mate</span>
+                        </div>
+                    </div>
+                    <button class="vip-send-btn" id="sbtn-{{ post.id }}-{{ friend.user_id }}" onclick="sendShare('{{ post.id }}', '{{ friend.user_id }}')">Send</button>
+                </div>
+                {% empty %}
+                <p style="text-align: center; color: #444; font-size: 13px; margin-top: 15px;">No direct friends connected yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="no-post">
+            <p style="font-size: 16px; font-weight: bold; margin-bottom: 5px;">🌙 Orbit is Quiet</p>
+            <p style="font-size: 12px; color: #555;">This user hasn't shared any movements yet.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+<script src="{% static 'js/moon_gallery.js' %}"></script>
+<script>
+    async function savePostToGallery(postId) {
+        const formData = new FormData();
+        formData.append('post_id', postId);
+        try {
+            const response = await fetch('/save_post_to_gallery/', {
+                method: 'POST',
+                headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+                body: formData,
+                credentials: 'same-origin'
+            });
+            const data = await response.json();
+            if (!response.ok || data.status !== 'success') {
+                throw new Error(data.message || 'Could not save this post.');
+            }
+            const result = await window.saveMediaToPhoneGallery(data.media_url, data.file_name);
+            alert(result.message || 'Post saved to your phone gallery.');
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+        // Dropdown menu toggle logic
+        function toggleOptionsMenu(event, postId) {
+            event.stopPropagation();
+            document.querySelectorAll('.options-dropdown').forEach(d => {
+                if (d.id !== 'dropdown-' + postId) d.classList.remove('show');
+            });
+            const dropdown = document.getElementById('dropdown-' + postId);
+            if (dropdown) dropdown.classList.toggle('show');
+        }
+
+        window.addEventListener('click', () => {
+            document.querySelectorAll('.options-dropdown').forEach(d => d.classList.remove('show'));
+        });
+
+        function getPostSharePayload(postId, targetUserId) {
+            const postCard = document.getElementById('post-' + postId);
+            const media = postCard?.querySelector('.post-media img, .post-media video');
+            const caption = postCard?.querySelector('.post-caption-area > p')?.innerText.trim() || '';
+            const requestId = `${postId}-${Date.now()}`;
+
+            return {
+                requestId,
+                postId,
+                targetUserId,
+                origin: window.location.origin,
+                mediaUrl: media?.currentSrc || media?.src || '',
+                mediaType: media?.tagName === 'VIDEO' ? 'video' : 'image',
+                caption: `${caption}\n\nShared from The Moon by @${targetUserId}`.trim()
+            };
+        }
+
+        function triggerNativeAppShare(postId, targetUserId) {
+            const payload = getPostSharePayload(postId, targetUserId);
+            if (window.MoonPostShare) {
+                window.MoonPostShare.postMessage(JSON.stringify(payload));
+                return;
+            }
+
+            if (navigator.share) {
+                navigator.share({ title: `The Moon - @${targetUserId}`, text: payload.caption })
+                    .catch(error => alert(`Could not share this post: ${error.message}`));
+            } else {
+                alert('Sharing is not available on this device.');
+            }
+        }
+
+        function copyPostLink(postId) {
+            const postUrl = new URL(window.location.href);
+            postUrl.searchParams.set('post_id', postId);
+
+            const copyFallback = () => {
+                const input = document.createElement('textarea');
+                input.value = postUrl.toString();
+                input.style.position = 'fixed';
+                input.style.opacity = '0';
+                document.body.appendChild(input);
+                input.select();
+                const copied = document.execCommand('copy');
+                input.remove();
+                if (!copied) throw new Error('Clipboard access was denied.');
+            };
+
+            const copyPromise = navigator.clipboard?.writeText
+                ? navigator.clipboard.writeText(postUrl.toString())
+                : Promise.resolve().then(copyFallback);
+            copyPromise
+                .then(() => alert('Post link copied.'))
+                .catch(error => {
+                    try {
+                        copyFallback();
+                        alert('Post link copied.');
+                    } catch (_) {
+                        alert(`Could not copy the post link: ${error.message}`);
+                    }
+                });
+        }
+
+        window.onMoonPostShareResult = (requestId, error) => {
+            if (error) alert(`Could not share this post: ${error}`);
+        };
+
+        window.onMoonPostShareFallback = (requestId, error) => {
+            alert(`Could not attach the photo/video (${error}). Sharing the post link instead.`);
+        };
+
+        // Delete Post Handler
+        function deletePost(postId) {
+            if (!confirm("Are you sure you want to delete this post permanently?")) return;
+
+            fetch('/delete_post/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                body: JSON.stringify({ 'post_id': postId })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const postCard = document.getElementById('post-' + postId);
+                    if (postCard) postCard.remove();
+                } else {
+                    alert(data.message || 'Could not delete post.');
+                }
+            })
+            .catch(err => {
+                console.error("Delete Error:", err);
+                alert("Network error while deleting post.");
+            });
+        }
+
+        const likePressTimers = {};
+        const likeLongPressTriggered = {};
+
+        function startLikePress(event, postId) {
+            if (event.button !== undefined && event.button !== 0) return;
+            likeLongPressTriggered[postId] = false;
+            likePressTimers[postId] = setTimeout(() => {
+                likeLongPressTriggered[postId] = true;
+                openLikes(postId);
+            }, 550);
+        }
+
+        function endLikePress(postId) {
+            clearTimeout(likePressTimers[postId]);
+        }
+
+        function handleLikeClick(event, postId, canLike) {
+            if (likeLongPressTriggered[postId]) {
+                event.preventDefault();
+                likeLongPressTriggered[postId] = false;
+                return;
+            }
+            if (canLike) toggleLike(postId);
+        }
+
+        function openLikes(postId) {
+            const overlay = document.getElementById('likes-overlay');
+            const list = document.getElementById('likes-list');
+            const heading = document.getElementById('likes-heading');
+            list.innerHTML = '<p style="color:#888;text-align:center;padding:20px">Loading...</p>';
+            heading.textContent = 'Liked by';
+            overlay.style.display = 'flex';
+
+            fetch(`/post_likes/${encodeURIComponent(postId)}/`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status !== 'success') throw new Error(data.message || 'Could not load likes.');
+                    heading.textContent = `Liked by ${data.likes_count}`;
+                    list.replaceChildren();
+                    if (!data.liked_by.length) {
+                        list.innerHTML = '<p style="color:#888;text-align:center;padding:20px">No likes yet.</p>';
+                        return;
+                    }
+                    data.liked_by.forEach(userId => {
+                        const row = document.createElement('div');
+                        row.className = 'likes-user-row';
+                        row.textContent = '@' + userId;
+                        list.appendChild(row);
+                    });
+                })
+                .catch(error => {
+                    list.innerHTML = '';
+                    const message = document.createElement('p');
+                    message.style.cssText = 'color:#ff7777;text-align:center;padding:20px';
+                    message.textContent = error.message;
+                    list.appendChild(message);
+                });
+        }
+
+        function closeLikes() {
+            document.getElementById('likes-overlay').style.display = 'none';
+        }
+
+        function toggleLike(postId) {
+            const btn = document.getElementById('btn-' + postId);
+            const countSpan = document.getElementById('count-' + postId);
+            const mediaArea = document.getElementById('media-' + postId);
+            if (!btn || !mediaArea) return;
+            const likeContainer = btn.closest('.like-container');
+            if (likeContainer?.dataset.pending === 'true') return;
+            if (likeContainer) likeContainer.dataset.pending = 'true';
+            
+            fetch('/toggle_like/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                body: JSON.stringify({ 'post_id': postId })
+            })
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not update like.');
+                }
+                return data;
+            })
+            .then(data => {
+                if (countSpan && data.likes_count !== null) {
+                    countSpan.innerText = data.likes_count;
+                }
+                btn.classList.toggle('liked', data.liked === true);
+                btn.classList.remove('like-pop', 'unlike-pop');
+                void btn.offsetWidth;
+                btn.classList.add(data.liked ? 'like-pop' : 'unlike-pop');
+                window.setTimeout(
+                    () => btn.classList.remove('like-pop', 'unlike-pop'),
+                    700,
+                );
+
+                if (likeContainer) {
+                    const particleCount = data.liked ? 8 : 5;
+                    for (let index = 0; index < particleCount; index++) {
+                        const particle = document.createElement('span');
+                        const angle = (Math.PI * 2 * index) / particleCount;
+                        const distance = data.liked ? 46 : 32;
+                        particle.className = `heart-particle${data.liked ? '' : ' unlike'}`;
+                        particle.textContent = data.liked ? '♥' : '♡';
+                        particle.style.setProperty('--particle-x', `${Math.cos(angle) * distance}px`);
+                        particle.style.setProperty('--particle-y', `${Math.sin(angle) * distance}px`);
+                        likeContainer.appendChild(particle);
+                        window.setTimeout(() => particle.remove(), 850);
+                    }
+                }
+
+                mediaArea.classList.remove('post-zoom');
+                void mediaArea.offsetWidth;
+                mediaArea.classList.add('post-zoom');
+                window.setTimeout(() => mediaArea.classList.remove('post-zoom'), 320);
+                if (data.liked) createBalloonRain(mediaArea);
+            })
+            .catch(err => {
+                console.error('Like Error:', err);
+                alert(err.message || 'Could not update like. Please try again.');
+            })
+            .finally(() => {
+                if (likeContainer) delete likeContainer.dataset.pending;
+            });
+        }
+
+        function createBalloonRain(origin) {
+            const bounds = origin.getBoundingClientRect();
+            const originX = bounds.left + bounds.width / 2;
+            const originY = bounds.top + bounds.height / 2;
+            const colors = ['#ff4f91', '#ff6b6b', '#ff9ac5', '#ffd166'];
+            const symbols = ['♥', '💖', '💕', '💗'];
+            for (let index = 0; index < 14; index++) {
+                const balloon = document.createElement('span');
+                balloon.className = 'heart-balloon';
+                balloon.textContent = symbols[index % symbols.length];
+                balloon.style.setProperty('--origin-x', `${originX}px`);
+                balloon.style.setProperty('--origin-y', `${originY}px`);
+                balloon.style.setProperty('--drift', `${Math.random() * 180 - 90}px`);
+                balloon.style.setProperty('--spin', `${Math.random() * 70 - 35}deg`);
+                balloon.style.color = colors[index % colors.length];
+                balloon.style.animationDelay = `${index * 45}ms`;
+                document.body.appendChild(balloon);
+                window.setTimeout(() => balloon.remove(), 4300);
+            }
+        }
+
+        const selectedPostId = '{{ selected_post_id|default:""|escapejs }}';
+        if (selectedPostId) {
+            window.addEventListener('DOMContentLoaded', () => {
+                document.getElementById(`post-${selectedPostId}`)
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, { once: true });
+        }
+
+        function openSheet(id) {
+            const sheet = document.getElementById('sheet-' + id);
+            const overlay = document.getElementById('overlay-' + id);
+            if(sheet && overlay) {
+                sheet.classList.add('active');
+                overlay.style.display = 'block';
+                document.body.style.overflow = 'hidden';
+            }
+        }
+        
+        function closeSheet(id) {
+            const sheet = document.getElementById('sheet-' + id);
+            const overlay = document.getElementById('overlay-' + id);
+            if(sheet && overlay) {
+                sheet.classList.remove('active');
+                overlay.style.display = 'none';
+                document.body.style.overflow = '';
+            }
+        }
+
+        function addComment(postId) {
+            const input = document.getElementById('input-' + postId);
+            const list = document.getElementById('list-' + postId);
+            const preview = document.getElementById('preview-list-' + postId);
+            const emptyMsg = document.getElementById('empty-comment-' + postId);
+            const text = input.value.trim();
+            if(!text) return;
+
+            const btn = document.getElementById('submit-btn-' + postId);
+            const originalText = btn ? btn.innerText : "Send";
+            if(btn) {
+                btn.innerText = "...";
+                btn.disabled = true;
+            }
+
+            fetch('/add_comment/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                body: JSON.stringify({ 'post_id': postId, 'text': text })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(btn) {
+                    btn.innerText = originalText;
+                    btn.disabled = false;
+                }
+
+                if(data.status === 'success') {
+                    if(emptyMsg) emptyMsg.remove();
+
+                    const commentHtml = `<b style="color:var(--moon-blue); font-size:13px;">@${data.user_id}:</b> ${data.text}`;
+                    
+                    const p = document.createElement('p');
+                    p.style = "margin-bottom: 12px; font-size: 13px; line-height: 1.4; border-bottom: 1px solid #111; padding-bottom: 8px;";
+                    p.innerHTML = commentHtml;
+                    list.prepend(p); 
+
+                    const pPre = document.createElement('p');
+                    pPre.style = "font-size: 12px; margin: 4px 0; color: #bbb;";
+                    pPre.innerHTML = `<b style="color:var(--moon-blue); font-size: 12px;">@${data.user_id}</b> ${data.text}`;
+                    preview.prepend(pPre);
+                    
+                    if(preview.children.length > 2) {
+                        preview.removeChild(preview.lastChild);
+                    }
+
+                    const mainCounter = document.getElementById('comment-count-display-' + postId);
+                    const btnTextCounter = document.getElementById('view-all-btn-text-' + postId);
+                    
+                    if(mainCounter) {
+                        let cnt = parseInt(mainCounter.innerText) || 0;
+                        mainCounter.innerText = cnt + 1;
+                        if(btnTextCounter) btnTextCounter.innerText = `View all ${cnt + 1} comments...`;
+                    }
+
+                    input.value = '';
+                    list.scrollTop = 0; 
+                }
+            })
+            .catch(err => {
+                if(btn) {
+                    btn.innerText = originalText;
+                    btn.disabled = false;
+                }
+                console.error("Comment Error:", err);
+            });
+        }
+
+        function sendShare(postId, friendId) {
+            const sbtn = document.getElementById(`sbtn-${postId}-${friendId}`);
+            sbtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+            sbtn.disabled = true;
+
+            fetch('/share_post/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                body: JSON.stringify({ 'post_id': postId, 'receiver_id': friendId })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    sbtn.innerText = 'Sent'; 
+                    sbtn.classList.add('sent');
+                    const shareCount = document.getElementById('share-count-'+postId);
+                    if(shareCount) shareCount.innerText = data.share_count;
+                } else {
+                    sbtn.innerText = 'Error';
+                    sbtn.disabled = false;
+                }
+            })
+            .catch(err => {
+                sbtn.innerText = 'Error';
+                sbtn.disabled = false;
+                console.error("Share Error:", err);
+            });
+        }
+
+        const starPressTimers = {};
+        const starLongPressTriggered = {};
+
+        function startStarPress(event, postId) {
+            if (event.button !== undefined && event.button !== 0) return;
+            starLongPressTriggered[postId] = false;
+            starPressTimers[postId] = setTimeout(() => {
+                starLongPressTriggered[postId] = true;
+                openStarDetails(postId);
+            }, 550);
+        }
+
+        function endStarPress(postId) {
+            clearTimeout(starPressTimers[postId]);
+        }
+
+        function handleStarClick(event, postId) {
+            if (starLongPressTriggered[postId]) {
+                event.preventDefault();
+                starLongPressTriggered[postId] = false;
+                return;
+            }
+            giveStar(postId);
+        }
+
+        function renderUserStars(postId, stars) {
+            const icons = document.getElementById('star-icons-' + postId);
+            if (!icons) return;
+            icons.innerHTML = Array.from({length: 5}, (_, index) => {
+                const filled = index < stars;
+                return `<i class="fa-${filled ? 'solid' : 'regular'} fa-star rating-star ${filled ? 'is-given' : ''}"></i>`;
+            }).join('');
+        }
+
+        function openStarDetails(postId) {
+            const overlay = document.getElementById('star-details-overlay');
+            const list = document.getElementById('star-details-list');
+            const heading = document.getElementById('star-details-heading');
+            list.innerHTML = '<p style="color:#888;text-align:center;padding:20px">Loading...</p>';
+            heading.textContent = 'Stars on this post';
+            overlay.style.display = 'flex';
+
+            fetch(`/post_stars/${encodeURIComponent(postId)}/`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status !== 'success') throw new Error(data.message || 'Could not load stars.');
+                    heading.textContent = `${data.total_stars} stars`;
+                    list.replaceChildren();
+                    if (!data.star_givers.length) {
+                        list.innerHTML = '<p style="color:#888;text-align:center;padding:20px">No stars yet.</p>';
+                        return;
+                    }
+                    data.star_givers.forEach(giver => {
+                        const row = document.createElement('div');
+                        row.className = 'star-details-row';
+                        const username = document.createElement('b');
+                        username.textContent = '@' + giver.user_id;
+                        const count = document.createElement('span');
+                        count.className = 'star-details-given';
+                        count.textContent = '★'.repeat(Math.min(5, giver.stars_given));
+                        row.append(username, count);
+                        list.appendChild(row);
+                    });
+                })
+                .catch(error => {
+                    list.innerHTML = '';
+                    const message = document.createElement('p');
+                    message.style.cssText = 'color:#ff7777;text-align:center;padding:20px';
+                    message.textContent = error.message;
+                    list.appendChild(message);
+                });
+        }
+
+        function closeStarDetails() {
+            document.getElementById('star-details-overlay').style.display = 'none';
+        }
+
+        function giveStar(postId) {
+            const starCountSpan = document.getElementById('star-count-' + postId);
+            const userStarSpan = document.getElementById('user-star-count-' + postId);
+            fetch('/give_star/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({post_id: postId})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    renderUserStars(postId, data.user_stars);
+                    starCountSpan.textContent = data.total_stars;
+                    userStarSpan.textContent = `You: ${data.user_stars}/5`;
+                } else if (data.status === 'limit_reached') {
+                    alert(data.message);
+                } else {
+                    alert(data.message || 'Could not give a star.');
+                }
+            })
+            .catch(error => {
+                console.error('Star error:', error);
+                alert('Could not give a star. Please try again.');
+            });
+        }
+
+        const options = { root: null, rootMargin: '0px', threshold: 0.7 };
+        const observer = new IntersectionObserver(entries => {
+            entries.forEach(e => {
+                if(e.isIntersecting) {
+                    e.target.play().catch(err => console.log("Autoplay blocked"));
+                } else {
+                    e.target.pause();
+                }
+            });
+        }, options);
+        
+        document.querySelectorAll('.moon-video').forEach(v => observer.observe(v));
+    </script>
+    <div class="star-details-overlay" id="star-details-overlay" onclick="closeStarDetails()">
+        <div class="star-details-panel" onclick="event.stopPropagation()">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <b id="star-details-heading">Stars on this post</b>
+                <button type="button" onclick="closeStarDetails()" aria-label="Close stars" style="border:0;background:none;color:white;font-size:22px">×</button>
+            </div>
+            <div id="star-details-list"></div>
+        </div>
+    </div>
+    <div class="likes-overlay" id="likes-overlay" onclick="closeLikes()">
+        <div class="likes-panel" onclick="event.stopPropagation()">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <b id="likes-heading">Liked by</b>
+                <button type="button" onclick="closeLikes()" aria-label="Close likes" style="border:0;background:none;color:white;font-size:22px">×</button>
+            </div>
+            <div id="likes-list"></div>
+        </div>
+    </div>
+</body>
+</html>

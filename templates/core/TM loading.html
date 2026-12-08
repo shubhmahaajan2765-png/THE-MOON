@@ -1,0 +1,1113 @@
+{% load static %}
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0 viewport-fit=cover" />
+  <title>Animated Login Card</title>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/css/bootstrap.min.css" />
+
+  <style>
+    /* CSS Code (No changes needed, keeping your original styles) */
+    :root { --speed: 2s; }
+    *{margin:0;padding:0;box-sizing:border-box;scroll-behavior:smooth;}
+
+    body {
+      font-family: 'Roboto', sans-serif;
+      background: black;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow:hidden;
+    }
+
+    /* Background Animation */
+    .bg-anim{
+      position:fixed;
+      inset:-20vmax;
+      z-index:-1;
+      filter:saturate(1.15) contrast(1.05);
+      background:
+        radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%),
+        radial-gradient(55vmax 55vmax at 80% 25%, #123030 0%, transparent 60%),
+        radial-gradient(60vmax 50vmax at 70% 75%, #142F45 0%, transparent 60%),
+        radial-gradient(50vmax 45vmax at 20% 80%, #4A114F 0%, transparent 60%),
+        radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%);
+      animation:
+        hue 28s linear infinite,
+        move1 24s ease-in-out infinite alternate,
+        move2 32s ease-in-out infinite alternate -4s,
+        move3 26s ease-in-out infinite alternate -8s,
+        move4 30s ease-in-out infinite alternate -12s;
+    }
+
+    @keyframes hue{
+      0% { filter: saturate(1.15) contrast(1.05) hue-rotate(0deg); }
+      100% { filter: saturate(1.15) contrast(1.05) hue-rotate(360deg); }
+    }
+
+    @keyframes move1{ 0%{--x1:18%;--y1:28%;} 50%{--x1:30%;--y1:40%;} 100%{--x1:22%;--y1:32%;} }
+    @keyframes move2{ 0%{--x2:82%;--y2:22%;} 50%{--x2:70%;--y2:35%;} 100%{--x2:78%;--y2:28%;} }
+    @keyframes move3{ 0%{--x3:72%;--y3:78%;} 50%{--x3:60%;--y3:70%;} 100%{--x3:75%;--y3:72%;} }
+    @keyframes move4{ 0%{--x4:22%;--y4:82%;} 50%{--x4:35%;--y4:65%;} 100%{--x4:25%;--y4:75%;} }
+
+    .stars {
+      position: absolute;
+      width: 100%;
+      height: 230%;
+      background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat;
+      background-size: contain;
+      animation: moveStars 100s linear infinite;
+      z-index: 0;
+    }
+    @keyframes moveStars {
+      from { transform: translate(0, 0); }
+      to { transform: translate(-500px, -500px); }
+    }
+
+    .shooting-star {
+      position: absolute;
+      top: 300px;
+      left: 50%;
+      width: 150px;
+      height: 2px;
+      background: linear-gradient(90deg, white, rgba(255,255,255,0));
+      animation: shoot 4s ease-in-out infinite;
+      opacity: 0;
+      z-index: 2;
+    }
+    @keyframes shoot {
+      0% { transform: translateX(0) translateY(0) rotate(45deg); opacity: 0; }
+      10% { opacity: 1; }
+      30% { transform: translateX(-400px) translateY(400px) rotate(45deg); opacity: 0; }
+      100% { opacity: 0; }
+    }
+
+    .container {
+      position: relative;
+      min-height: 100vh;
+      max-width: 100% !important;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+    .container::before {
+      content: "";
+      position: absolute;
+      width: 400px;
+      height: 300px;
+      border-radius: 50%;
+      background: #7B66FF;
+      animation: move-up6 6s ease-in-out infinite alternate;
+      z-index: 1;
+    }
+    .container::after {
+      content: "";
+      position: absolute;
+      width: 250px;
+      height: 250px;
+      border-radius: 50%;
+      background: #5FBDFF;
+      animation: move-up6 6s ease-in-out infinite alternate;
+      z-index: 1;
+    }
+    @keyframes move-up6 {
+      0%   { transform: translateY(0); }
+      50%  { transform: translateY(-40px); }
+      100% { transform: translateY(40px); }
+    }
+
+    .login {
+      position: relative;
+      width: 550px;
+      padding: 30px;
+      background-color: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      border-radius: 15px;
+      z-index: 10;
+      backdrop-filter: blur(25px);
+      box-shadow: 10px 10px 40px rgba(0, 0, 0, 0.2),
+      -10px -10px 40px rgba(0, 0, 0, 0.2);
+    }
+
+    .login h1 {
+      font-size: 1.8rem;
+      color: #fff;
+      margin-bottom: 40px;
+      text-align: center;
+    }
+
+    .input-box {
+      width: 100%;
+      position: relative;
+      margin-bottom: 5px;
+      display: flex;
+      flex-direction: column;
+    }
+    .input-box input, .input-box select, .form-control {
+      width: 100%;
+      border: none;
+      padding: 1rem 2.7rem 1rem 1rem;
+      border-radius: 10px;
+      color: #fff;
+      background-color: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+    }
+    /* Modal inputs ke liye thoda adjust karen */
+    .modal-body .form-control {
+        padding: 0.75rem 1rem; /* Modal inputs ka padding adjust kiya */
+        color: #fff;
+        background-color: rgba(255, 255, 255, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.4);
+		
+    }
+    .modal-body .form-control::placeholder {
+        color: rgba(255, 255, 255, 0.7);
+    }
+    .modal-body select.form-control {
+        color: #fff;
+    }
+    .modal-body select.form-control option {
+        color: #000;
+        background: #fff;
+    }
+    
+    /* Radio button styles for better visibility */
+    .radio-group label {
+        display: block;
+        padding: 8px 10px;
+        margin-bottom: 5px;
+        background-color: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+    .radio-group label:hover {
+        background-color: rgba(255, 255, 255, 0.2);
+    }
+    .radio-group input[type="radio"]:checked + span {
+        font-weight: bold;
+        color: #5FBDFF;
+    }
+
+
+    .input-box i {
+      position: absolute;
+      top: 50%;
+      right: 15px;
+      transform: translateY(-50%);
+      color: #fff;
+      font-size: 1.2rem;
+    }
+
+    .input-error {
+      font-size: 13px;
+      color: #ff4c4c;
+      margin-top: 3px;
+      margin-bottom: 10px; /* Error messages ke beech space badhaya */
+      display: none;
+    }
+
+    .login-button {
+      width:100%;
+      margin-bottom:20px;
+      display: inline-block;
+      padding: 12px;
+      background-color: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      color: white;
+      text-decoration: none;
+      border-radius: 8px;
+      text-align:center;
+      transition: 0.3s;
+    }
+    .login-button:hover{background:#111;}
+
+    .error-msg {
+      color: #ff4c4c;
+      font-size: 14px;
+      text-align: center;
+      margin-bottom: 15px;
+      display: none; /* Default hide, JS will show it */
+    }
+
+    .links {
+      display:flex;
+      justify-content: space-between;
+      gap:15px;
+    }
+    .links a{color:#fff;font-size:0.8rem;}
+    a:hover{color:red;}
+
+	/* -------------------- THE FIX -------------------- */
+
+	.custom-now-btn {
+	  background-color: rgba(255, 255, 255, 0.1);
+	  border: 1px solid rgba(255, 255, 255, 0.5);
+	  border: none;
+	  padding: 10px 20px;
+	  font-size: 20px;
+	  border-radius: 20px;
+	  transition: 0.3s; /* Transition yahan rehne dein */
+	  margin: 35px;
+	}
+
+	.custom-now-btn:hover {	  
+	  /* ✅ Naya Solution: Transform Scale ka upyog karein */
+	  transform: scale(1.5); /* Button 10% bada ho jaayega, lekin smoothly */
+	  padding: 10px 20px; /* Padding ko original rakhein */
+	  background-color: #354242; 
+	}
+    .close {
+      position: relative;
+      font-size: 28px;
+      color: #fff !important;
+      border: none;
+      background: transparent;
+      transition: transform 0.3s ease;
+    }
+    .close:hover {
+      transform: scale(1.2);
+    }
+    .close:hover::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(255, 0, 0, 0.8);
+      transform: translate(-50%, -50%);
+      z-index: -1;
+    }
+    .close:focus {
+      outline: none !important;
+      box-shadow: none !important;
+    }
+
+    /* ----------------- Responsive Design Fix ----------------- */
+    @media (max-width: 768px) {
+      body {
+        overflow-y: auto;
+        padding: 10px;
+      }
+
+      .login {
+        width: 90%;
+        padding: 20px;
+        border-radius: 10px;
+      }
+
+      .login h1 {
+        font-size: 1.4rem;
+      }
+
+      .input-box input, .input-box select {
+        font-size: 1rem;
+        padding: 0.8rem 1rem;
+      }
+
+      .login-button {
+        padding: 10px;
+        font-size: 1rem;
+      }
+
+      .custom-now-btn {
+        font-size: 16px;
+        padding: 10px 15px;
+        margin: 15px;
+      }
+
+      .modal-content {
+        width: 95%;
+        margin: auto;
+      }
+    }
+
+    @media (min-width: 769px) and (max-width: 1200px) {
+      .login {
+        width: 70%;
+        padding: 25px;
+      }
+    }
+
+    @media (min-width: 1201px) {
+      .login {
+        width: 550px;
+      }
+    }
+
+    /* 🟢 Step 7 DP Styles - MODIFIED */
+    #dpContainer {
+        /* साइज 150px से 120px किया गया */
+        width: 120px; 
+        height: 120px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.2);
+        border: 2px solid rgba(255, 255, 255, 0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 20px auto;
+        position: relative;
+        overflow: hidden;
+    }
+    #dpPreview {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 50%;
+        display: none; 
+    }
+    #dpPlaceholder {
+        /* आइकन का साइज 5rem से 4rem किया गया */
+        font-size: 4rem; 
+        color: rgba(255, 255, 255, 0.7);
+    }
+    #dpUploadButton {
+        position: absolute;
+        bottom: 0px; /* थोड़ा नीचे किया */
+        right: 0px; /* थोड़ा अंदर किया */
+        width: 35px; /* छोटा किया */
+        height: 35px; /* छोटा किया */
+        border-radius: 50%;
+        background: #5FBDFF;
+        color: #000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        z-index: 10;
+        box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    }
+    /* 🟢 End of Step 7 DP Styles */
+  </style>
+</head>
+
+<body>
+  <div class="bg-anim"></div>
+  <div class="stars"></div>
+  <div class="shooting-star"></div>
+
+  <div class="container">
+    <div class="login">
+      <h1>Login Form</h1>
+      <form id="loginForm">
+        <div class="input-box">
+          <input type="text" id="username" placeholder="Username" required>
+          <i class="fa fa-user"></i>
+        </div>
+        <div class="input-box">
+          <input type="password" id="password" placeholder="Password" required>
+          <i class="fa fa-lock"></i>
+        </div>
+        <div style="margin-bottom:15px; display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="rememberMe">
+          <label for="rememberMe">Remember me</label>
+        </div>
+        <p id="error" class="error-msg">Invalid username or password</p>
+        <button type="submit" class="login-button">Login</button>
+        <div class="links">
+          <a href="{% url 'reset_password' %}">Forgot password</a>
+          <a href="#" data-toggle="modal" data-target="#signupModal">Don't have an account?</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal fade" id="signupModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="background: rgba(0,0,0,0.9); color: #fff; border-radius: 15px; border: 1px solid rgba(255,255,255,0.3);">
+        <div class="modal-header border-0">
+          <h5 class="modal-title">Sign Up</h5>
+          <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+        </div>
+        <div class="modal-body text-center">
+          <p>Would you like to sign up?</p>
+          <button class="custom-now-btn" data-toggle="modal" data-target="#multiSignupModal" data-dismiss="modal">Now</button>
+          <button class="custom-now-btn" data-dismiss="modal">Perhaps Someday</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="multiSignupModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered"> 
+      <div class="modal-content" style="background: rgba(0,0,0,0.9); color: #fff; border-radius: 15px; border: 1px solid rgba(255,255,255,0.3);">
+        <div class="modal-header border-0">
+          <h5 class="modal-title">Sign Up (Step by Step)</h5>
+          <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="signup-step" id="step1">
+            <h6>Step 1: Basic Info</h6>
+            <input type="text" class="form-control mb-2" id="firstName" placeholder="First Name">
+            <div class="input-error" id="firstNameError">First name is required</div>
+            <input type="text" class="form-control mb-2" id="lastName" placeholder="Last Name">
+            <div class="input-error" id="lastNameError">Last name is required</div>
+            <select id="contactMethod" class="form-control mb-2">
+              <option value="" disabled selected>How do you want to sign up?</option>
+              <option value="phone">📞 Phone</option>
+              <option value="email">📧 Email</option>
+            </select>
+            <div class="input-error" id="contactMethodError">Select a contact method</div>
+            <div id="phoneInput" style="display:none;">
+              <div class="row">
+                <div class="col-4">
+                  <select class="form-control mb-2" id="countryCode">
+                    <option value="+91">🇮🇳 India (+91)</option>
+                    <option value="+44">🇬🇧 United Kingdom (+44)</option>
+                    <option value="+1">🇺🇸 United States (+1)</option>
+                  </select>
+                </div>
+                <div class="col-8">
+                  <input type="text" class="form-control mb-2" id="phoneNumber" placeholder="Phone Number">
+                </div>
+              </div>
+              <div class="input-error" id="phoneError">Enter a valid phone number</div>
+            </div>
+            <div id="emailInput" style="display:none;">
+              <input type="email" class="form-control mb-2" id="emailAddress" placeholder="Email Address">
+              <div class="input-error" id="emailError">Enter a valid email address</div>
+            </div>
+          </div>
+
+          <div class="signup-step" id="step2" style="display:none;">
+            <h6>Step 2: Date of Birth</h6>
+            <input type="date" class="form-control mb-2" id="dob">
+            <div class="input-error" id="dobError">Date of Birth is required</div>
+             <label >Gender:</label><br>
+              <label><input type="radio" name="gender" value="male" > Male</label>&nbsp;
+              <label><input type="radio" name="gender" value="female" > Female</label>&nbsp;
+              <label><input type="radio" name="gender" value="other" > Other</label>
+              <div class="input-error" id="genderError" style="display:none;">Please select a gender.</div>
+          </div>
+
+          <div class="signup-step" id="step3" style="display:none;">
+            <h6>Step 3: Any Expectations?</h6>
+            <select id="expectationMethod" class="form-control mb-2">
+              <option value="" disabled selected>Select your goal</option>
+              <option value="entertainment">🎭 Entertainment</option>
+              <option value="knowledge">🏪Shop</option>
+			  <option value="knowledge">💡 For Knowledge</option>
+              <option value="other">📝 Other (Specify)</option>
+            </select>
+            <div class="input-error" id="expectationMethodError">Please select your goal</div>
+            
+            <div id="otherExpectationInput" style="display:none;">
+                <textarea class="form-control" rows="3" id="otherExpectationDetails" 
+                          placeholder="Please describe your goal"></textarea>
+                <div class="input-error" id="otherExpectationDetailsError">Goal description is required</div>
+            </div>
+          </div>
+          <div class="signup-step" id="step4" style="display:none;">
+            <h6>Step 4: Address Details</h6>
+            <input type="text" class="form-control mb-2" id="addressLine1" placeholder="Address Line 1 (Street/Locality)">
+            <div class="input-error" id="addressLine1Error">Address Line 1 is required</div>
+            <input type="text" class="form-control mb-2" id="city" placeholder="City">
+            <div class="input-error" id="cityError">City is required</div>
+            <input type="text" class="form-control mb-2" id="zipCode" placeholder="Zip/Postal Code">
+            <div class="input-error" id="zipCodeError">Zip/Postal Code is required</div>
+            <select class="form-control mb-2" id="country">
+              <option value="" disabled selected>Select Country</option>
+              <option value="India">🇮🇳 India</option>
+              <option value="USA">🇺🇸 USA</option>
+              <option value="UK">🇬🇧 UK</option>
+            </select>
+            <div class="input-error" id="countryError">Country is required</div>
+          </div>
+          
+          <div class="signup-step" id="step5" style="display:none;">
+            <h6>Step 5: Write your User ID</h6>
+            
+            <input type="text" class="form-control mb-2" id="customUserId" placeholder="Write your User ID">
+            
+            <div class="input-error" id="customUserIdError" style="color:#ff4c4c;">
+              User ID is required and cannot contain spaces.
+            </div>
+            <div class="input-error" id="uniquenessError" style="color:#ff4c4c;">
+              This User ID is already taken.
+            </div>
+          </div>
+          <div class="signup-step" id="step6" style="display:none;">
+            <h6>Step 6: Create Password</h6>
+            <input type="password" class="form-control mb-2" id="newPassword" placeholder="New Password">
+            <div class="input-error" id="newPasswordError">Password is required.</div>
+            
+            <input type="password" class="form-control mb-2" id="confirmPassword" placeholder="Confirm Password">
+            <div class="input-error" id="confirmPasswordError">Passwords do not match.</div>
+            
+            <div style="font-size:12px; margin-top:10px; color:rgba(255,255,255,0.7);">
+              Password must be:
+              <ul>
+                <li>At least 8 characters long.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="signup-step" id="step7" style="display:none; text-align:center;">
+            <h6>Step 7: Profile Picture</h6>
+            <div id="dpContainer">
+                <img id="dpPreview" src="#" alt="Profile Picture">
+                <i id="dpPlaceholder" class="fa fa-user"></i>
+                <div id="dpUploadButton" class="d-flex align-items-center justify-content-center">
+                    <i class="fa fa-camera"></i>
+                </div>
+                <input type="file" accept="image/*" id="fileInput" style="display:none;">
+            </div>
+            
+            <div class="d-flex justify-content-center gap-3 mt-3">
+                <button class="btn btn-secondary btn-sm mx-1" id="galleryPhotoBtn" type="button">🖼 From Your Collection</button>
+            </div>
+            
+            <div id="photoActions" class="d-flex justify-content-center gap-3 mt-3" style="display:none;">
+                <button class="btn btn-danger btn-sm mx-1" id="removePhotoBtn" type="button">🗑 Remove</button>
+            </div>
+
+            <div class="d-flex justify-content-center mt-3">
+                <button class="btn btn-outline-light btn-sm" id="skipPhotoBtn" type="button">⏭ Skip (I'll add it later)</button>
+            </div>
+
+            <p id="dpSelectionStatus" style="font-size:14px; margin-top:10px;">No photo selected.</p>
+            <div class="input-error" id="dpError">Please select a profile picture.</div>
+          </div>
+          </div>
+
+        <div class="modal-footer border-0 d-flex justify-content-between">
+          <button class="btn btn-secondary" id="prevBtn">⟲</button>
+          <button class="btn btn-primary" id="nextBtn">⟳</button>
+        </div>
+      </div>
+    </div>
+  </div>
+// ... (आपके HTML का ऊपरी भाग) ...
+
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/js/bootstrap.min.js"></script>
+
+  <script>
+    let selectedDPFile = null; 
+    let isUserIdUnique = false; 
+    
+    // ... (getCookie function) ...
+    const getCookie = (name) => {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                let cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    // Login form logic
+    const form = document.getElementById("loginForm");
+    const usernameInput = document.getElementById("username");
+    const passwordInput = document.getElementById("password");
+    const loginErrorMsg = document.getElementById("error");
+    const csrftoken = getCookie('csrftoken');
+
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      loginErrorMsg.style.display = 'none';
+
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value.trim();
+	  const rememberMeChecked=document.getElementById("rememberMe").checked;
+
+      if (username === "" || password === "") {
+        loginErrorMsg.textContent = "Username and Password are required.";
+        loginErrorMsg.style.display = 'block';
+        return;
+      }
+      
+      $.ajax({
+          url: '{% url "user_login" %}', 
+          type: 'POST',
+          contentType: 'application/json',
+          data: JSON.stringify({ username: username, password: password, remember_me:rememberMeChecked, csrfmiddlewaretoken: csrftoken }),
+          headers: {
+              'X-CSRFToken': csrftoken 
+          },
+          success: function(response) {
+              if (response.status === 'need_2fa') {
+                  window.location.href = response.redirect || '/two_factor_setup/?mode=verify';
+                  return;
+              }
+              window.location.href = "{% url 'tm_feed_area' %}"; 
+          },
+          error: function(xhr, status, error) {
+              loginErrorMsg.textContent = "Invalid username or password.";
+              loginErrorMsg.style.display = 'block';
+              console.error("Login Failed:", xhr.responseJSON || xhr.responseText);
+          }
+      });
+      
+    });
+
+    let currentStep = 1;
+    function showStep(step) {
+      document.querySelectorAll(".signup-step").forEach(div => div.style.display = "none");
+      document.getElementById("step" + step).style.display = "block";
+      
+      document.getElementById("nextBtn").textContent = (step === 7) ? "Finish Sign Up" : "⟳"; 
+      document.getElementById("prevBtn").disabled = (step === 1);
+      
+      // Step 5 specific: Attach listener and initial check
+      if (step === 5) {
+          const customUserIdInput = document.getElementById("customUserId");
+          const nextBtn = document.getElementById("nextBtn");
+          const userId = customUserIdInput.value.trim(); 
+
+          if (!customUserIdInput.dataset.listenerAttached) {
+             customUserIdInput.oninput = function() {
+                 checkUserIdUniqueness(this.value.trim());
+             };
+             customUserIdInput.dataset.listenerAttached = true;
+          }
+          
+          if (userId === "") {
+              nextBtn.disabled = true;
+              document.getElementById("customUserIdError").textContent = "User ID is required.";
+              document.getElementById("customUserIdError").style.display = "block";
+              isUserIdUnique = false; 
+          } else {
+              checkUserIdUniqueness(userId);
+          }
+      } 
+      
+      // Step 7 specific: Update photo actions visibility
+      if (step === 7) {
+        updatePhotoActionsVisibility();
+      }
+    }
+
+    showStep(currentStep);
+
+    // 🟢 Step 5 Fix: MODIFIED User ID Uniqueness Check (Real-time AJAX for Django)
+    function checkUserIdUniqueness(userId) {
+        const uniquenessErrorDiv = document.getElementById("uniquenessError");
+        const customUserIdErrorDiv = document.getElementById("customUserIdError");
+        const nextBtn = document.getElementById("nextBtn");
+        
+        // 1. Reset Errors and Disable Button
+        uniquenessErrorDiv.style.display = "none";
+        customUserIdErrorDiv.style.display = "none";
+        nextBtn.disabled = true; 
+        isUserIdUnique = false;
+
+
+        // 2. Format Validation
+        if (userId === "") {
+            customUserIdErrorDiv.textContent = "User ID is required.";
+            customUserIdErrorDiv.style.display = "block";
+            return false;
+        } 
+        
+        if (!/^[a-zA-Z0-9_]+$/.test(userId)) { 
+             customUserIdErrorDiv.textContent = "User ID can only contain letters, numbers, and underscores ( _ ).";
+             customUserIdErrorDiv.style.display = "block";
+             return false;
+        }
+
+        // 3. AJAX Check for Uniqueness
+        $.ajax({
+            url: '{% url "check_userid" %}', 
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({ user_id: userId }),
+            headers: {
+                'X-CSRFToken': csrftoken 
+            },
+            success: function(response) {
+                if (response.is_unique) {
+                    nextBtn.disabled = false; 
+                    isUserIdUnique = true;
+                } else {
+                    uniquenessErrorDiv.style.display = "block";
+                    nextBtn.disabled = true; 
+                    isUserIdUnique = false;
+                }
+            },
+            error: function(xhr, status, error) {
+                customUserIdErrorDiv.textContent = "Error checking User ID. Please check your network or try again. (Status: " + xhr.status + ")";
+                customUserIdErrorDiv.style.display = "block";
+                nextBtn.disabled = true;
+                isUserIdUnique = false;
+                console.error("AJAX Error during User ID check:", xhr.status, xhr.responseText);
+            }
+        });
+        
+        return true; 
+    }
+    
+    // Logic for Next/Prev buttons
+    document.getElementById("nextBtn").addEventListener("click", function() {
+        
+        if (currentStep === 5) { 
+             const validationResult = validateStep(currentStep);
+             if (!validationResult) {
+                 return;
+             }
+        }
+        
+        if (validateStep(currentStep)) {
+            if (currentStep < 7) { 
+                currentStep++;
+                showStep(currentStep);
+            } else {
+                
+                // Data Collection for all steps
+                const expectationMethod = document.getElementById("expectationMethod").value;
+                let expectationValue = expectationMethod;
+                if (expectationMethod === 'other') {
+                    expectationValue = document.getElementById("otherExpectationDetails").value.trim();
+                }
+
+                const finalUserId = document.getElementById("customUserId").value.trim();
+                const finalFormData = new FormData();
+                
+                finalFormData.append('csrfmiddlewaretoken', csrftoken);
+
+                // Append all form data 
+                finalFormData.append('first_name', document.getElementById("firstName").value.trim());
+                finalFormData.append('last_name', document.getElementById("lastName").value.trim());
+                finalFormData.append('contact_method', document.getElementById("contactMethod").value);
+                
+                if (document.getElementById("contactMethod").value === 'phone') {
+                    finalFormData.append('phone_number', document.getElementById("countryCode").value + document.getElementById("phoneNumber").value.trim());
+                } else if (document.getElementById("contactMethod").value === 'email') {
+                    finalFormData.append('email_address', document.getElementById("emailAddress").value.trim());
+                }
+                                    
+                finalFormData.append('dob', document.getElementById("dob").value);
+                finalFormData.append('gender', document.querySelector('input[name="gender"]:checked') ? document.querySelector('input[name="gender"]:checked').value : ''); 
+                finalFormData.append('user_expectation', expectationValue);
+                finalFormData.append('address_line_1', document.getElementById("addressLine1").value.trim());
+                finalFormData.append('city', document.getElementById("city").value.trim());
+                finalFormData.append('zip_code', document.getElementById("zipCode").value.trim());
+                finalFormData.append('country', document.getElementById("country").value);
+                finalFormData.append('user_id', finalUserId); 
+                finalFormData.append('password', document.getElementById("newPassword").value); 
+                
+                if (selectedDPFile) {
+                    finalFormData.append('profile_picturess', selectedDPFile);
+                } 
+
+
+                // AJAX POST Request (using FormData)
+                $.ajax({
+					url: '/signup/', // Template tag ki jagah apna IP aur Port likhein
+					type: 'POST',
+                    data: finalFormData,
+                    contentType: false, 
+                    processData: false,
+                    headers: {
+                        'X-CSRFToken': csrftoken 
+                    },
+                    success: function(response) {
+                        //alert("✅ Registration Successful! Redirecting to Success Page...");
+                        $('#multiSignupModal').modal('hide');
+                        // FIX 2: Sign Up Success Redirection को 'tm_success_area' (urls.py के नाम) से मिलाया गया है
+                         window.location.href = "{% url 'tm_success_area' %}"; 
+                    },
+                    error: function(xhr, status, error) {
+                        const errorResponse = xhr.responseJSON;
+                        console.error("Registration Failed:", errorResponse || xhr.responseText);
+                        alert("❌ Registration Failed. Server error or Invalid data. Check console for details. Make sure your Django and MongoDB setup is correct.");
+                    }
+                });
+            }
+        }
+    });
+
+    document.getElementById("prevBtn").addEventListener("click", function() {
+      currentStep--;
+      if (currentStep < 1) currentStep = 1;
+      showStep(currentStep);
+    });
+
+    // 🌟 FIX (Testing the core logic is sound)
+    document.getElementById("contactMethod").addEventListener("change", function() {
+      const method = this.value;
+      // Core logic: Check if value is 'phone' or 'email' (lowercase)
+      document.getElementById("phoneInput").style.display = (method === "phone") ? "block" : "none";
+      document.getElementById("emailInput").style.display = (method === "email") ? "block" : "none";
+    });
+    
+     // Expectation method toggle (Other/Specify)
+    document.getElementById("expectationMethod").addEventListener("change", function() {
+      const method = this.value;
+      document.getElementById("otherExpectationInput").style.display = (method === "other") ? "block" : "none";
+    });
+    
+    // 🟢 MODIFIED DP Selection Logic (Inline)
+    
+    const fileInput = document.getElementById('fileInput');
+    const dpPreview = document.getElementById('dpPreview');
+    const dpPlaceholder = document.getElementById('dpPlaceholder');
+    const dpSelectionStatus = document.getElementById('dpSelectionStatus');
+    const photoActionsDiv = document.getElementById('photoActions');
+    const dpError = document.getElementById('dpError');
+
+    document.getElementById("dpUploadButton").addEventListener('click', () => {
+        fileInput.removeAttribute('capture');
+        fileInput.click();
+    });
+
+    // Live Photo button removed, using gallery button for file input
+    document.getElementById("galleryPhotoBtn").addEventListener('click', () => {
+        fileInput.removeAttribute('capture');
+        fileInput.click();
+    });
+
+    const updatePhotoActionsVisibility = () => {
+        if (selectedDPFile) {
+            photoActionsDiv.style.display = 'flex';
+            document.getElementById("skipPhotoBtn").style.display = 'none'; // Skip button hide if photo selected
+        } else {
+            photoActionsDiv.style.display = 'none';
+            document.getElementById("skipPhotoBtn").style.display = 'block'; // Skip button show if no photo selected
+        }
+    };
+    
+    // 🟢 Remove Photo Button
+    document.getElementById("removePhotoBtn").addEventListener('click', () => {
+        selectedDPFile = null;
+        dpPreview.src = '#';
+        dpPreview.style.display = 'none';
+        dpPlaceholder.style.display = 'block';
+        dpSelectionStatus.textContent = 'No photo selected.';
+        dpError.style.display = 'none';
+        fileInput.value = ''; // Clear the file input
+        updatePhotoActionsVisibility();
+    });
+
+    // 🆕 Skip Photo Button Logic
+    document.getElementById("skipPhotoBtn").addEventListener('click', () => {
+        selectedDPFile = null; // Clear any selected file
+        dpPreview.src = '#';
+        dpPreview.style.display = 'none';
+        dpPlaceholder.style.display = 'block';
+        dpSelectionStatus.textContent = 'Photo skipped. Will use default avatar.';
+        dpError.style.display = 'none'; // Error message clear
+        fileInput.value = ''; // Clear the file input
+        updatePhotoActionsVisibility();
+        
+        // Skip करने के बाद validation पास हो गया है, इसलिए हम सीधे Next/Finish कर सकते हैं।
+        // nextBtn को manually trigger कर सकते हैं ताकि 'Finish Sign Up' हो सके
+        document.getElementById("nextBtn").click(); 
+    });
+
+
+    const handleFileUpload = (event) => {
+        const file = event.target.files[0];
+        if (file) {
+            selectedDPFile = file;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                dpPreview.src = e.target.result;
+                dpPreview.style.display = 'block';
+                dpPlaceholder.style.display = 'none';
+                dpSelectionStatus.textContent = 'Photo selected.';
+                dpError.style.display = 'none';
+                updatePhotoActionsVisibility();
+            }
+            reader.readAsDataURL(file);
+        }
+    };
+    
+    // Attach change listener to the single hidden input field
+    fileInput.addEventListener('change', handleFileUpload);
+    
+    // Validation per step
+    function validateStep(step) {
+      let valid = true;
+      document.querySelectorAll(".input-error").forEach(e => e.style.display = "none");
+      const nextBtn = document.getElementById("nextBtn");
+
+
+      // --- Step 1 Validation ---
+      if (step === 1) {
+        const firstName = document.getElementById("firstName").value.trim();
+        const lastName = document.getElementById("lastName").value.trim();
+        const contactMethod = document.getElementById("contactMethod").value;
+        if (firstName === "") { document.getElementById("firstNameError").style.display = "block"; valid = false; }
+        if (lastName === "") { document.getElementById("lastNameError").style.display = "block"; valid = false; }
+        if (!contactMethod) { document.getElementById("contactMethodError").style.display = "block"; valid = false; }
+        if (contactMethod === "phone") {
+          const phoneNumber = document.getElementById("phoneNumber").value.trim();
+          if (phoneNumber === "" || !/^[0-9]{10,10}$/.test(phoneNumber)) { 
+            document.getElementById("phoneError").style.display = "block";
+            document.getElementById("phoneError").textContent = "Enter a valid phone number (10 digits)";
+            valid = false;
+          }
+        } else if (contactMethod === "email") {
+          const email = document.getElementById("emailAddress").value.trim();
+          if (email === "" || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+            document.getElementById("emailError").style.display = "block";
+            valid = false;
+          }
+        }
+      }
+
+      // --- Step 2 Validation ---
+      if (step === 2) {
+		const dob = document.getElementById("dob").value;
+		const gender = document.querySelector('input[name="gender"]:checked');
+		const dobError = document.getElementById("dobError"); 
+        const genderError = document.getElementById("genderError"); 
+
+		if (!dob) { 
+			dobError.style.display = "block"; 
+			dobError.textContent = "Date of Birth is required"; 
+			valid = false; 
+		} else {
+			const selectedDate = new Date(dob);
+			const today = new Date();
+			today.setHours(0,0,0,0); 
+			if (selectedDate >= today) {
+				dobError.style.display = "block";
+				dobError.textContent = "Birthdate cannot be today or future date";
+				valid = false;
+			}
+		}
+		if (!gender) { 
+			genderError.style.display = "block";
+			valid = false; 
+		}
+	  }
+
+      // --- Step 3 Validation ---
+      if (step === 3) {
+        const expectationMethod = document.getElementById("expectationMethod").value;
+        const otherDetails = document.getElementById("otherExpectationDetails").value.trim();
+
+        if (expectationMethod === "") {
+          document.getElementById("expectationMethodError").style.display = "block";
+          valid = false;
+        } else if (expectationMethod === "other" && otherDetails === "") {
+          document.getElementById("otherExpectationDetailsError").style.display = "block";
+          valid = false;
+        }
+      }
+
+      // --- Step 4 Validation ---
+      if (step === 4) { 
+        const addressLine1 = document.getElementById("addressLine1").value.trim();
+        const city = document.getElementById("city").value.trim();
+        const zipCode = document.getElementById("zipCode").value.trim();
+        const country = document.getElementById("country").value;
+
+        if (addressLine1 === "") { document.getElementById("addressLine1Error").style.display = "block"; valid = false; }
+        if (city === "") { document.getElementById("cityError").style.display = "block"; valid = false; }
+        if (zipCode === "" || !/^[0-9]{5,10}$/.test(zipCode)) { 
+            document.getElementById("zipCodeError").style.display = "block";
+            document.getElementById("zipCodeError").textContent = "Enter a valid 5-10 digit Zip/Postal Code";
+            valid = false;
+        }
+        if (country === "") { document.getElementById("countryError").style.display = "block"; valid = false; }
+      }
+      
+      // 🟢 FIXED Step 5 Validation
+      if (step === 5) {
+        const userId = document.getElementById("customUserId").value.trim();
+        const customUserIdErrorDiv = document.getElementById("customUserIdError");
+        
+        // 1. Basic Format Check
+        if (userId === "") {
+            customUserIdErrorDiv.textContent = "User ID is required.";
+            customUserIdErrorDiv.style.display = "block";
+            nextBtn.disabled = true; // Ensure button is disabled if required field is empty
+            return false;
+        } 
+        
+        // 2. Format Check: Allow letters, numbers, and underscore (_) only.
+        else if (!/^[a-zA-Z0-9_]+$/.test(userId)) { 
+             customUserIdErrorDiv.textContent = "User ID can only contain letters, numbers, and underscores ( _ ).";
+             customUserIdErrorDiv.style.display = "block";
+             nextBtn.disabled = true;
+             return false;
+        }
+        
+        // 3. Uniqueness Check: Check the global flag
+        else if (!isUserIdUnique) { 
+            // Format सही है, लेकिन uniqueness की पुष्टि नहीं हुई है
+            
+            // Error मैसेज को दोबारा दिखाएँ, अगर वह बंद हो गया हो या AJAX अभी भी पेंडिंग हो
+            const uniquenessErrorDiv = document.getElementById("uniquenessError");
+            if (uniquenessErrorDiv.style.display !== "block" && customUserIdErrorDiv.style.display !== "block") {
+                 // अगर कोई एरर मैसेज नहीं दिख रहा है, तो इसका मतलब है कि AJAX पेंडिंग है।
+                 customUserIdErrorDiv.textContent = "Please wait for User ID validation to complete.";
+                 customUserIdErrorDiv.style.display = "block";
+            }
+            valid = false; 
+        } else {
+            // All checks passed (Format is good AND isUserIdUnique is true)
+            valid = true;
+        }
+        
+        // अगर validation fail होता है, तो Next बटन को Disable रखें और re-check ट्रिगर करें
+        if (!valid) {
+            nextBtn.disabled = true;
+            // यह सुनिश्चित करने के लिए कि नवीनतम इनपुट पर AJAX चेक हो, दोबारा कॉल करें
+            checkUserIdUniqueness(userId); 
+        }
+      }
+      
+      // --- Step 6 Validation ---
+      if (step === 6) {
+          const password = document.getElementById("newPassword").value;
+          const confirmPassword = document.getElementById("confirmPassword").value;
+          const passwordError = document.getElementById("newPasswordError");
+          const confirmPasswordError = document.getElementById("confirmPasswordError");
+          
+          passwordError.style.display = "none";
+          confirmPasswordError.style.display = "none";
+
+          if (password === "") {
+              passwordError.textContent = "Password is required.";
+              passwordError.style.display = "block";
+              valid = false;
+          } 
+          else if (password.length < 8) {
+              passwordError.textContent = "Password must be at least 8 characters long.";
+              passwordError.style.display = "block";
+              valid = false;
+          }
+
+          if (password !== confirmPassword) {
+              confirmPasswordError.textContent = "Passwords do not match.";
+              confirmPasswordError.style.display = "block";
+              valid = false;
+          }
+      }
+      
+      // 🟢 Step 7 Validation
+      if (step === 7) {
+          valid = true;
+      }
+
+
+      return valid;
+    }
+    
+    // Shooting Star Animation Random Delay
+    function randomShootingStar() {
+      const star = document.querySelector(".shooting-star");
+      star.style.animationDelay = Math.random() * 8 + "s";
+    }
+    randomShootingStar();
+  </script>
+</body>
+</html>

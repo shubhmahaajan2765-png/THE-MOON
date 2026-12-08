@@ -1,0 +1,100 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Ⲙ∞Ꮑ Q&A Session</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --m-blue: #5FBDFF; --m-purple: #2F0D66; }
+        body { background: #000; color: #fff; font-family: sans-serif; margin: 0; }
+        
+        /* 🌙 Moon Header */
+        header { 
+            height: 65px; background: rgba(0,0,0,0.8); display: flex; 
+            align-items: center; padding: 0 15px; border-bottom: 1px solid #222;
+        }
+        .back-btn { font-size: 20px; color: var(--m-blue); cursor: pointer; margin-right: 20px; }
+        .header-title { font-size: 1.2rem; font-weight: bold; letter-spacing: 1px; }
+
+        .form-container { padding: 20px; }
+        textarea { 
+            width: 100%; background: #111; border: 1px solid #333; border-radius: 15px;
+            padding: 15px; color: #fff; font-size: 16px; min-height: 120px; outline: none;
+        }
+
+        /* 🔘 Toggle Logic */
+        .option-toggle-row { 
+            display: flex; justify-content: space-between; align-items: center; 
+            margin: 20px 0; padding: 10px; background: #0a0a0a; border-radius: 12px;
+        }
+        .switch { position: relative; display: inline-block; width: 50px; height: 26px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { 
+            position: absolute; cursor: pointer; inset: 0; background-color: #333; 
+            transition: .4s; border-radius: 34px; 
+        }
+        .slider:before { 
+            position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 4px; 
+            background-color: white; transition: .4s; border-radius: 50%; 
+        }
+        input:checked + .slider { background-color: var(--m-blue); }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        /* 📦 Options Box */
+        #optionsBox { display: none; margin-top: 15px; animation: slideDown 0.3s ease; }
+        .opt-field { 
+            width: 100%; background: #1a1a1a; border: 1px solid #222; 
+            padding: 12px; color: #fff; margin-bottom: 10px; border-radius: 10px; 
+        }
+        
+        .post-qa-btn {
+            width: 100%; background: var(--m-blue); color: #000; border: none;
+            padding: 15px; border-radius: 30px; font-weight: bold; font-size: 16px; margin-top: 20px;
+        }
+
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <i class="fa-solid fa-chevron-left back-btn" onclick="history.back()"></i>
+        <div class="header-title">Ⲙ∞Ꮑ SESSION</div>
+    </header>
+
+    <div class="form-container">
+        <form action="{% url 'qa_post_logic' %}" method="POST">
+            {% csrf_token %}
+            
+            <textarea name="question" placeholder="Puchiye apna sawal..." required></textarea>
+
+            <div class="option-toggle-row">
+                <span>Want to give options?</span>
+                <label class="switch">
+                    <input type="checkbox" name="has_options" id="optToggle" onchange="toggleOptions()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div id="optionsBox">
+                <input type="text" name="opt1" class="opt-field" placeholder="Option 1">
+                <input type="text" name="opt2" class="opt-field" placeholder="Option 2">
+                <input type="text" name="opt3" class="opt-field" placeholder="Option 3">
+                <input type="text" name="opt4" class="opt-field" placeholder="Option 4">
+            </div>
+
+            <button type="submit" class="post-qa-btn">POST QUESTION</button>
+        </form>
+    </div>
+
+    <script>
+        function toggleOptions() {
+            const box = document.getElementById('optionsBox');
+            const toggle = document.getElementById('optToggle');
+            box.style.display = toggle.checked ? 'block' : 'none';
+        }
+    </script>
+</body>
+</html>

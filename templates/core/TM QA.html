@@ -1,0 +1,310 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Ⲙ∞Ꮑ Session - Feed</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --m-blue: #5FBDFF; --m-purple: #2F0D66; --m-green: #2ecc71; --m-red: #ff4c4c; }
+        body { background: #000; color: #fff; font-family: sans-serif; margin: 0; padding-bottom: 50px; overflow-x: hidden; }
+        
+        /* 🌙 Moon Extension Header Style */
+        header { 
+            position: relative; 
+            height: 75px; 
+            width: 100%; 
+            background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); 
+            background-size: cover; 
+            background-position: center; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            border-bottom: 1px solid rgba(255,255,255,0.1); 
+            position: sticky; 
+            top: 0; 
+            z-index: 1000;
+        }
+        .header-bg { position: absolute; inset: 0; background: rgba(0,0,0,0.5); z-index: 1; }
+        
+        .top-nav { position: absolute; left: 15px; z-index: 100; display: flex; align-items: center; }
+        .icon-circle { background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.2); color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(5px); }
+
+        .header-center-id { 
+            position: relative; 
+            z-index: 2; 
+            font-size: 1.4rem; 
+            font-weight: bold; 
+            text-shadow: 0 0 10px var(--m-blue); 
+            letter-spacing: 2px; 
+        }
+
+        /* 🔄 Pull-to-Refresh Moon Styling */
+        #pull-to-refresh { 
+            position: fixed; 
+            top: -100px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+            width: 55px; 
+            height: 55px; 
+            background: rgba(15, 12, 41, 0.95); 
+            border: 2px solid var(--m-blue); 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            z-index: 9999; 
+            box-shadow: 0 0 20px rgba(95, 189, 255, 0.5);
+            transition: top 0.1s linear;
+        }
+        #pull-to-refresh i { color: var(--m-blue); font-size: 24px; filter: drop-shadow(0 0 6px var(--m-blue)); }
+
+        .feed-wrapper { padding: 15px; display: flex; flex-direction: column; gap: 15px; }
+        .qa-card { width: 100%; max-width: 500px; margin: 0 auto; background: #111; border-radius: 25px; border: 1px solid #222; overflow: hidden; }
+        .q-header { padding: 20px; border-bottom: 1px solid #222; }
+        .q-author { font-size: 12px; color: var(--m-blue); font-weight: bold; margin-bottom: 8px; display: block; }
+        .q-text { font-size: 18px; font-weight: 900; line-height: 1.4; }
+
+        .ans-input-area { padding: 20px; background: #0a0a0a; border-top: 1px solid #222; }
+        .ans-field { width: 100%; background: #1a1a1a; border: 1px solid #333; border-radius: 15px; padding: 12px; color: #fff; outline: none; margin-bottom: 10px; resize: none; }
+        .post-ans-btn { background: var(--m-blue); border: none; padding: 10px 20px; border-radius: 20px; font-weight: bold; width: 100%; cursor: pointer; }
+
+        .revealed-answers { padding: 20px; background: #050505; }
+        
+        .ans-item { 
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 0; border-bottom: 1px solid #111; font-size: 14px; 
+        }
+        .ans-meta b { color: var(--m-blue); }
+        
+        .grade-controls { display: flex; gap: 8px; }
+        .circle-btn {
+            width: 32px; height: 32px; border-radius: 50%; border: 1px solid #333;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 12px; transition: 0.3s; background: #111; color: #555;
+        }
+        .circle-btn.btn-right.active { background: var(--m-green) !important; color: #000 !important; border-color: var(--m-green); box-shadow: 0 0 10px var(--m-green); }
+        .circle-btn.btn-wrong.active { background: var(--m-red) !important; color: #fff !important; border-color: var(--m-red); box-shadow: 0 0 10px var(--m-red); }
+        
+        .badge { padding: 3px 8px; border-radius: 8px; font-size: 10px; font-weight: bold; text-transform: uppercase; }
+        .badge-right { background: rgba(46, 204, 113, 0.15); color: var(--m-green); border: 1px solid var(--m-green); }
+        .badge-wrong { background: rgba(255, 76, 76, 0.15); color: var(--m-red); border: 1px solid var(--m-red); }
+        .badge-pending { background: #222; color: #777; }
+    </style>
+</head>
+<body>
+
+    <div id="pull-to-refresh">
+        <i class="fa-solid fa-moon"></i>
+    </div>
+
+    <header>
+        <div class="top-nav"><div class="icon-circle" onclick="history.back()"><i class="fa-solid fa-chevron-left"></i></div></div>
+        <div class="header-bg"></div>
+        <div class="header-center-id">Ⲙ∞Ꮑ EVALUATION FEED</div>
+    </header>
+
+    {% csrf_token %}
+
+    <div class="feed-wrapper">
+        {% for q in all_questions %}
+        <div class="qa-card" id="card-{{ q.id }}">
+            <div class="q-header">
+                <span class="q-author">QUESTION BY @{{ q.author.user_id }}</span>
+                <div class="q-text">{{ q.question }}</div>
+            </div>
+
+            {% if q.user_answered or q.is_author %}
+                <div class="revealed-answers">
+                    <div style="color: var(--m-blue); font-size: 12px; margin-bottom: 12px; font-weight: bold; letter-spacing: 1px;"><i class="fa-solid fa-bolt"></i> EVALUATION HUB</div>
+
+                    {% if q.is_poll %}
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+                        {% if q.opt1 %}<span class="badge badge-pending">{{ q.opt1 }}</span>{% endif %}
+                        {% if q.opt2 %}<span class="badge badge-pending">{{ q.opt2 }}</span>{% endif %}
+                        {% if q.opt3 %}<span class="badge badge-pending">{{ q.opt3 }}</span>{% endif %}
+                        {% if q.opt4 %}<span class="badge badge-pending">{{ q.opt4 }}</span>{% endif %}
+                    </div>
+                    {% endif %}
+                    
+                    {% for ans in q.answers.all %}
+                        <div class="ans-item">
+                            <div class="ans-meta">
+                                <b>@{{ ans.author.user_id }}:</b> <span>{{ ans.text }}</span>
+                            </div>
+
+                            <div class="evaluation-action">
+                                {% if q.is_author %}
+                                    <div class="grade-controls">
+                                        <div class="circle-btn btn-right {% if ans.is_correct == True %}active{% endif %}" onclick="submitGrade('{{ ans.id }}', true, this)">
+                                            <i class="fa-solid fa-check"></i>
+                                        </div>
+                                        <div class="circle-btn btn-wrong {% if ans.is_correct == False %}active{% endif %}" onclick="submitGrade('{{ ans.id }}', false, this)">
+                                            <i class="fa-solid fa-xmark"></i>
+                                        </div>
+                                    </div>
+                                {% else %}
+                                    {% if ans.is_correct == True %}
+                                        <span class="badge badge-right">Correct</span>
+                                    {% elif ans.is_correct == False %}
+                                        <span class="badge badge-wrong">Incorrect</span>
+                                    {% else %}
+                                        <span class="badge badge-pending">Reviewing</span>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% empty %}
+                        <div style="color:#666; font-size:13px;">Abhi tak koi answer nahi aaya.</div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="ans-input-area" id="input-area-{{ q.id }}">
+                    {% if q.is_poll %}
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+                        {% if q.opt1 %}
+                        <button type="button" class="ans-field" style="margin:0; cursor:pointer; text-align:left;" onclick="selectPollOption('{{ q.id }}', this, '{{ q.opt1|escapejs }}')">{{ q.opt1 }}</button>
+                        {% endif %}
+                        {% if q.opt2 %}
+                        <button type="button" class="ans-field" style="margin:0; cursor:pointer; text-align:left;" onclick="selectPollOption('{{ q.id }}', this, '{{ q.opt2|escapejs }}')">{{ q.opt2 }}</button>
+                        {% endif %}
+                        {% if q.opt3 %}
+                        <button type="button" class="ans-field" style="margin:0; cursor:pointer; text-align:left;" onclick="selectPollOption('{{ q.id }}', this, '{{ q.opt3|escapejs }}')">{{ q.opt3 }}</button>
+                        {% endif %}
+                        {% if q.opt4 %}
+                        <button type="button" class="ans-field" style="margin:0; cursor:pointer; text-align:left;" onclick="selectPollOption('{{ q.id }}', this, '{{ q.opt4|escapejs }}')">{{ q.opt4 }}</button>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                    <textarea id="txt-{{ q.id }}" class="ans-field" placeholder="Apna jawab likhein ya option chunein..." rows="2"></textarea>
+                    <button type="button" class="post-ans-btn" onclick="submitAnswer('{{ q.id }}')">REVEAL ANSWERS</button>
+                </div>
+            {% endif %}
+        </div>
+        {% empty %}
+        <div style="text-align: center; color: #555; padding-top: 100px; font-style: italic;">No session questions found.</div>
+        {% endfor %}
+    </div>
+
+    <script>
+        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        // ⚡ AUTO REFRESH LOGIC (Har baar jab page active/open hoga)
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted || (window.performance && window.performance.navigation.type === 2)) {
+                window.location.reload();
+            }
+        });
+
+        function submitGrade(ansId, status, element) {
+            fetch('/grade_answer/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
+                body: JSON.stringify({ 'ans_id': ansId, 'is_correct': status })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    const parent = element.parentElement;
+                    parent.querySelectorAll('.circle-btn').forEach(btn => btn.classList.remove('active'));
+                    element.classList.add('active');
+                }
+            });
+        }
+
+        function submitAnswer(qId) {
+            const inputEl = document.getElementById('txt-' + qId);
+            if (!inputEl) return;
+
+            const text = inputEl.value.trim();
+            if (!text) return;
+
+            const btn = document.querySelector(`#input-area-${qId} .post-ans-btn`);
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = 'POSTING...';
+            }
+
+            fetch('/post_answer/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken
+                },
+                body: JSON.stringify({ 'q_id': qId, 'ans_text': text })
+            })
+            .then(async res => {
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Answer post nahi ho paya.');
+                }
+                location.reload();
+            })
+            .catch(err => {
+                console.error('Post Answer Error:', err);
+                alert(err.message || 'Network error while posting answer.');
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = 'REVEAL ANSWERS';
+                }
+            });
+        }
+
+        function selectPollOption(qId, btnEl, optionValue) {
+            const area = document.getElementById('input-area-' + qId);
+            if (area) {
+                area.querySelectorAll('button.ans-field').forEach(b => {
+                    b.style.borderColor = '#333';
+                    b.style.color = '#fff';
+                });
+            }
+            if (btnEl) {
+                btnEl.style.borderColor = 'var(--m-blue)';
+                btnEl.style.color = 'var(--m-blue)';
+            }
+            const txt = document.getElementById('txt-' + qId);
+            if (txt) {
+                txt.value = optionValue;
+            }
+        }
+
+        // 🔄 Swipe Down Pull-to-Refresh Manual Animation Logic
+        let startY = 0;
+        let pulling = false;
+        const refreshMoon = document.getElementById('pull-to-refresh');
+
+        window.addEventListener('touchstart', (e) => {
+            if (window.scrollY === 0 && e.touches.length) {
+                startY = e.touches[0].pageY;
+                pulling = true;
+            }
+        });
+
+        window.addEventListener('touchmove', (e) => {
+            if (!pulling) return;
+            const currentY = e.touches[0].pageY;
+            const diff = currentY - startY;
+
+            if (diff > 0 && window.scrollY === 0) {
+                const moveDist = Math.min(diff * 0.45, 135);
+                refreshMoon.style.top = `${moveDist - 80}px`;
+                refreshMoon.style.transform = `translateX(-50%) rotate(${diff * 2.5}deg)`;
+            }
+        });
+
+        window.addEventListener('touchend', (e) => {
+            const finalY = e.changedTouches[0].pageY;
+            const diff = finalY - startY;
+
+            if (diff > 160 && window.scrollY === 0) {
+                refreshMoon.style.top = '20px';
+                refreshMoon.innerHTML = '<i class="fa-solid fa-moon fa-spin"></i>'; 
+                setTimeout(() => { location.reload(); }, 400);
+            } else {
+                refreshMoon.style.top = '-100px';
+            }
+            pulling = false;
+        });
+    </script>
+</body>
+</html>
