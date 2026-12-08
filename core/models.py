@@ -1,6 +1,6 @@
-from datetime import timezone
-
+from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
 from djongo.models import ObjectIdField
 
 
@@ -54,7 +54,6 @@ class UserProfile(MongoModel):
     security_answer = models.CharField(max_length=255, null=True, blank=True)
     last_device_id = models.CharField(max_length=255, null=True, blank=True) # Device tracking ke liye
     owner_phone = models.CharField(max_length=15, null=True, blank=True)
-    user_id=models.CharField(max_length=50, unique=True)  # Unique user ID field
     profile_pic=models.ImageField(upload_to='dps/', default='default.jpg')  # Profile picture field
     rest_until=models.DateTimeField(null=True, blank=True)  # Account rest ke liye field
     stars = models.PositiveIntegerField(default=0)  # User ke stars (reputation) ke liye field
@@ -97,9 +96,6 @@ class Notification(MongoModel):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.sender_id} -> {self.user_id}: {self.notification_type}"
-
-    def __str__(self):
         return f"To: {self.user_id} - {self.message}"
 
 class LoginApprovalRequest(MongoModel):
@@ -131,9 +127,6 @@ class follower_following(MongoModel):
 
     class Meta:
         unique_together = ('follower_id', 'following_id')
-
-from django.db import models
-from .models import UserProfile  # Aapka main user profile model
 
 class UserPost(MongoModel):
     author = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='user_posts')
@@ -167,8 +160,6 @@ class PostStar(models.Model):
     class Meta:
         unique_together = ('post', 'user')
     
-from django.db import models
-
 class Story(MongoModel):
     author = models.ForeignKey('UserProfile', on_delete=models.CASCADE, related_name='stories')
     story_media = models.FileField(upload_to='story_media/')
@@ -259,9 +250,6 @@ class Message(MongoModel):
         return f"{self.sender.user_id} to {self.receiver.user_id}"
     
    
-from django.db import models
-from .models import UserProfile # ya jahan bhi UserProfile hai
-
 class BlockList(MongoModel):
     blocker = models.ForeignKey(UserProfile, related_name='blocking', on_delete=models.CASCADE)
     blocked = models.ForeignKey(UserProfile, related_name='blocked_by', on_delete=models.CASCADE)
@@ -269,9 +257,6 @@ class BlockList(MongoModel):
 
     def __str__(self):
         return f"{self.blocker.user_id} blocked {self.blocked.user_id}"
-
-from django.db import models
-from django.contrib.auth.models import AbstractUser
 
 class MoonUser(AbstractUser):
     id = ObjectIdField(db_column='_id')

@@ -11,14 +11,16 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 import importlib.util
 import os
+import socket
 from pathlib import Path
+import django
 from dotenv import load_dotenv
 from django.core.exceptions import ImproperlyConfigured
 
-load_dotenv()
-
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+load_dotenv(BASE_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production
@@ -34,6 +36,14 @@ DEBUG = os.getenv('DJANGO_DEBUG', 'True').strip().lower() in ('1', 'true', 'yes'
 
 # Mobile, Local aur Render hosts allow hain
 ALLOWED_HOSTS = ['10.91.64.172', '127.0.0.1', 'localhost', '10.202.175.97', '.onrender.com']
+if DEBUG:
+    try:
+        for _addr_info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            _local_ip = _addr_info[4][0]
+            if _local_ip and _local_ip not in ALLOWED_HOSTS:
+                ALLOWED_HOSTS.append(_local_ip)
+    except OSError:
+        pass
 RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME', '').strip()
 if RENDER_EXTERNAL_HOSTNAME:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
@@ -108,13 +118,18 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 # Database: MongoDB setup (local fallback when MONGODB_URI is not set)
-MONGODB_URI = os.getenv('MONGODB_URI', 'mongodb://localhost:27017').strip()
-MONGODB_NAME = os.getenv('MONGODB_NAME', 'the_moon_db').strip()
+MONGODB_URI = os.getenv('MONGODB_URI', '').strip() or 'mongodb://localhost:27017'
+MONGODB_NAME = os.getenv('MONGODB_NAME', '').strip() or 'the_moon_db'
 
 MONGO_CLIENT_OPTIONS = {
     'host': MONGODB_URI,
 }
-if MONGODB_URI.startswith('mongodb+srv://') and importlib.util.find_spec('certifi') is not None:
+_mongo_uses_tls = (
+    MONGODB_URI.startswith('mongodb+srv://')
+    or 'tls=true' in MONGODB_URI.lower()
+    or 'ssl=true' in MONGODB_URI.lower()
+)
+if _mongo_uses_tls and importlib.util.find_spec('certifi') is not None:
     import certifi
     MONGO_CLIENT_OPTIONS['tlsCAFile'] = certifi.where()
 
@@ -177,15 +192,33 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # WebView/Mobile Security Settings
 CORS_ALLOW_ALL_ORIGINS = True
-CSRF_TRUSTED_ORIGINS = [
-    'http://10.91.64.172:8000',
-    'http://127.0.0.1:8000',
-    'http://localhost:8000',
-    'http://10.202.175.97:8000',
-    '.onrender.com',
+_csrf_requires_scheme = django.VERSION >= (4, 0)
+_csrf_hosts = [
+    '10.91.64.172:8000',
+    '127.0.0.1:8000',
+    'localhost:8000',
+    '10.202.175.97:8000',
 ]
-if RENDER_EXTERNAL_HOSTNAME:
-    CSRF_TRUSTED_ORIGINS.append(RENDER_EXTERNAL_HOSTNAME)
+if DEBUG:
+    for _host in ALLOWED_HOSTS:
+        if _host and _host != '*' and not _host.startswith('.') and _host not in ('127.0.0.1', 'localhost'):
+            _origin = f'{_host}:8000'
+            if _origin not in _csrf_hosts:
+                _csrf_hosts.append(_origin)
+
+if _csrf_requires_scheme:
+    CSRF_TRUSTED_ORIGINS = [f'http://{_host}' for _host in _csrf_hosts]
+    CSRF_TRUSTED_ORIGINS.append('https://*.onrender.com')
+    if RENDER_EXTERNAL_HOSTNAME:
+        _render_host = RENDER_EXTERNAL_HOSTNAME.replace('https://', '').replace('http://', '').split('/')[0]
+        if _render_host:
+            CSRF_TRUSTED_ORIGINS.append(f'https://{_render_host}')
+else:
+    CSRF_TRUSTED_ORIGINS = [*_csrf_hosts, '.onrender.com']
+    if RENDER_EXTERNAL_HOSTNAME:
+        _render_host = RENDER_EXTERNAL_HOSTNAME.replace('https://', '').replace('http://', '').split('/')[0]
+        if _render_host and _render_host not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(_render_host)
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

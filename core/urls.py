@@ -30,7 +30,6 @@ urlpatterns = [
     path('block_user/', views.profile_view, name='block_user'),
     path('tm_profile/<str:u_id>/', views.profile_view, name='tm_profile'), # Kisi aur ki profile dekhne ke liye (u_id ke through)
     path('user_list/<str:list_type>/<str:u_id>/', views.user_list_view, name='user_list'),
-    path('search_users/', views.search_users, name='search_users'),
     path('live_search/', views.live_search, name='live_search'),
     path('edit_profile/', views.edit_profile, name='edit_profile'),
     path('chat_mate/', views.talk_view, name='chat_mate'),
