@@ -547,3 +547,68 @@ class ProfileCard(MongoModel):
     reason = models.CharField(max_length=300)
     consequences = models.CharField(max_length=300, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class LiveRadioRoom(MongoModel):
+    STATUS_LIVE = 'live'
+    STATUS_ENDED = 'ended'
+    STATUS_POSTED = 'posted'
+
+    host = models.ForeignKey(
+        UserProfile,
+        related_name='hosted_radio_rooms',
+        on_delete=models.CASCADE,
+    )
+    title = models.CharField(max_length=120)
+    description = models.TextField(blank=True, default='')
+    status = models.CharField(max_length=20, default=STATUS_LIVE)
+    blocked_user_ids = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    posted_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f'LiveRadio({self.title} by @{self.host.user_id})'
+
+
+class LiveRadioParticipant(MongoModel):
+    STATE_JOINED = 'joined'
+    STATE_LEFT = 'left'
+    STATE_BLOCKED = 'blocked'
+
+    room = models.ForeignKey(
+        LiveRadioRoom,
+        related_name='participants',
+        on_delete=models.CASCADE,
+    )
+    user = models.ForeignKey(
+        UserProfile,
+        related_name='radio_participations',
+        on_delete=models.CASCADE,
+    )
+    state = models.CharField(max_length=20, default=STATE_JOINED)
+    joined_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(default=timezone.now)
+
+
+class LiveRadioSegment(MongoModel):
+    TYPE_AUDIO = 'audio'
+    TYPE_TEXT = 'text'
+    TYPE_SYSTEM = 'system'
+
+    room = models.ForeignKey(
+        LiveRadioRoom,
+        related_name='segments',
+        on_delete=models.CASCADE,
+    )
+    speaker = models.ForeignKey(
+        UserProfile,
+        related_name='radio_segments',
+        on_delete=models.CASCADE,
+    )
+    seq = models.IntegerField(default=1)
+    segment_type = models.CharField(max_length=12, default=TYPE_AUDIO)
+    audio_file = models.FileField(upload_to='radio_segments/', null=True, blank=True)
+    message_text = models.CharField(max_length=500, blank=True, default='')
+    duration_seconds = models.FloatField(default=0.0)
+    created_at = models.DateTimeField(auto_now_add=True)

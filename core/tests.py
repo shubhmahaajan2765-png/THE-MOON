@@ -13,7 +13,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import BlockList, DPHistory, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LoginApprovalRequest, MarketOrder, MarketOrderUpdate, MemoryFolder, Message, Notification, PasswordChangeHistory, PostComment, PostLike, PostShare, PostStar, PostView, Product, ProfileCard, Report, SavedChatMessage, SavedPost, SearchHistory, Story, StoryMemory, StoryView, UserPost, UserProfile, VoiceNote, follower_following
+from .models import BlockList, DPHistory, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LoginApprovalRequest, MarketOrder, MarketOrderUpdate, MemoryFolder, Message, Notification, PasswordChangeHistory, PostComment, PostLike, PostShare, PostStar, PostView, Product, ProfileCard, Report, SavedChatMessage, SavedPost, SearchHistory, Story, StoryMemory, StoryView, UserPost, UserProfile, VoiceNote, follower_following
 from .storage import MongoGridFSStorage, serve_media
 from .views import (
     add_comment_view,
@@ -108,6 +108,18 @@ from .views import (
     watch_view,
     upload_story,
     your_activity_view,
+    radio_view,
+    start_radio_view,
+    live_radio_lobby_api,
+    start_live_radio_api,
+    join_live_radio_api,
+    leave_live_radio_api,
+    live_radio_state_api,
+    speak_live_radio_api,
+    block_live_radio_user_api,
+    finish_live_radio_api,
+    post_live_radio_api,
+    delete_posted_radio_api,
 )
 
 
@@ -4428,3 +4440,485 @@ class ProfileExternalLinkTests(SimpleTestCase):
             self.assertIn(b'openExternalPlatformLink(event)', res.content)
             self.assertIn(b'MoonExternalLauncher', res.content)
             self.assertNotIn(b'target="_blank" class="panel-btn"', res.content)
+
+
+class _FakeRadioObject(SimpleNamespace):
+    def __init__(self, store, defaults=None, **kwargs):
+        data = dict(defaults or {})
+        data.update(kwargs)
+        for fk_name in ('host', 'room', 'user', 'speaker'):
+            fk_obj = data.get(fk_name)
+            if fk_obj is not None and f'{fk_name}_id' not in data:
+                data[f'{fk_name}_id'] = getattr(fk_obj, '_id', getattr(fk_obj, 'pk', getattr(fk_obj, 'id', None)))
+        super().__init__(**data)
+        self._store = store
+
+    def save(self, *args, **kwargs):
+        for fk_name in ('host', 'room', 'user', 'speaker'):
+            fk_obj = getattr(self, fk_name, None)
+            if fk_obj is not None:
+                setattr(self, f'{fk_name}_id', getattr(fk_obj, '_id', getattr(fk_obj, 'pk', getattr(fk_obj, 'id', None))))
+        af = getattr(self, 'audio_file', None)
+        if af is not None and not getattr(af, 'url', None):
+            name = getattr(af, 'name', 'clip.m4a')
+            try:
+                af.url = f'/media/radio_segments/{name}'
+            except Exception:
+                pass
+        if self not in self._store:
+            self._store.append(self)
+        return self
+
+    def delete(self, *args, **kwargs):
+        if self in self._store:
+            self._store.remove(self)
+
+
+class _MemRadioQS:
+    def __init__(self, store, items=None):
+        self._store = store
+        self._items = list(store if items is None else items)
+
+    @staticmethod
+    def _norm_cmp(val):
+        if isinstance(val, SimpleNamespace) or hasattr(val, '_id') or hasattr(val, 'pk'):
+            oid = getattr(val, '_id', getattr(val, 'pk', getattr(val, 'id', None)))
+            if oid is not None:
+                return str(oid)
+        return val
+
+    @classmethod
+    def _get_field_val(cls, obj, field_path):
+        cur = obj
+        for part in field_path.split('__'):
+            if cur is None:
+                return None
+            if part in ('pk', 'id', '_id'):
+                cur = getattr(cur, '_id', getattr(cur, 'pk', getattr(cur, 'id', None)))
+            else:
+                cur = getattr(cur, part, None)
+        return cur
+
+    @classmethod
+    def _matches(cls, obj, kwargs, negate=False):
+        for key, val in kwargs.items():
+            matched = False
+            if key.endswith('__gt'):
+                matched = (cls._get_field_val(obj, key[:-4]) or 0) > val
+            elif key.endswith('__gte'):
+                matched = (cls._get_field_val(obj, key[:-5]) or 0) >= val
+            elif key.endswith('__lt'):
+                matched = (cls._get_field_val(obj, key[:-4]) or 0) < val
+            elif key.endswith('__lte'):
+                matched = (cls._get_field_val(obj, key[:-5]) or 0) <= val
+            elif key.endswith('__in'):
+                actual = cls._norm_cmp(cls._get_field_val(obj, key[:-4]))
+                matched = actual in [cls._norm_cmp(x) for x in val]
+            elif key.endswith('__iexact'):
+                matched = str(cls._get_field_val(obj, key[:-8]) or '').lower() == str(val).lower()
+            else:
+                actual = cls._get_field_val(obj, key)
+                if key in ('pk', 'id', '_id') or key.endswith('_id') or hasattr(val, '_id') or hasattr(val, 'pk'):
+                    matched = str(cls._norm_cmp(actual)) == str(cls._norm_cmp(val))
+                else:
+                    matched = actual == val
+            if matched == negate:
+                return False
+        return True
+
+    def select_related(self, *fields):
+        return self
+
+    def prefetch_related(self, *fields):
+        return self
+
+    def filter(self, **kwargs):
+        return _MemRadioQS(self._store, [o for o in self._items if self._matches(o, kwargs, negate=False)])
+
+    def exclude(self, **kwargs):
+        return _MemRadioQS(self._store, [o for o in self._items if self._matches(o, kwargs, negate=True)])
+
+    def order_by(self, *fields):
+        items = list(self._items)
+        for field in reversed(fields):
+            desc = field.startswith('-')
+            attr = field[1:] if desc else field
+            items.sort(key=lambda o: (getattr(o, attr, None) is None, getattr(o, attr, '') or ''), reverse=desc)
+        return _MemRadioQS(self._store, items)
+
+    def values_list(self, *fields, flat=False):
+        if flat and len(fields) == 1:
+            return [getattr(o, fields[0], None) for o in self._items]
+        return [tuple(getattr(o, f, None) for f in fields) for o in self._items]
+
+    def first(self):
+        return self._items[0] if self._items else None
+
+    def get(self, **kwargs):
+        found = self.filter(**kwargs).first()
+        if found is None:
+            raise Http404('Not found')
+        return found
+
+    def last(self):
+        return self._items[-1] if self._items else None
+
+    def count(self):
+        return len(self._items)
+
+    def exists(self):
+        return bool(self._items)
+
+    def delete(self):
+        deleted = len(self._items)
+        for obj in self._items:
+            if obj in self._store:
+                self._store.remove(obj)
+        return deleted, {}
+
+    def update(self, **kwargs):
+        for obj in self._items:
+            for k, v in kwargs.items():
+                setattr(obj, k, v)
+        return len(self._items)
+
+    def __iter__(self):
+        return iter(self._items)
+
+    def __len__(self):
+        return len(self._items)
+
+    def __getitem__(self, item):
+        res = self._items[item]
+        if isinstance(item, slice):
+            return _MemRadioQS(self._store, res)
+        return res
+
+
+class _MemRadioManager:
+    def __init__(self, store, defaults_fn, model_cls=None):
+        self._store = store
+        self._defaults_fn = defaults_fn
+        self._model_cls = model_cls
+        self._seq = 1
+
+    def _next_oid(self):
+        from bson import ObjectId
+        oid = ObjectId(f'507f1f77bcf86cd79943{self._seq:04x}')
+        self._seq += 1
+        return oid
+
+    def all(self):
+        return _MemRadioQS(self._store)
+
+    def select_related(self, *fields):
+        return self.all().select_related(*fields)
+
+    def prefetch_related(self, *fields):
+        return self.all().prefetch_related(*fields)
+
+    def filter(self, **kwargs):
+        return self.all().filter(**kwargs)
+
+    def exclude(self, **kwargs):
+        return self.all().exclude(**kwargs)
+
+    def order_by(self, *fields):
+        return self.all().order_by(*fields)
+
+    def get(self, **kwargs):
+        found = self.filter(**kwargs).first()
+        if found is None:
+            exc = getattr(self._model_cls, 'DoesNotExist', Exception)
+            raise exc('Not found')
+        return found
+
+    def create(self, **kwargs):
+        oid = self._next_oid()
+        defaults = self._defaults_fn(oid)
+        obj = _FakeRadioObject(self._store, defaults=defaults, **kwargs)
+        obj.save()
+        return obj
+
+    def get_or_create(self, defaults=None, **kwargs):
+        existing = self.filter(**kwargs).first()
+        if existing is not None:
+            return existing, False
+        merged = dict(kwargs)
+        if defaults:
+            merged.update(defaults)
+        return self.create(**merged), True
+
+
+class LiveRadioTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.host_user = SimpleNamespace(
+            pk=1,
+            user_id='host_moon',
+            first_name='Host',
+            last_name='Moon',
+            profile_picture=None,
+            who_can_radio='all_over',
+            blocked_users=_MemRadioQS([]),
+        )
+        self.guest_user = SimpleNamespace(
+            pk=2,
+            user_id='guest_star',
+            first_name='Guest',
+            last_name='Star',
+            profile_picture=None,
+            who_can_radio='all_over',
+            blocked_users=_MemRadioQS([]),
+        )
+        self.users_store = [self.host_user, self.guest_user]
+        self.rooms_store = []
+        self.participants_store = []
+        self.segments_store = []
+
+        for u in self.users_store:
+            u.save = Mock()
+
+        self.users_mgr = _MemRadioManager(
+            self.users_store,
+            lambda oid: {'pk': str(oid)},
+            UserProfile,
+        )
+        self.rooms_mgr = _MemRadioManager(
+            self.rooms_store,
+            lambda oid: {
+                '_id': oid,
+                'id': oid,
+                'pk': oid,
+                'title': 'Live Radio',
+                'description': '',
+                'host_user_id': 'host_moon',
+                'status': LiveRadioRoom.STATUS_LIVE,
+                'blocked_user_ids': [],
+                'created_at': timezone.now(),
+                'ended_at': None,
+                'posted_at': None,
+            },
+            LiveRadioRoom,
+        )
+        self.parts_mgr = _MemRadioManager(
+            self.participants_store,
+            lambda oid: {
+                '_id': oid,
+                'id': oid,
+                'pk': oid,
+                'room_id': '',
+                'user_id': '',
+                'state': LiveRadioParticipant.STATE_JOINED,
+                'is_host': False,
+                'joined_at': timezone.now(),
+                'last_seen_at': timezone.now(),
+            },
+            LiveRadioParticipant,
+        )
+        self.segs_mgr = _MemRadioManager(
+            self.segments_store,
+            lambda oid: {
+                '_id': oid,
+                'id': oid,
+                'pk': oid,
+                'room_id': '',
+                'seq': len(self.segments_store) + 1,
+                'speaker_id': '',
+                'segment_type': LiveRadioSegment.TYPE_SYSTEM,
+                'audio_file': None,
+                'message_text': '',
+                'duration_seconds': 0.0,
+                'created_at': timezone.now(),
+            },
+            LiveRadioSegment,
+        )
+
+    @staticmethod
+    def _fake_get_object_or_404(klass, *args, **kwargs):
+        if isinstance(klass, (_MemRadioManager, _MemRadioQS)):
+            return klass.get(*args, **kwargs)
+        from django.shortcuts import get_object_or_404
+        return get_object_or_404(klass, *args, **kwargs)
+
+    def _patches(self):
+        return (
+            patch('core.views.UserProfile.objects', self.users_mgr),
+            patch('core.views.LiveRadioRoom.objects', self.rooms_mgr),
+            patch('core.views.LiveRadioParticipant.objects', self.parts_mgr),
+            patch('core.views.LiveRadioSegment.objects', self.segs_mgr),
+            patch('core.views.BlockList.objects', _MemRadioManager([], lambda oid: {})),
+            patch('core.views.get_object_or_404', side_effect=self._fake_get_object_or_404),
+            patch('core.views._can_access_owner_setting', return_value=True),
+        )
+
+    def test_unauthenticated_radio_and_start_radio_redirect(self):
+        req1 = self.factory.get('/radio/')
+        req1.session = _FakeSession({})
+        res1 = radio_view(req1)
+        self.assertEqual(res1.status_code, 302)
+
+        req2 = self.factory.get('/start_radio/')
+        req2.session = _FakeSession({})
+        res2 = start_radio_view(req2)
+        self.assertEqual(res2.status_code, 302)
+
+    def test_authenticated_radio_and_start_radio_pages_render(self):
+        p1, p2, p3, p4, p5, p6, p7 = self._patches()
+        with p1, p2, p3, p4, p5, p6, p7:
+            req1 = self.factory.get('/radio/')
+            req1.session = _FakeSession({'user_id': 'host_moon'})
+            res1 = radio_view(req1)
+            self.assertEqual(res1.status_code, 200)
+            self.assertIn(b'Start Live Radio', res1.content)
+            self.assertIn(b'MoonVoiceRecorder', res1.content)
+
+            req2 = self.factory.get('/start_radio/')
+            req2.session = _FakeSession({'user_id': 'host_moon'})
+            res2 = start_radio_view(req2)
+            self.assertEqual(res2.status_code, 200)
+            self.assertIn(b'Start Radio Shows', res2.content)
+
+    def test_full_live_radio_join_speak_block_finish_and_post_flow(self):
+        p1, p2, p3, p4, p5, p6, p7 = self._patches()
+        with p1, p2, p3, p4, p5, p6, p7:
+            # 1. Host starts Live Radio
+            start_req = self.factory.post(
+                '/radio/start/',
+                data=json.dumps({'title': 'Midnight Moon Talk', 'description': 'Open voice room'}),
+                content_type='application/json',
+            )
+            start_req.session = _FakeSession({'user_id': 'host_moon'})
+            start_res = start_live_radio_api(start_req)
+            self.assertEqual(start_res.status_code, 200)
+            start_data = json.loads(start_res.content)
+            self.assertEqual(start_data['status'], 'success')
+            room_id = start_data['room']['id']
+
+            # Lobby lists the active room
+            lobby_req = self.factory.get('/radio/lobby/')
+            lobby_req.session = _FakeSession({'user_id': 'guest_star'})
+            lobby_data = json.loads(live_radio_lobby_api(lobby_req).content)
+            self.assertEqual(len(lobby_data['live_rooms']), 1)
+
+            # 2. Guest joins Live Radio
+            join_req = self.factory.post(f'/radio/join/{room_id}/')
+            join_req.session = _FakeSession({'user_id': 'guest_star'})
+            join_res = join_live_radio_api(join_req, room_id)
+            self.assertEqual(join_res.status_code, 200)
+
+            # 3. Guest speaks with audio clip and sends public text message
+            clip = SimpleUploadedFile('voice.m4a', b'fake-m4a-audio', content_type='audio/mp4')
+            speak_audio_req = self.factory.post(
+                f'/radio/speak/{room_id}/',
+                data={'audio': clip, 'duration': '3.5'},
+            )
+            speak_audio_req.session = _FakeSession({'user_id': 'guest_star'})
+            speak_audio_res = speak_live_radio_api(speak_audio_req, room_id)
+            self.assertEqual(speak_audio_res.status_code, 200)
+            self.assertEqual(json.loads(speak_audio_res.content)['segment']['segment_type'], 'audio')
+
+            speak_text_req = self.factory.post(
+                f'/radio/speak/{room_id}/',
+                data=json.dumps({'message_text': 'Hello Moon Radio!'}),
+                content_type='application/json',
+            )
+            speak_text_req.session = _FakeSession({'user_id': 'guest_star'})
+            speak_text_res = speak_live_radio_api(speak_text_req, room_id)
+            self.assertEqual(speak_text_res.status_code, 200)
+            self.assertEqual(json.loads(speak_text_res.content)['segment']['segment_type'], 'text')
+
+            # 4. Non-host cannot block users (403)
+            guest_block_req = self.factory.post(
+                f'/radio/block/{room_id}/',
+                data=json.dumps({'target_user_id': 'host_moon', 'action': 'block'}),
+                content_type='application/json',
+            )
+            guest_block_req.session = _FakeSession({'user_id': 'guest_star'})
+            self.assertEqual(block_live_radio_user_api(guest_block_req, room_id).status_code, 403)
+
+            # 5. Host blocks & kicks guest -> guest gets 403 on state, join, and speak
+            host_block_req = self.factory.post(
+                f'/radio/block/{room_id}/',
+                data=json.dumps({'target_user_id': 'guest_star', 'action': 'block'}),
+                content_type='application/json',
+            )
+            host_block_req.session = _FakeSession({'user_id': 'host_moon'})
+            self.assertEqual(block_live_radio_user_api(host_block_req, room_id).status_code, 200)
+
+            blocked_state_req = self.factory.get(f'/radio/state/{room_id}/')
+            blocked_state_req.session = _FakeSession({'user_id': 'guest_star'})
+            self.assertEqual(live_radio_state_api(blocked_state_req, room_id).status_code, 403)
+
+            blocked_join_req = self.factory.post(f'/radio/join/{room_id}/')
+            blocked_join_req.session = _FakeSession({'user_id': 'guest_star'})
+            self.assertEqual(join_live_radio_api(blocked_join_req, room_id).status_code, 403)
+
+            blocked_speak_req = self.factory.post(
+                f'/radio/speak/{room_id}/',
+                data=json.dumps({'message_text': 'Still here?'}),
+                content_type='application/json',
+            )
+            blocked_speak_req.session = _FakeSession({'user_id': 'guest_star'})
+            self.assertEqual(speak_live_radio_api(blocked_speak_req, room_id).status_code, 403)
+
+            # Host can unblock guest
+            host_unblock_req = self.factory.post(
+                f'/radio/block/{room_id}/',
+                data=json.dumps({'target_user_id': 'guest_star', 'action': 'unblock'}),
+                content_type='application/json',
+            )
+            host_unblock_req.session = _FakeSession({'user_id': 'host_moon'})
+            unblock_res = block_live_radio_user_api(host_unblock_req, room_id)
+            self.assertEqual(unblock_res.status_code, 200)
+            self.assertEqual(json.loads(unblock_res.content)['blocked_user_ids'], [])
+
+            # 6. Non-host cannot finish or post
+            guest_fin_req = self.factory.post(f'/radio/finish/{room_id}/')
+            guest_fin_req.session = _FakeSession({'user_id': 'guest_star'})
+            self.assertEqual(finish_live_radio_api(guest_fin_req, room_id).status_code, 403)
+
+            guest_post_req = self.factory.post(
+                f'/radio/post/{room_id}/',
+                data=json.dumps({'title': 'Hack'}),
+                content_type='application/json',
+            )
+            guest_post_req.session = _FakeSession({'user_id': 'guest_star'})
+            self.assertEqual(post_live_radio_api(guest_post_req, room_id).status_code, 403)
+
+            # 7. Host finishes -> posts to /start_radio/
+            host_fin_req = self.factory.post(f'/radio/finish/{room_id}/')
+            host_fin_req.session = _FakeSession({'user_id': 'host_moon'})
+            fin_res = finish_live_radio_api(host_fin_req, room_id)
+            self.assertEqual(fin_res.status_code, 200)
+            self.assertEqual(json.loads(fin_res.content)['room']['status'], LiveRadioRoom.STATUS_ENDED)
+
+            host_post_req = self.factory.post(
+                f'/radio/post/{room_id}/',
+                data=json.dumps({'title': 'Midnight Show Ep 1', 'description': 'Great session'}),
+                content_type='application/json',
+            )
+            host_post_req.session = _FakeSession({'user_id': 'host_moon'})
+            post_res = post_live_radio_api(host_post_req, room_id)
+            self.assertEqual(post_res.status_code, 200)
+            post_data = json.loads(post_res.content)
+            self.assertEqual(post_data['url'], '/start_radio/')
+
+            # Verify Start Radio page renders the posted show
+            sr_req = self.factory.get('/start_radio/')
+            sr_req.session = _FakeSession({'user_id': 'guest_star'})
+            sr_res = start_radio_view(sr_req)
+            self.assertEqual(sr_res.status_code, 200)
+            self.assertIn(b'Midnight Show Ep 1', sr_res.content)
+            self.assertIn(b'Hello Moon Radio!', sr_res.content)
+
+            # 8. Host deletes posted show (non-host gets 403)
+            guest_del_req = self.factory.post(f'/radio/delete/{room_id}/')
+            guest_del_req.session = _FakeSession({'user_id': 'guest_star'})
+            self.assertEqual(delete_posted_radio_api(guest_del_req, room_id).status_code, 403)
+
+            host_del_req = self.factory.post(f'/radio/delete/{room_id}/')
+            host_del_req.session = _FakeSession({'user_id': 'host_moon'})
+            self.assertEqual(delete_posted_radio_api(host_del_req, room_id).status_code, 200)
+            self.assertEqual(len(self.rooms_store), 0)
+

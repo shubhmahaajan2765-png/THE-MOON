@@ -1,195 +1,461 @@
-{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Moon Event Editor</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MoonWay Start Radio Shows</title>
     <style>
-        :root { --moon: #5FBDFF; --bg: #000; --card: #121212; }
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { background: var(--bg); color: #fff; font-family: sans-serif; overflow: hidden; }
-
-        /* Header */
-        .header { display: flex; justify-content: space-between; align-items: center; padding: 15px; border-bottom: 1px solid #222; }
-        .header b { color: #fff; letter-spacing: 1px; font-size: 18px; }
-
-        /* Workspace */
-        .canvas-wrapper { width: 100vw; height: 50vh; display: flex; justify-content: center; align-items: center; background: #050505; }
-        canvas { border: 1px solid #333; }
-
-        /* Tools (2x2 Grid) */
-        .tools-container { height: 40vh; background: var(--card); border-top-left-radius: 25px; border-top-right-radius: 25px; padding: 20px; }
-        .tool-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
-        .tool-item { text-align: center; cursor: pointer; }
-        .tool-item i { font-size: 22px; color: var(--moon); background: #1a1a1a; padding: 18px; border-radius: 20px; margin-bottom: 8px; }
-        .tool-item span { font-size: 12px; color: #bbb; }
-
-        /* Panel */
-        .panel { position: fixed; bottom: -100%; left: 0; width: 100%; height: 75%; background: #000; transition: 0.4s; z-index: 1000; padding: 20px; border-top: 2px solid var(--moon); border-radius: 25px 25px 0 0; }
-        .panel.active { bottom: 0; }
-        .grid-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; overflow-y: auto; height: 85%; }
-        .option-box { background: #111; aspect-ratio: 3/4; border-radius: 8px; border: 1px solid #222; overflow: hidden; }
-        .option-box img { width: 100%; height: 100%; object-fit: contain; }
+        :root {
+            --bg-deep: #04030c;
+            --bg-card: rgba(17, 13, 35, 0.92);
+            --bg-soft: rgba(255, 255, 255, 0.05);
+            --border: rgba(168, 85, 247, 0.25);
+            --purple: #a855f7;
+            --purple-soft: #e9d5ff;
+            --green: #00f59b;
+            --cyan: #38bdf8;
+            --danger: #ff4757;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background: radial-gradient(circle at top center, #20103a 0%, #090616 52%, #030208 100%);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            padding-bottom: 40px;
+        }
+        a { color: inherit; text-decoration: none; }
+        button {
+            font-family: inherit;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .hidden { display: none !important; }
+        .shell {
+            max-width: 680px;
+            margin: 0 auto;
+            padding: 14px 14px 48px;
+        }
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            background: rgba(14, 10, 28, 0.94);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            position: sticky;
+            top: 10px;
+            z-index: 40;
+            margin-bottom: 16px;
+        }
+        .nav-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            background: var(--bg-soft);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: var(--text);
+        }
+        .nav-pill.green {
+            border-color: rgba(0, 245, 155, 0.45);
+            background: rgba(0, 245, 155, 0.14);
+            color: #d1fae5;
+        }
+        .brand-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--purple-soft);
+            letter-spacing: 0.3px;
+        }
+        .intro-banner {
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(56, 189, 248, 0.1));
+            border: 1px solid rgba(168, 85, 247, 0.4);
+            border-radius: 20px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        .intro-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--purple-soft);
+            margin-bottom: 4px;
+        }
+        .subtext {
+            font-size: 12.5px;
+            color: var(--muted);
+            line-height: 1.45;
+        }
+        .show-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 16px;
+            margin-bottom: 14px;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+        }
+        .show-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .host-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid rgba(168, 85, 247, 0.6);
+            background: #140f26;
+            flex-shrink: 0;
+        }
+        .show-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 3px;
+        }
+        .host-link {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--cyan);
+        }
+        .show-desc {
+            font-size: 13.5px;
+            color: #e2e8f0;
+            line-height: 1.45;
+            margin-bottom: 10px;
+        }
+        .badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+        .chip {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 9px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            color: var(--muted);
+        }
+        .chip.purple {
+            background: rgba(168, 85, 247, 0.16);
+            border-color: rgba(168, 85, 247, 0.35);
+            color: var(--purple-soft);
+        }
+        .player-box {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 12px;
+        }
+        .player-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border: none;
+            border-radius: 12px;
+            padding: 9px 13px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .btn-purple {
+            background: linear-gradient(135deg, #a855f7, #7e22ce);
+            color: #fff;
+        }
+        .btn-soft {
+            background: var(--bg-soft);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: var(--text);
+        }
+        .btn-danger {
+            background: rgba(255, 71, 87, 0.16);
+            border: 1px solid rgba(255, 71, 87, 0.45);
+            color: #fecdd3;
+        }
+        audio.clip-audio {
+            width: 100%;
+            height: 36px;
+            margin-top: 6px;
+        }
+        .now-speaker {
+            font-size: 12.5px;
+            color: var(--green);
+            font-weight: 600;
+        }
+        .chat-highlights {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .chat-line {
+            font-size: 12.5px;
+            color: #cbd5e1;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 6px 10px;
+            border-radius: 10px;
+        }
+        .chat-line strong {
+            color: var(--cyan);
+        }
+        .empty-box {
+            text-align: center;
+            padding: 36px 18px;
+            border-radius: 20px;
+            border: 1px dashed rgba(168, 85, 247, 0.4);
+            background: rgba(16, 11, 32, 0.65);
+        }
     </style>
 </head>
 <body>
-
-    <div class="header">
-        <i class="fa-solid fa-chevron-left" onclick="history.back()"></i>
-        <b>MOON EVENT</b>
-        <span style="color: var(--moon); font-weight: bold; cursor: pointer;" onclick="goHead()">Go Ahead</span>
-    </div>
-
-    <div class="canvas-wrapper">
-        <canvas id="moon-canvas"></canvas>
-    </div>
-
-    <div class="tools-container">
-        <div class="tool-grid">
-            <div class="tool-item" onclick="openPanel('frames-panel')">
-                <i class="fa-solid fa-wand-magic-sparkles"></i><span>Frames</span>
-            </div>
-            <div class="tool-item" onclick="document.getElementById('add-pic-input').click()">
-                <i class="fa-solid fa-circle-plus"></i><span>Add Pic</span>
-            </div>
-            <div class="tool-item" onclick="changePostShape()">
-                <i class="fa-solid fa-shapes"></i><span>Tap Shape</span>
-            </div>
-            <div class="tool-item" onclick="undo()">
-                <i class="fa-solid fa-rotate-left"></i><span>Undo</span>
-            </div>
+    {% csrf_token %}
+    <div class="shell">
+        <div class="topbar">
+            <a class="nav-pill" href="{% url 'tm_feed_area' %}">&larr; Feed</a>
+            <div class="brand-title">Start Radio Shows</div>
+            <a class="nav-pill green" href="/radio/">Go Live</a>
         </div>
-        <input type="file" id="add-pic-input" style="display:none" onchange="addNewImage(this)">
-    </div>
 
-    <div id="frames-panel" class="panel">
-        <div style="display:flex; justify-content:space-between; margin-bottom:20px;">
-            <b>Select Frame</b> <i class="fa-solid fa-xmark" onclick="closePanels()"></i>
+        <div class="intro-banner">
+            <div class="intro-title">Published Live Radio Archive</div>
+            <div class="subtext">Finished Live Radio sessions posted by hosts appear here for everyone to replay anytime.</div>
         </div>
-        <div class="grid-options">
-            {% for i in "12345678" %}
-            <div class="option-box" onclick="applyLockedFrame('{% static 'frames/frame' %}{{forloop.counter}}.png')">
-                <img src="{% static 'frames/frame' %}{{forloop.counter}}.png" onerror="this.src='https://placehold.co/100x133?text=F{{forloop.counter}}'">
+
+        {% for show in posted_shows %}
+        <div class="show-card" data-show-id="{{ show.id }}" data-clips="{{ show.audio_clips_json }}">
+            <div class="show-top">
+                <div class="host-box">
+                    <img class="avatar" src="{{ show.host_avatar }}" alt="{{ show.host }}">
+                    <div style="min-width:0;">
+                        <div class="show-title">{{ show.title }}</div>
+                        <a class="host-link" href="{% url 'tm_profile' show.host %}">@{{ show.host }}</a>
+                        {% if show.posted_at %}
+                        <span class="subtext"> &middot; {{ show.posted_at }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% if show.is_host %}
+                <button type="button" class="btn btn-danger" style="padding:7px 11px;font-size:12px;" onclick="deleteShow('{{ show.id }}', this)">Delete</button>
+                {% endif %}
             </div>
-            {% endfor %}
+
+            {% if show.description %}
+            <div class="show-desc">{{ show.description }}</div>
+            {% endif %}
+
+            <div class="badges">
+                <span class="chip purple">{{ show.clip_count }} voice clips</span>
+                <span class="chip">{{ show.participant_count }} participants</span>
+                {% if show.speakers %}
+                <span class="chip">Speakers: {{ show.speakers|join:", " }}</span>
+                {% endif %}
+            </div>
+
+            {% if show.clip_count > 0 %}
+            <div class="player-box">
+                <div class="player-controls">
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-purple" onclick="playShowFromStart('{{ show.id }}')">Play Full Show</button>
+                        <button type="button" class="btn btn-soft" onclick="stepShowClip('{{ show.id }}', -1)">Prev</button>
+                        <button type="button" class="btn btn-soft" onclick="stepShowClip('{{ show.id }}', 1)">Next</button>
+                    </div>
+                    <span class="chip clip-counter">1 / {{ show.clip_count }}</span>
+                </div>
+                <div class="now-speaker clip-speaker-label">Ready to play</div>
+                <audio class="clip-audio" controls playsinline preload="none"></audio>
+            </div>
+            {% else %}
+            <div class="player-box">
+                <div class="subtext">Text-only radio broadcast (no recorded voice clips).</div>
+            </div>
+            {% endif %}
+
+            {% if show.chat_notes %}
+            <div class="chat-highlights">
+                <div class="subtext" style="font-weight:700;color:var(--purple-soft);">Live Chat Highlights</div>
+                {% for note in show.chat_notes %}
+                <div class="chat-line">
+                    {% if note.message_text %}
+                        <strong>@{{ note.speaker_id }}:</strong> {{ note.message_text }}
+                    {% else %}
+                        {{ note }}
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
         </div>
+        {% empty %}
+        <div class="empty-box">
+            <div class="intro-title">No Posted Radio Shows Yet</div>
+            <p class="subtext" style="margin:6px 0 14px;">Start a Live Radio room from the Green Mic button, finish the show, and tap Post to publish it here!</p>
+            <a class="nav-pill green" href="/radio/">Start Live Radio Now</a>
+        </div>
+        {% endfor %}
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
     <script>
-        const canvas = new fabric.Canvas('moon-canvas', { 
-            width: 330, height: 420, backgroundColor: '#000',
-            preserveObjectStacking: true 
-        });
-        
-        let currentFrame = null;
-        let mainPost = null;
-        let shapeIndex = 0;
-        const shapes = ['Square', 'Circle', 'Capsule', 'Triangle'];
+        (function () {
+            const FALLBACK_AVATAR = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#140f26"/><circle cx="32" cy="24" r="11" fill="#a855f7"/><path d="M14 54c3-11 12-16 18-16s15 5 18 16" fill="#00f59b"/></svg>'
+            );
 
-        // 🟢 Undo System Variables
-        let history = [];
-        let isRedoing = false;
-
-        // Save State Function
-        function saveState() {
-            if (isRedoing) return;
-            if (history.length > 15) history.shift(); // Limit to 15 steps
-            history.push(JSON.stringify(canvas.toJSON(['name', 'selectable', 'evented', 'clipPath'])));
-        }
-
-        // Canvas Events for Undo
-        canvas.on('object:added', saveState);
-        canvas.on('object:modified', saveState);
-        canvas.on('object:removed', saveState);
-
-        window.onload = function() {
-            fabric.Image.fromURL('{{ selected_media_url }}', function(img) {
-                img.scaleToWidth(330);
-                img.name = "main_post";
-                mainPost = img;
-                canvas.add(img);
-                canvas.centerObject(img);
-                saveState(); // Initial state save
+            document.querySelectorAll('img.avatar').forEach(function (img) {
+                img.onerror = function () {
+                    this.onerror = null;
+                    this.src = FALLBACK_AVATAR;
+                };
+                if (!img.getAttribute('src')) {
+                    img.src = FALLBACK_AVATAR;
+                }
             });
-        };
 
-        function openPanel(id) { document.getElementById(id).classList.add('active'); }
-        function closePanels() { document.querySelectorAll('.panel').forEach(p => p.classList.remove('active')); }
+            function getCsrfToken() {
+                const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+                if (input && input.value) return input.value;
+                const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+                return match ? decodeURIComponent(match[1]) : '';
+            }
 
-        // Undo Function
-        function undo() {
-            if (history.length <= 1) return; // Pehla state wahi rahega
-            
-            isRedoing = true;
-            history.pop(); // Current state hatao
-            const lastState = history[history.length - 1];
-            
-            canvas.loadFromJSON(lastState, function() {
-                canvas.renderAll();
-                // Objects ko wapas identify karna
-                canvas.getObjects().forEach(obj => {
-                    if (obj.name === 'main_post') mainPost = obj;
-                    if (obj.name === 'locked_frame') currentFrame = obj;
+            const playersState = {};
+
+            function getCardState(showId) {
+                if (playersState[showId]) return playersState[showId];
+                const card = document.querySelector('.show-card[data-show-id="' + CSS.escape(showId) + '"]');
+                if (!card) return null;
+                let clips = [];
+                try {
+                    clips = JSON.parse(card.dataset.clips || '[]');
+                } catch (e) {
+                    clips = [];
+                }
+                const audioEl = card.querySelector('audio.clip-audio');
+                const counterEl = card.querySelector('.clip-counter');
+                const labelEl = card.querySelector('.clip-speaker-label');
+                const st = {
+                    showId: showId,
+                    card: card,
+                    clips: Array.isArray(clips) ? clips : [],
+                    index: 0,
+                    audioEl: audioEl,
+                    counterEl: counterEl,
+                    labelEl: labelEl,
+                };
+                if (audioEl) {
+                    audioEl.addEventListener('ended', function () {
+                        if (st.index + 1 < st.clips.length) {
+                            loadAndPlayClip(st, st.index + 1);
+                        } else if (st.labelEl) {
+                            st.labelEl.textContent = 'Finished show playback';
+                        }
+                    });
+                }
+                playersState[showId] = st;
+                return st;
+            }
+
+            function loadAndPlayClip(st, idx) {
+                if (!st || !st.clips.length || !st.audioEl) return;
+                const clamped = Math.max(0, Math.min(idx, st.clips.length - 1));
+                st.index = clamped;
+                const clip = st.clips[clamped];
+                if (!clip || !clip.audio_url) return;
+
+                if (st.counterEl) {
+                    st.counterEl.textContent = (clamped + 1) + ' / ' + st.clips.length;
+                }
+                if (st.labelEl) {
+                    const spk = clip.speaker_name || clip.speaker_id || 'speaker';
+                    st.labelEl.textContent = 'Playing @' + spk + (clip.created_at ? ' (' + clip.created_at + ')' : '');
+                }
+
+                // Pause other active show audio elements
+                document.querySelectorAll('audio.clip-audio').forEach(function (other) {
+                    if (other !== st.audioEl && !other.paused) {
+                        other.pause();
+                    }
                 });
-                isRedoing = false;
-            });
-        }
 
-        function applyLockedFrame(url) {
-            if(currentFrame) canvas.remove(currentFrame);
-            fabric.Image.fromURL(url, function(img) {
-                img.set({
-                    scaleX: canvas.width / img.width, scaleY: canvas.height / img.height,
-                    selectable: false, evented: false, originX: 'left', originY: 'top', name: 'locked_frame'
-                });
-                currentFrame = img;
-                canvas.add(img);
-                img.bringToFront(); 
-                canvas.renderAll();
-            });
-            closePanels();
-        }
+                st.audioEl.src = clip.audio_url;
+                st.audioEl.play().catch(function () {});
+            }
 
-        function changePostShape() {
-            if(!mainPost) return;
-            shapeIndex = (shapeIndex + 1) % shapes.length;
-            const type = shapes[shapeIndex];
-            const w = mainPost.width; const h = mainPost.height;
-            let clip;
-
-            if(type === 'Circle') clip = new fabric.Circle({ radius: w/2, originX: 'center', originY: 'center' });
-            else if(type === 'Capsule') clip = new fabric.Rect({ width: w, height: h/1.6, rx: 120, ry: 120, originX: 'center', originY: 'center' });
-            else if(type === 'Triangle') clip = new fabric.Triangle({ width: w, height: h, originX: 'center', originY: 'center' });
-            else clip = null;
-
-            mainPost.set('clipPath', clip);
-            if(currentFrame) currentFrame.bringToFront();
-            canvas.renderAll();
-            saveState(); // Explicitly save for shape changes
-        }
-
-        function addNewImage(input) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                fabric.Image.fromURL(e.target.result, (img) => {
-                    img.scaleToWidth(150);
-                    canvas.add(img);
-                    img.bringToFront();
-                    if(currentFrame) currentFrame.bringToFront();
-                    canvas.renderAll();
-                });
+            window.playShowFromStart = function (showId) {
+                const st = getCardState(showId);
+                if (!st) return;
+                loadAndPlayClip(st, 0);
             };
-            reader.readAsDataURL(input.files[0]);
-        }
 
-        function goHead() {
-            const dataURL = canvas.toDataURL({ format: 'png' });
-            localStorage.setItem('tm_final_post', dataURL);
-            window.location.href = "/tm_go_ahead/";
-        }
+            window.stepShowClip = function (showId, delta) {
+                const st = getCardState(showId);
+                if (!st || !st.clips.length) return;
+                const nextIdx = st.index + delta;
+                if (nextIdx >= 0 && nextIdx < st.clips.length) {
+                    loadAndPlayClip(st, nextIdx);
+                }
+            };
+
+            window.deleteShow = async function (showId, btnEl) {
+                if (btnEl) {
+                    btnEl.disabled = true;
+                    btnEl.textContent = 'Deleting...';
+                }
+                try {
+                    const res = await fetch('/radio/delete/' + encodeURIComponent(showId) + '/', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'X-CSRFToken': getCsrfToken() },
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.status === 'success') {
+                        const card = document.querySelector('.show-card[data-show-id="' + CSS.escape(showId) + '"]');
+                        if (card) card.remove();
+                    } else if (btnEl) {
+                        btnEl.disabled = false;
+                        btnEl.textContent = 'Delete';
+                    }
+                } catch (e) {
+                    if (btnEl) {
+                        btnEl.disabled = false;
+                        btnEl.textContent = 'Delete';
+                    }
+                }
+            };
+        })();
     </script>
 </body>
 </html>

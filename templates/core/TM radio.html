@@ -1,215 +1,1409 @@
-{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Ⲙ∞Ꮑ Feed</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MoonWay Live Radio</title>
     <style>
-      :root { 
-			--moon-blue: #5FBDFF; 
-			--moon-purple: #2F0D66;
-            --moon-green: #2ecc71;
-		}
-
-	/* 🟢 Global Fixes */
-	* { 
-		margin: 0; padding: 0; box-sizing: border-box; 
-		scroll-behavior: smooth; 
-		-webkit-tap-highlight-color: transparent;
-		outline: none !important;
-	}
-
-	body { 
-		font-family: 'Roboto', sans-serif; 
-		background: black; color: #fff; 
-		min-height: 100vh; overflow-x: hidden;
-	}
-
-	/* 🟢 Dynamic Background Animation */
-	.bg-anim { 
-		position: fixed; inset: -20vmax; z-index: -2; 
-		background: radial-gradient(55vmax 45vmax at 20% 30%, var(--moon-purple) 0%, transparent 60%), 
-					radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%); 
-		animation: hue 28s linear infinite; 
-	}
-	@keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
-
-	.stars { 
-		position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5;
-		background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat; 
-	}
-
-	/* 🟢 Header Logic */
-	header { 
-		position: relative; height: 60px; width: 100%; 
-		background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); 
-		background-size: cover; background-position: center; 
-		display: flex; align-items: center; justify-content: center; 
-		border-bottom: 1px solid rgba(255,255,255,0.1); 
-	}
-	.header-bg { position: absolute; inset: 0; background: rgba(0,0,0,0.4); }
-	
-    /* 🟢 Header Nav (Only Back Button now) */
-    .top-nav { position: absolute; top: 15px; width: 100%; padding: 0 15px; display: flex; justify-content: flex-start; z-index: 100; }
-    .icon-circle { background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.2); color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(5px); }
-
-	.header-center-id { position: relative; z-index: 2; font-size: 1.5rem; font-weight: bold; text-shadow: 0 0 10px var(--moon-blue); letter-spacing: 2px; }
-
-    /* 🎞️ Pad Strips Logic */
-    .feed-wrapper { padding: 15px; display: flex; flex-direction: column; gap: 15px; margin-top: 10px; }
-    .pad-card { border-radius: 20px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); background: #111; box-shadow: 0 5px 15px rgba(0,0,0,0.8); }
-
-    .strip-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; cursor: pointer; position: relative; background-size: cover !important; background-position: center !important; min-height: 65px; }
-    .strip-header::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,0.4); z-index: 1; }
-
-    .strip-info { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; flex: 1; overflow: hidden; }
-    .author-name { font-weight: 900; font-size: 13px; color: var(--moon-blue); text-shadow: 0 0 8px #000; }
-    .short-text { font-size: 15px; color: #fff; text-shadow: 1px 1px 4px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .arrow-btn { position: relative; z-index: 2; color: #fff; font-size: 18px; transition: 0.4s; }
-
-    .pad-body { max-height: 0; overflow: hidden; transition: max-height 0.6s ease; background-size: cover !important; background-position: center !important; position: relative; }
-    .pad-body::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,0.6); z-index: 1; }
-    .full-text { position: relative; z-index: 2; padding: 30px 25px; font-size: 18px; line-height: 1.6; color: #fff; text-align: center; text-shadow: 0 2px 15px #000; }
-
-    .is-expanded { max-height: 1000px; border-top: 1px solid rgba(255,255,255,0.1); }
-    .rotate-icon { transform: rotate(180deg); color: var(--moon-green); }
-
-    /* 🌙 Advanced Moon Refresh Styling */
-    #pull-to-refresh { 
-        position: fixed; 
-        top: -100px; 
-        left: 50%; 
-        transform: translateX(-50%); 
-        width: 60px; 
-        height: 60px; 
-        background: rgba(15, 12, 41, 0.95); 
-        border: 2px solid var(--moon-blue); 
-        border-radius: 50%; 
-        display: flex; 
-        align-items: center; 
-        justify-content: center; 
-        z-index: 9999; 
-        box-shadow: 0 0 20px rgba(95, 189, 255, 0.5);
-        transition: top 0.1s linear; /* Responsive movement */
-    }
-
-    #pull-to-refresh i {
-        color: var(--moon-blue);
-        font-size: 28px;
-        filter: drop-shadow(0 0 8px var(--moon-blue));
-    }
-  
-   </style>
+        :root {
+            --bg-deep: #03050a;
+            --bg-card: rgba(12, 18, 34, 0.92);
+            --bg-soft: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.12);
+            --green: #00f59b;
+            --cyan: #38bdf8;
+            --purple: #a855f7;
+            --danger: #ff4757;
+            --amber: #f59e0b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background: radial-gradient(circle at top center, #0c1f24 0%, #050814 50%, #020308 100%);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            padding-bottom: 32px;
+        }
+        a { color: inherit; text-decoration: none; }
+        button {
+            font-family: inherit;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .hidden { display: none !important; }
+        .shell {
+            max-width: 680px;
+            margin: 0 auto;
+            padding: 14px 14px 120px;
+        }
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            background: rgba(10, 15, 28, 0.94);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            position: sticky;
+            top: 10px;
+            z-index: 40;
+            margin-bottom: 14px;
+        }
+        .nav-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+        .nav-pill.purple {
+            border-color: rgba(168, 85, 247, 0.5);
+            background: rgba(168, 85, 247, 0.16);
+            color: #e9d5ff;
+        }
+        .brand-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: var(--green);
+        }
+        .dot-live {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 10px var(--green);
+            animation: pulseDot 1.6s ease-in-out infinite;
+        }
+        .dot-live.onair {
+            background: var(--danger);
+            box-shadow: 0 0 10px var(--danger);
+        }
+        @keyframes pulseDot {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.3); opacity: 0.55; }
+        }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 16px;
+            margin-bottom: 14px;
+        }
+        .card.green-glow {
+            border-color: rgba(0, 245, 155, 0.35);
+            box-shadow: 0 10px 28px rgba(0, 245, 155, 0.08);
+        }
+        .card.purple-glow {
+            border-color: rgba(168, 85, 247, 0.45);
+            box-shadow: 0 10px 30px rgba(168, 85, 247, 0.12);
+        }
+        .alert-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            margin-bottom: 14px;
+            background: rgba(255, 71, 87, 0.15);
+            border: 1px solid rgba(255, 71, 87, 0.45);
+            color: #fecdd3;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        .alert-close {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            border-radius: 8px;
+            padding: 4px 8px;
+            font-size: 12px;
+        }
+        .host-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .avatar {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid rgba(0, 245, 155, 0.45);
+            background: #0f172a;
+            flex-shrink: 0;
+        }
+        .avatar-sm {
+            width: 32px;
+            height: 32px;
+            border-width: 1.5px;
+        }
+        .section-heading {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .subtext {
+            font-size: 12.5px;
+            color: var(--muted);
+            line-height: 1.4;
+        }
+        .field {
+            width: 100%;
+            padding: 11px 14px;
+            border-radius: 13px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text);
+            font-size: 14px;
+            outline: none;
+            margin-top: 10px;
+        }
+        .field:focus {
+            border-color: var(--green);
+        }
+        textarea.field {
+            resize: vertical;
+            min-height: 70px;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border: none;
+            border-radius: 14px;
+            padding: 11px 16px;
+            font-size: 14px;
+            font-weight: 700;
+            transition: transform 0.12s ease, opacity 0.15s ease;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-green {
+            background: linear-gradient(135deg, #00f59b, #00c48c);
+            color: #031510;
+            width: 100%;
+            margin-top: 12px;
+        }
+        .btn-cyan {
+            background: rgba(56, 189, 248, 0.16);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            color: #bae6fd;
+        }
+        .btn-purple {
+            background: linear-gradient(135deg, #a855f7, #7e22ce);
+            color: #fff;
+            width: 100%;
+        }
+        .btn-danger {
+            background: rgba(255, 71, 87, 0.18);
+            border: 1px solid rgba(255, 71, 87, 0.45);
+            color: #fecdd3;
+        }
+        .btn-soft {
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+        .lobby-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 18px 2px 10px;
+        }
+        .room-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px;
+            border-radius: 16px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--border);
+            margin-bottom: 10px;
+        }
+        .room-meta { flex: 1; min-width: 0; }
+        .room-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .room-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--muted);
+        }
+        .chip.live {
+            background: rgba(255, 71, 87, 0.18);
+            color: #fda4af;
+            border: 1px solid rgba(255, 71, 87, 0.35);
+        }
+        .empty-box {
+            text-align: center;
+            padding: 28px 16px;
+            border-radius: 16px;
+            border: 1px dashed var(--border);
+            color: var(--muted);
+            font-size: 13.5px;
+        }
+        .room-header-card {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .room-header-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .room-actions-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .now-playing-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 14px;
+            background: rgba(0, 245, 155, 0.08);
+            border: 1px solid rgba(0, 245, 155, 0.25);
+            font-size: 13px;
+        }
+        .segments-feed {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-height: 220px;
+            max-height: 44vh;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .seg-system {
+            text-align: center;
+            font-size: 12px;
+            color: var(--muted);
+            padding: 4px 10px;
+        }
+        .seg-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 15px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .seg-card.mine {
+            background: rgba(0, 245, 155, 0.08);
+            border-color: rgba(0, 245, 155, 0.25);
+        }
+        .seg-body { flex: 1; min-width: 0; }
+        .seg-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+        .seg-user { color: var(--cyan); font-weight: 700; }
+        .seg-text {
+            font-size: 14px;
+            color: #fff;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+        .seg-audio-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 4px;
+            padding: 8px 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(0, 245, 155, 0.4);
+            background: rgba(0, 245, 155, 0.14);
+            color: #d1fae5;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .participants-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .participant-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 9px 11px;
+            border-radius: 13px;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+        .participant-info {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-width: 0;
+        }
+        .participant-name {
+            font-size: 13.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .composer-dock {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(5, 8, 18, 0.96);
+            border-top: 1px solid var(--border);
+            padding: 10px 12px 14px;
+            z-index: 45;
+        }
+        .composer-inner {
+            max-width: 680px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .voice-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .mic-btn {
+            flex: 1;
+            padding: 12px 14px;
+            border-radius: 15px;
+            border: 1px solid rgba(0, 245, 155, 0.45);
+            background: linear-gradient(135deg, rgba(0, 245, 155, 0.22), rgba(56, 189, 248, 0.14));
+            color: #fff;
+            font-size: 14px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .mic-btn.recording {
+            border-color: rgba(255, 71, 87, 0.85);
+            background: linear-gradient(135deg, rgba(255, 71, 87, 0.35), rgba(245, 158, 11, 0.25));
+            color: #ffe4e6;
+        }
+        .chat-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .chat-input {
+            flex: 1;
+            padding: 10px 13px;
+            border-radius: 13px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+            font-size: 13.5px;
+            outline: none;
+        }
+        .chat-input:focus { border-color: var(--cyan); }
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 4, 12, 0.82);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            z-index: 60;
+        }
+        .modal-box {
+            width: 100%;
+            max-width: 400px;
+            background: #0d1426;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 20px;
+            padding: 18px;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+        }
+        .modal-actions .btn { flex: 1; }
+    </style>
 </head>
 <body>
+    {% csrf_token %}
+    <div id="radioConfig" class="hidden"
+        data-me-id="{{ user.user_id }}"
+        data-me-name="{{ user.first_name }} {{ user.last_name }}"
+        data-me-avatar="{{ me_avatar|default:'' }}"
+        data-initial-room="{{ initial_room_json }}"
+        data-blocked-notice="{{ blocked_notice|default:'' }}"
+        data-start-radio-url="/start_radio/"
+        data-feed-url="{% url 'tm_feed_area' %}"></div>
 
-    <div id="pull-to-refresh">
-        <i class="fa-solid fa-moon"></i>
-    </div>
-
-    <div class="bg-anim"></div>
-    <div class="stars"></div>
-
-    <div class="main-content">
-        <header>
-            <div class="top-nav">
-                <div class="icon-circle" onclick="history.back()"><i class="fa-solid fa-chevron-left"></i></div>
+    <div class="shell">
+        <div class="topbar">
+            <a class="nav-pill" href="{% url 'tm_feed_area' %}">&larr; Feed</a>
+            <div class="brand-title">
+                <span id="topLiveDot" class="dot-live"></span>
+                <span>Moon Live Radio</span>
             </div>
-            <div class="header-bg"></div>
-            <div class="header-center-id">Ⲙ∞Ꮑ PADS</div>
-        </header>
+            <a class="nav-pill purple" href="/start_radio/">Shows</a>
+        </div>
 
-        <div class="feed-wrapper">
-            {% for pad in all_pads %}
-                <div class="pad-card">
-                    <div class="strip-header" 
-                         style="background: {{ pad.background_url|default:'linear-gradient(45deg, #222, #333)' }};" 
-                         onclick="toggleSinglePad(this)">
-                        
-                        <div class="strip-info">
-                            <span class="author-name">@{{ pad.author.user_id }}</span>
-                            <p class="short-text">{{ pad.summary }}</p>
-                        </div>
+        <div id="blockedAlert" class="alert-banner hidden">
+            <span id="blockedAlertText"></span>
+            <button type="button" class="alert-close" onclick="dismissAlert()">OK</button>
+        </div>
 
-                        <div class="arrow-btn">
-                            <i class="fa-solid fa-chevron-down"></i>
-                        </div>
-                    </div>
-
-                    <div class="pad-body" 
-                         style="background: {{ pad.background_url|default:'linear-gradient(45deg, #222, #333)' }};">
-                        
-                        <div class="full-text">
-                            {{ pad.thought }}
-                        </div>
+        <!-- VIEW 1: LOBBY (Start Live Radio + Active Live Rooms) -->
+        <div id="lobbySection">
+            <div class="card green-glow">
+                <div class="host-row">
+                    <img id="lobbyMeAvatar" class="avatar" src="{{ me_avatar }}" alt="{{ user.user_id }}">
+                    <div>
+                        <div class="section-heading">Start Public Live Radio</div>
+                        <div class="subtext">Go live as @{{ user.user_id }}. Everyone can join, talk live, and chat. Only you can block speakers or finish &amp; post to Start Radio.</div>
                     </div>
                 </div>
-            {% empty %}
-                <div style="text-align:center; margin-top:50px; color:#666;">No pads available.</div>
-            {% endfor %}
+                <input id="newRoomTitle" class="field" type="text" maxlength="100" placeholder="Radio Title (e.g. Late Night Open Mic)">
+                <textarea id="newRoomDesc" class="field" maxlength="300" placeholder="Topic or welcome note (optional)"></textarea>
+                <button id="startLiveBtn" type="button" class="btn btn-green" onclick="startLiveRadio()">Start Live Radio</button>
+            </div>
+
+            <div class="lobby-header">
+                <div class="section-heading">Live Voice Rooms Right Now</div>
+                <button type="button" class="btn btn-soft" style="padding: 6px 11px; font-size: 12px;" onclick="refreshLobby()">Refresh</button>
+            </div>
+
+            <div id="liveRoomsList">
+                {% for room in live_rooms %}
+                <div class="room-item">
+                    <img class="avatar" src="{{ room.host_avatar }}" alt="{{ room.host_id }}">
+                    <div class="room-meta">
+                        <div class="room-title">{{ room.title }}</div>
+                        <div class="subtext">@{{ room.host_id }}{% if room.description %} &middot; {{ room.description }}{% endif %}</div>
+                        <div class="room-badges">
+                            <span class="chip live">LIVE</span>
+                            <span class="chip">{{ room.active_count }} in room</span>
+                            <span class="chip">{{ room.clip_count }} clips</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-cyan" style="padding: 9px 13px; font-size: 13px;" onclick="joinLiveRadio('{{ room.id }}')">
+                        {% if room.is_host %}Re-Enter{% else %}Join{% endif %}
+                    </button>
+                </div>
+                {% empty %}
+                <div class="empty-box">No live radio running right now. Start the first public voice room above!</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- VIEW 2: ACTIVE ON-AIR ROOM -->
+        <div id="roomSection" class="hidden">
+            <div class="card green-glow room-header-card">
+                <div class="room-header-top">
+                    <div class="host-row" style="margin-bottom: 0;">
+                        <img id="roomHostAvatar" class="avatar" src="" alt="host">
+                        <div>
+                            <div id="roomTitleText" class="section-heading">Live Radio</div>
+                            <div id="roomHostMeta" class="subtext">Hosted by @user</div>
+                        </div>
+                    </div>
+                    <span class="chip live"><span class="dot-live onair" style="width:7px;height:7px;"></span> ON AIR</span>
+                </div>
+                <div id="roomDescText" class="subtext hidden"></div>
+                <div class="room-actions-row">
+                    <span id="roomCountBadge" class="chip">0 listening</span>
+                    <button id="toggleSpeakersBtn" type="button" class="btn btn-soft" style="padding: 7px 12px; font-size: 12px;" onclick="toggleParticipantsPanel()">Participants &amp; Host Controls</button>
+                    <button id="muteIncomingBtn" type="button" class="btn btn-soft" style="padding: 7px 12px; font-size: 12px;" onclick="toggleAutoPlay()">Speaker Audio: ON</button>
+                    <button id="leaveRoomBtn" type="button" class="btn btn-soft" style="padding: 7px 12px; font-size: 12px;" onclick="leaveLiveRadio()">Leave</button>
+                    <button id="finishRoomBtn" type="button" class="btn btn-danger hidden" style="padding: 7px 12px; font-size: 12px;" onclick="confirmFinishRadio()">Finish Live</button>
+                </div>
+            </div>
+
+            <div class="now-playing-bar">
+                <span id="audioStatusText">Ready — incoming voice clips play automatically.</span>
+                <audio id="radioAudioPlayer" class="hidden" playsinline></audio>
+            </div>
+
+            <div id="participantsCard" class="card hidden" style="margin-top: 12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                    <div class="section-heading" style="font-size:14.5px;">People in Live Radio</div>
+                    <button type="button" class="btn btn-soft" style="padding:4px 10px;font-size:12px;" onclick="toggleParticipantsPanel(false)">Close</button>
+                </div>
+                <div id="participantsList" class="participants-list"></div>
+                <div id="blockedDrawer" class="hidden" style="margin-top: 14px;">
+                    <div class="subtext" style="color:#fda4af;font-weight:700;margin-bottom:6px;">Blocked from this Radio</div>
+                    <div id="blockedUsersList" class="participants-list"></div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 12px;">
+                <div class="section-heading" style="font-size: 14px; margin-bottom: 10px;">Live Voice &amp; Public Chat</div>
+                <div id="segmentsFeed" class="segments-feed"></div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: HOST FINISH -> POST TO START RADIO (5th Purple Mic Menu) -->
+        <div id="postSection" class="card purple-glow hidden">
+            <div class="section-heading" style="color: #e9d5ff;">Live Radio Finished!</div>
+            <p class="subtext" style="margin-bottom: 12px;">Publish this radio session so everyone can listen in the <strong>Purple Start Radio</strong> page (5th Mic button).</p>
+            <div id="postStatsLine" class="room-badges" style="margin-bottom: 10px;"></div>
+            <label class="subtext" for="postTitleInput">Show Title</label>
+            <input id="postTitleInput" class="field" type="text" maxlength="100" placeholder="Enter show title">
+            <label class="subtext" for="postDescInput" style="display:block;margin-top:10px;">Show Description / Highlights</label>
+            <textarea id="postDescInput" class="field" maxlength="300" placeholder="What was discussed in this live radio?"></textarea>
+            <button id="publishShowBtn" type="button" class="btn btn-purple" style="margin-top: 14px;" onclick="postFinishedRadio()">Post to Start Radio (Purple Mic)</button>
+            <button id="discardShowBtn" type="button" class="btn btn-danger" style="width:100%;margin-top:10px;" onclick="discardFinishedRadio()">Discard &amp; Return to Lobby</button>
+        </div>
+    </div>
+
+    <!-- VOICE + TEXT CHAT DOCK (Only visible while On Air) -->
+    <div id="composerDock" class="composer-dock hidden">
+        <div class="composer-inner">
+            <div class="voice-row">
+                <button id="micActionBtn" type="button" class="mic-btn" onclick="toggleSpeakMic()">Tap Mic to Speak Live</button>
+                <button id="micCancelBtn" type="button" class="btn btn-soft hidden" style="padding:11px 13px;" onclick="cancelSpeakMic()">Cancel</button>
+            </div>
+            <div class="chat-row">
+                <input id="chatMessageInput" class="chat-input" type="text" maxlength="320" placeholder="Write to public live radio chat..." onkeydown="if(event.key==='Enter'){sendChatText();}">
+                <button id="sendChatBtn" type="button" class="btn btn-cyan" style="padding:10px 14px;" onclick="sendChatText()">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FINISH CONFIRMATION MODAL -->
+    <div id="finishConfirmModal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <div class="section-heading">Finish Live Radio?</div>
+            <p class="subtext" style="margin-top:6px;">Ending this session stops live joining and opens the option to post this show to the Purple Start Radio page.</p>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-soft" onclick="closeFinishModal()">Keep Live</button>
+                <button id="confirmFinishBtn" type="button" class="btn btn-danger" onclick="finishLiveRadio()">End Radio</button>
+            </div>
         </div>
     </div>
 
     <script>
-        // 🟢 Accordion Toggle Logic
-        function toggleSinglePad(element) {
-            const parent = element.parentElement;
-            const content = parent.querySelector('.pad-body');
-            const icon = parent.querySelector('.fa-chevron-down');
-            const isOpen = content.classList.contains('is-expanded');
+        (function () {
+            const cfgEl = document.getElementById('radioConfig');
+            const ME_ID = cfgEl.dataset.meId || '';
+            const INITIAL_BLOCKED_NOTICE = cfgEl.dataset.blockedNotice || '';
+            let initialRoom = null;
+            try {
+                initialRoom = JSON.parse(cfgEl.dataset.initialRoom || 'null');
+            } catch (e) {
+                initialRoom = null;
+            }
 
-            if (!isOpen) {
-                content.classList.add('is-expanded');
-                icon.classList.add('rotate-icon');
+            const FALLBACK_AVATAR = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#0f172a"/><circle cx="32" cy="24" r="11" fill="#38bdf8"/><path d="M14 54c3-11 12-16 18-16s15 5 18 16" fill="#00f59b"/></svg>'
+            );
+
+            function bindFallbackImg(imgEl) {
+                if (!imgEl) return;
+                imgEl.onerror = function () {
+                    this.onerror = null;
+                    this.src = FALLBACK_AVATAR;
+                };
+                if (!imgEl.getAttribute('src')) {
+                    imgEl.src = FALLBACK_AVATAR;
+                }
+            }
+            bindFallbackImg(document.getElementById('lobbyMeAvatar'));
+            document.querySelectorAll('#liveRoomsList img.avatar').forEach(bindFallbackImg);
+
+            function getCsrfToken() {
+                const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+                if (input && input.value) return input.value;
+                const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+                return match ? decodeURIComponent(match[1]) : '';
+            }
+
+            async function apiFetch(url, options) {
+                const opts = Object.assign({ credentials: 'same-origin' }, options || {});
+                const headers = Object.assign({}, opts.headers || {});
+                if ((opts.method || 'GET').toUpperCase() !== 'GET') {
+                    headers['X-CSRFToken'] = getCsrfToken();
+                }
+                opts.headers = headers;
+                const res = await fetch(url, opts);
+                let data = {};
+                try {
+                    data = await res.json();
+                } catch (e) {
+                    data = { status: 'error', message: 'Invalid server response' };
+                }
+                return { ok: res.ok, status: res.status, data };
+            }
+
+            const els = {
+                alertBox: document.getElementById('blockedAlert'),
+                alertText: document.getElementById('blockedAlertText'),
+                lobbySection: document.getElementById('lobbySection'),
+                roomSection: document.getElementById('roomSection'),
+                postSection: document.getElementById('postSection'),
+                composerDock: document.getElementById('composerDock'),
+                topLiveDot: document.getElementById('topLiveDot'),
+                liveRoomsList: document.getElementById('liveRoomsList'),
+                newRoomTitle: document.getElementById('newRoomTitle'),
+                newRoomDesc: document.getElementById('newRoomDesc'),
+                startLiveBtn: document.getElementById('startLiveBtn'),
+                roomHostAvatar: document.getElementById('roomHostAvatar'),
+                roomTitleText: document.getElementById('roomTitleText'),
+                roomHostMeta: document.getElementById('roomHostMeta'),
+                roomDescText: document.getElementById('roomDescText'),
+                roomCountBadge: document.getElementById('roomCountBadge'),
+                finishRoomBtn: document.getElementById('finishRoomBtn'),
+                leaveRoomBtn: document.getElementById('leaveRoomBtn'),
+                participantsCard: document.getElementById('participantsCard'),
+                participantsList: document.getElementById('participantsList'),
+                blockedDrawer: document.getElementById('blockedDrawer'),
+                blockedUsersList: document.getElementById('blockedUsersList'),
+                segmentsFeed: document.getElementById('segmentsFeed'),
+                audioStatusText: document.getElementById('audioStatusText'),
+                muteIncomingBtn: document.getElementById('muteIncomingBtn'),
+                radioAudioPlayer: document.getElementById('radioAudioPlayer'),
+                micActionBtn: document.getElementById('micActionBtn'),
+                micCancelBtn: document.getElementById('micCancelBtn'),
+                chatMessageInput: document.getElementById('chatMessageInput'),
+                postTitleInput: document.getElementById('postTitleInput'),
+                postDescInput: document.getElementById('postDescInput'),
+                postStatsLine: document.getElementById('postStatsLine'),
+                publishShowBtn: document.getElementById('publishShowBtn'),
+                finishConfirmModal: document.getElementById('finishConfirmModal'),
+            };
+
+            let currentRoom = null;
+            let lobbyTimer = null;
+            let stateTimer = null;
+            let lastSeq = 0;
+            let seenSegIds = new Set();
+            let autoPlayAudio = true;
+            let audioQueue = [];
+            let isPlayingAudio = false;
+            let activeClipUrl = '';
+
+            // Recording state
+            let isRecording = false;
+            let recordingStartMs = 0;
+            let recTimerInterval = null;
+            let mediaRecorder = null;
+            let mediaStream = null;
+            let mediaChunks = [];
+            let chosenMimeType = '';
+            let cancelRequested = false;
+
+            function showAlert(msg) {
+                if (!msg) return;
+                els.alertText.textContent = msg;
+                els.alertBox.classList.remove('hidden');
+            }
+            window.dismissAlert = function () {
+                els.alertBox.classList.add('hidden');
+            };
+
+            function escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function unlockAudioElement() {
+                try {
+                    const p = els.radioAudioPlayer;
+                    if (p.paused && !p.src) {
+                        p.muted = false;
+                    }
+                } catch (e) {}
+            }
+
+            function stopAllPolling() {
+                if (lobbyTimer) {
+                    clearInterval(lobbyTimer);
+                    lobbyTimer = null;
+                }
+                if (stateTimer) {
+                    clearInterval(stateTimer);
+                    stateTimer = null;
+                }
+            }
+
+            function clearAudioQueue() {
+                audioQueue = [];
+                isPlayingAudio = false;
+                activeClipUrl = '';
+                try {
+                    els.radioAudioPlayer.pause();
+                    els.radioAudioPlayer.removeAttribute('src');
+                } catch (e) {}
+            }
+
+            function setView(mode) {
+                els.lobbySection.classList.toggle('hidden', mode !== 'lobby');
+                els.roomSection.classList.toggle('hidden', mode !== 'room');
+                els.composerDock.classList.toggle('hidden', mode !== 'room');
+                els.postSection.classList.toggle('hidden', mode !== 'post');
+                els.topLiveDot.classList.toggle('onair', mode === 'room');
+            }
+
+            function enterLobbyView(skipLobbyFetch) {
+                stopAllPolling();
+                cancelRecordingQuietly();
+                clearAudioQueue();
+                currentRoom = null;
+                lastSeq = 0;
+                seenSegIds.clear();
+                els.segmentsFeed.innerHTML = '';
+                els.participantsCard.classList.add('hidden');
+                setView('lobby');
+                if (!skipLobbyFetch) {
+                    window.refreshLobby();
+                }
+                lobbyTimer = setInterval(window.refreshLobby, 4500);
+            }
+
+            function enterPostView(room) {
+                stopAllPolling();
+                cancelRecordingQuietly();
+                clearAudioQueue();
+                currentRoom = room;
+                els.postTitleInput.value = room.title || '';
+                els.postDescInput.value = room.description || '';
+                els.postStatsLine.innerHTML =
+                    '<span class="chip">' + (room.clip_count || 0) + ' voice clips</span>' +
+                    '<span class="chip">Host @' + escapeHtml(room.host_id) + '</span>';
+                setView('post');
+            }
+
+            function enterLiveRoomView(room) {
+                stopAllPolling();
+                clearAudioQueue();
+                currentRoom = room;
+                lastSeq = 0;
+                seenSegIds.clear();
+                els.segmentsFeed.innerHTML = '';
+                els.roomTitleText.textContent = room.title || 'Live Radio';
+                els.roomHostMeta.textContent = 'Hosted by @' + (room.host_id || '');
+                els.roomHostAvatar.src = room.host_avatar || FALLBACK_AVATAR;
+                bindFallbackImg(els.roomHostAvatar);
+                if (room.description) {
+                    els.roomDescText.textContent = room.description;
+                    els.roomDescText.classList.remove('hidden');
+                } else {
+                    els.roomDescText.classList.add('hidden');
+                }
+                els.finishRoomBtn.classList.toggle('hidden', !room.is_host);
+                els.leaveRoomBtn.classList.toggle('hidden', !!room.is_host);
+                els.audioStatusText.textContent = 'On Air — incoming voice clips play automatically.';
+                setView('room');
+                pollRoomState();
+                stateTimer = setInterval(pollRoomState, 2500);
+            }
+
+            function renderLobbyList(rooms) {
+                if (!rooms || !rooms.length) {
+                    els.liveRoomsList.innerHTML =
+                        '<div class="empty-box">No live radio running right now. Start the first public voice room above!</div>';
+                    return;
+                }
+                els.liveRoomsList.innerHTML = rooms.map(function (room) {
+                    const descPart = room.description ? ' &middot; ' + escapeHtml(room.description) : '';
+                    const btnLabel = room.is_host ? 'Re-Enter' : 'Join';
+                    return (
+                        '<div class="room-item">' +
+                            '<img class="avatar" src="' + escapeHtml(room.host_avatar || FALLBACK_AVATAR) + '" alt="' + escapeHtml(room.host_id) + '">' +
+                            '<div class="room-meta">' +
+                                '<div class="room-title">' + escapeHtml(room.title) + '</div>' +
+                                '<div class="subtext">@' + escapeHtml(room.host_id) + descPart + '</div>' +
+                                '<div class="room-badges">' +
+                                    '<span class="chip live">LIVE</span>' +
+                                    '<span class="chip">' + (room.active_count || 0) + ' in room</span>' +
+                                    '<span class="chip">' + (room.clip_count || 0) + ' clips</span>' +
+                                '</div>' +
+                            '</div>' +
+                            '<button type="button" class="btn btn-cyan" style="padding:9px 13px;font-size:13px;" onclick="joinLiveRadio(\'' + escapeHtml(room.id) + '\')">' + btnLabel + '</button>' +
+                        '</div>'
+                    );
+                }).join('');
+                els.liveRoomsList.querySelectorAll('img.avatar').forEach(bindFallbackImg);
+            }
+
+            window.refreshLobby = async function () {
+                const { ok, data } = await apiFetch('/radio/lobby/');
+                if (!ok || data.status !== 'success') return;
+                if (data.pending_ended_room && data.pending_ended_room.is_host && !currentRoom) {
+                    enterPostView(data.pending_ended_room);
+                    return;
+                }
+                renderLobbyList(data.live_rooms || []);
+            };
+
+            window.startLiveRadio = async function () {
+                unlockAudioElement();
+                const title = els.newRoomTitle.value.trim();
+                const description = els.newRoomDesc.value.trim();
+                els.startLiveBtn.disabled = true;
+                els.startLiveBtn.textContent = 'Starting Live...';
+                try {
+                    const { ok, data } = await apiFetch('/radio/start/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ title, description }),
+                    });
+                    if (!ok || data.status !== 'success') {
+                        showAlert(data.message || 'Could not start Live Radio.');
+                        return;
+                    }
+                    els.newRoomTitle.value = '';
+                    els.newRoomDesc.value = '';
+                    enterLiveRoomView(data.room);
+                } finally {
+                    els.startLiveBtn.disabled = false;
+                    els.startLiveBtn.textContent = 'Start Live Radio';
+                }
+            };
+
+            window.joinLiveRadio = async function (roomId) {
+                unlockAudioElement();
+                const { ok, status, data } = await apiFetch('/radio/join/' + encodeURIComponent(roomId) + '/', {
+                    method: 'POST',
+                });
+                if (status === 403 || data.blocked) {
+                    showAlert(data.message || 'You are blocked from this Live Radio.');
+                    return;
+                }
+                if (!ok || data.status !== 'success') {
+                    showAlert(data.message || 'Could not join Live Radio.');
+                    window.refreshLobby();
+                    return;
+                }
+                enterLiveRoomView(data.room);
+            };
+
+            window.leaveLiveRadio = async function () {
+                if (!currentRoom) return enterLobbyView();
+                const roomId = currentRoom.id;
+                await apiFetch('/radio/leave/' + encodeURIComponent(roomId) + '/', { method: 'POST' });
+                enterLobbyView();
+            };
+
+            window.toggleParticipantsPanel = function (forceState) {
+                const isHidden = els.participantsCard.classList.contains('hidden');
+                const show = typeof forceState === 'boolean' ? forceState : isHidden;
+                els.participantsCard.classList.toggle('hidden', !show);
+            };
+
+            window.toggleAutoPlay = function () {
+                autoPlayAudio = !autoPlayAudio;
+                els.muteIncomingBtn.textContent = autoPlayAudio ? 'Speaker Audio: ON' : 'Speaker Audio: MUTED';
+                if (!autoPlayAudio) {
+                    clearAudioQueue();
+                    els.audioStatusText.textContent = 'Speaker muted — tap any voice clip to listen manually.';
+                } else {
+                    els.audioStatusText.textContent = 'On Air — incoming voice clips play automatically.';
+                }
+            };
+
+            function renderParticipants(participants, blockedUsers) {
+                const isHost = currentRoom && currentRoom.is_host;
+                if (!participants || !participants.length) {
+                    els.participantsList.innerHTML = '<div class="subtext">No active participants yet.</div>';
+                } else {
+                    els.participantsList.innerHTML = participants.map(function (p) {
+                        const hostTag = p.is_host ? '<span class="chip" style="color:#00f59b;">HOST</span>' : '';
+                        const blockBtn = (isHost && !p.is_host && p.user_id !== ME_ID)
+                            ? '<button type="button" class="btn btn-danger" style="padding:6px 10px;font-size:11.5px;" onclick="moderateUser(\'' + escapeHtml(p.user_id) + '\', \'block\')">Kick &amp; Block</button>'
+                            : '';
+                        return (
+                            '<div class="participant-row">' +
+                                '<div class="participant-info">' +
+                                    '<img class="avatar avatar-sm" src="' + escapeHtml(p.avatar || FALLBACK_AVATAR) + '" alt="' + escapeHtml(p.user_id) + '">' +
+                                    '<div style="min-width:0;">' +
+                                        '<div class="participant-name">@' + escapeHtml(p.user_id) + '</div>' +
+                                        '<div class="subtext">' + escapeHtml(p.full_name || '') + '</div>' +
+                                    '</div>' +
+                                '</div>' +
+                                '<div style="display:flex;align-items:center;gap:6px;">' + hostTag + blockBtn + '</div>' +
+                            '</div>'
+                        );
+                    }).join('');
+                    els.participantsList.querySelectorAll('img.avatar').forEach(bindFallbackImg);
+                }
+
+                if (isHost && blockedUsers && blockedUsers.length) {
+                    els.blockedDrawer.classList.remove('hidden');
+                    els.blockedUsersList.innerHTML = blockedUsers.map(function (uid) {
+                        return (
+                            '<div class="participant-row">' +
+                                '<div class="participant-name" style="color:#fda4af;">@' + escapeHtml(uid) + '</div>' +
+                                '<button type="button" class="btn btn-soft" style="padding:6px 10px;font-size:11.5px;" onclick="moderateUser(\'' + escapeHtml(uid) + '\', \'unblock\')">Unblock</button>' +
+                            '</div>'
+                        );
+                    }).join('');
+                } else {
+                    els.blockedDrawer.classList.add('hidden');
+                    els.blockedUsersList.innerHTML = '';
+                }
+            }
+
+            window.moderateUser = async function (targetUserId, action) {
+                if (!currentRoom) return;
+                const { ok, data } = await apiFetch('/radio/block/' + encodeURIComponent(currentRoom.id) + '/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ target_user_id: targetUserId, action: action }),
+                });
+                if (!ok || data.status !== 'success') {
+                    showAlert(data.message || 'Action failed.');
+                    return;
+                }
+                pollRoomState();
+            };
+
+            function playNextInQueue() {
+                if (isPlayingAudio || !audioQueue.length) return;
+                const item = audioQueue.shift();
+                isPlayingAudio = true;
+                activeClipUrl = item.audio_url;
+                els.audioStatusText.textContent = 'Speaking live: @' + (item.speaker_id || 'guest') + '...';
+                els.radioAudioPlayer.src = item.audio_url;
+                const playPromise = els.radioAudioPlayer.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                    playPromise.catch(function () {
+                        isPlayingAudio = false;
+                        els.audioStatusText.textContent = 'Tap play on voice clip from @' + (item.speaker_id || 'guest');
+                    });
+                }
+            }
+
+            els.radioAudioPlayer.addEventListener('ended', function () {
+                isPlayingAudio = false;
+                activeClipUrl = '';
+                if (audioQueue.length) {
+                    playNextInQueue();
+                } else if (currentRoom && currentRoom.status === 'live') {
+                    els.audioStatusText.textContent = 'On Air — incoming voice clips play automatically.';
+                }
+            });
+            els.radioAudioPlayer.addEventListener('error', function () {
+                isPlayingAudio = false;
+                playNextInQueue();
+            });
+
+            window.playManualClip = function (url, speakerId) {
+                if (!url) return;
+                audioQueue = [];
+                isPlayingAudio = true;
+                els.audioStatusText.textContent = 'Playing @' + speakerId + ' clip...';
+                els.radioAudioPlayer.src = url;
+                els.radioAudioPlayer.play().catch(function () {
+                    isPlayingAudio = false;
+                });
+            };
+
+            function appendSegment(seg, shouldAutoPlay) {
+                if (!seg || seenSegIds.has(String(seg.id))) return;
+                seenSegIds.add(String(seg.id));
+                if (typeof seg.seq === 'number' && seg.seq > lastSeq) {
+                    lastSeq = seg.seq;
+                }
+
+                const el = document.createElement('div');
+                if (seg.segment_type === 'system') {
+                    el.className = 'seg-system';
+                    el.textContent = seg.message_text || '';
+                } else {
+                    const isMine = seg.speaker_id === ME_ID;
+                    el.className = 'seg-card' + (isMine ? ' mine' : '');
+                    const dur = seg.duration_seconds ? ' (' + Math.round(seg.duration_seconds) + 's)' : '';
+                    let bodyHtml = '';
+                    if (seg.segment_type === 'audio' && seg.audio_url) {
+                        bodyHtml = '<button type="button" class="seg-audio-btn" onclick="playManualClip(\'' +
+                            escapeHtml(seg.audio_url) + '\', \'' + escapeHtml(seg.speaker_id) + '\')">Play Voice Clip' + escapeHtml(dur) + '</button>';
+                    } else {
+                        bodyHtml = '<div class="seg-text">' + escapeHtml(seg.message_text || '') + '</div>';
+                    }
+                    el.innerHTML =
+                        '<img class="avatar avatar-sm" src="' + escapeHtml(seg.speaker_avatar || FALLBACK_AVATAR) + '" alt="' + escapeHtml(seg.speaker_id) + '">' +
+                        '<div class="seg-body">' +
+                            '<div class="seg-head">' +
+                                '<span class="seg-user">@' + escapeHtml(seg.speaker_id) + '</span>' +
+                                '<span>' + escapeHtml(seg.created_at || '') + '</span>' +
+                            '</div>' +
+                            bodyHtml +
+                        '</div>';
+                    bindFallbackImg(el.querySelector('img.avatar'));
+
+                    if (shouldAutoPlay && autoPlayAudio && !isMine && seg.segment_type === 'audio' && seg.audio_url) {
+                        audioQueue.push(seg);
+                        playNextInQueue();
+                    }
+                }
+                els.segmentsFeed.appendChild(el);
+                els.segmentsFeed.scrollTop = els.segmentsFeed.scrollHeight;
+            }
+
+            async function pollRoomState() {
+                if (!currentRoom) return;
+                const roomId = currentRoom.id;
+                const isFirstLoad = lastSeq === 0;
+                const { ok, status, data } = await apiFetch('/radio/state/' + encodeURIComponent(roomId) + '/?after_seq=' + lastSeq);
+                if (!currentRoom || currentRoom.id !== roomId) return;
+
+                if (status === 403 || data.blocked) {
+                    showAlert(data.message || 'Host blocked you and removed you from this Live Radio.');
+                    enterLobbyView();
+                    return;
+                }
+                if (!ok || data.status !== 'success') return;
+
+                currentRoom = data.room;
+                if (currentRoom.status === 'ended') {
+                    if (currentRoom.is_host) {
+                        enterPostView(currentRoom);
+                    } else {
+                        showAlert('Host finished this Live Radio session.');
+                        enterLobbyView();
+                    }
+                    return;
+                }
+                if (currentRoom.status === 'posted') {
+                    showAlert('This Live Radio has been posted to Start Radio.');
+                    enterLobbyView();
+                    return;
+                }
+
+                els.roomCountBadge.textContent = (currentRoom.active_count || 0) + ' listening';
+                renderParticipants(data.participants || [], data.blocked_users || []);
+
+                const segs = data.segments || [];
+                segs.forEach(function (seg) {
+                    appendSegment(seg, !isFirstLoad);
+                });
+            }
+
+            // Text Chat Send
+            window.sendChatText = async function () {
+                if (!currentRoom) return;
+                const msg = els.chatMessageInput.value.trim();
+                if (!msg) return;
+                els.chatMessageInput.value = '';
+                const { ok, status, data } = await apiFetch('/radio/speak/' + encodeURIComponent(currentRoom.id) + '/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message_text: msg }),
+                });
+                if (status === 403 || data.blocked) {
+                    showAlert(data.message || 'Host blocked you from speaking.');
+                    enterLobbyView();
+                    return;
+                }
+                if (!ok || data.status !== 'success') {
+                    showAlert(data.message || 'Message could not be sent.');
+                    return;
+                }
+                if (data.segment) appendSegment(data.segment, false);
+            };
+
+            // Voice Upload helper (used by both Native APK MoonVoiceRecorder and Browser MediaRecorder)
+            async function uploadVoiceBlob(blob, filename, durationSec) {
+                if (!currentRoom || !blob || !blob.size) return;
+                const fd = new FormData();
+                fd.append('audio', blob, filename || 'live_voice.m4a');
+                fd.append('duration', String(Math.max(0.5, Number(durationSec || 1)).toFixed(1)));
+                fd.append('csrfmiddlewaretoken', getCsrfToken());
+                els.audioStatusText.textContent = 'Broadcasting your voice...';
+                const { ok, status, data } = await apiFetch('/radio/speak/' + encodeURIComponent(currentRoom.id) + '/', {
+                    method: 'POST',
+                    body: fd,
+                });
+                if (status === 403 || data.blocked) {
+                    showAlert(data.message || 'Host blocked you from speaking.');
+                    enterLobbyView();
+                    return;
+                }
+                if (!ok || data.status !== 'success') {
+                    showAlert(data.message || 'Could not send voice clip.');
+                    els.audioStatusText.textContent = 'On Air — ready.';
+                    return;
+                }
+                els.audioStatusText.textContent = 'Voice sent live!';
+                if (data.segment) appendSegment(data.segment, false);
+            }
+
+            function resetMicButtonUI() {
+                isRecording = false;
+                if (recTimerInterval) {
+                    clearInterval(recTimerInterval);
+                    recTimerInterval = null;
+                }
+                els.micActionBtn.classList.remove('recording');
+                els.micActionBtn.textContent = 'Tap Mic to Speak Live';
+                els.micCancelBtn.classList.add('hidden');
+            }
+
+            function startRecTimerUI() {
+                recordingStartMs = Date.now();
+                els.micActionBtn.classList.add('recording');
+                els.micCancelBtn.classList.remove('hidden');
+                els.micActionBtn.textContent = 'Recording 0s — Tap to Broadcast';
+                recTimerInterval = setInterval(function () {
+                    const sec = Math.floor((Date.now() - recordingStartMs) / 1000);
+                    els.micActionBtn.textContent = 'Recording ' + sec + 's — Tap to Broadcast';
+                    if (sec >= 45 && isRecording) {
+                        window.toggleSpeakMic();
+                    }
+                }, 500);
+            }
+
+            function cancelRecordingQuietly() {
+                cancelRequested = true;
+                if (window.MoonVoiceRecorder && isRecording) {
+                    try { window.MoonVoiceRecorder.postMessage('cancel'); } catch (e) {}
+                }
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    try { mediaRecorder.stop(); } catch (e) {}
+                }
+                if (mediaStream) {
+                    mediaStream.getTracks().forEach(function (t) { t.stop(); });
+                    mediaStream = null;
+                }
+                resetMicButtonUI();
+            }
+
+            // Native Android APK Bridge Callbacks
+            window.onNativeVoiceStarted = function () {
+                cancelRequested = false;
+                isRecording = true;
+                startRecTimerUI();
+            };
+
+            window.onNativeVoiceReady = function (encodedAudio, mimeType, filename) {
+                const dur = (Date.now() - recordingStartMs) / 1000;
+                const wasCancelled = cancelRequested;
+                resetMicButtonUI();
+                if (wasCancelled || !encodedAudio) return;
+                try {
+                    const binary = atob(encodedAudio);
+                    const bytes = new Uint8Array(binary.length);
+                    for (let i = 0; i < binary.length; i++) {
+                        bytes[i] = binary.charCodeAt(i);
+                    }
+                    const blob = new Blob([bytes], { type: mimeType || 'audio/mp4' });
+                    uploadVoiceBlob(blob, filename || 'voice_clip.m4a', dur);
+                } catch (e) {
+                    showAlert('Could not decode native voice recording.');
+                }
+            };
+
+            window.onNativeVoiceError = function (msg) {
+                resetMicButtonUI();
+                showAlert(msg || 'Microphone unavailable.');
+            };
+
+            window.toggleSpeakMic = async function () {
+                if (!currentRoom) return;
+                unlockAudioElement();
+
+                if (window.MoonVoiceRecorder) {
+                    if (!isRecording) {
+                        cancelRequested = false;
+                        try {
+                            window.MoonVoiceRecorder.postMessage('start');
+                        } catch (e) {
+                            showAlert('Native mic failed to start.');
+                        }
+                    } else {
+                        try {
+                            els.micActionBtn.textContent = 'Sending voice...';
+                            window.MoonVoiceRecorder.postMessage('stop');
+                        } catch (e) {
+                            resetMicButtonUI();
+                        }
+                    }
+                    return;
+                }
+
+                // Browser MediaRecorder fallback
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showAlert('Voice recording is not supported on this device browser.');
+                    return;
+                }
+                if (!isRecording) {
+                    try {
+                        cancelRequested = false;
+                        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                        const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', ''];
+                        chosenMimeType = '';
+                        for (let i = 0; i < mimeCandidates.length; i++) {
+                            if (!mimeCandidates[i] || (window.MediaRecorder && MediaRecorder.isTypeSupported(mimeCandidates[i]))) {
+                                chosenMimeType = mimeCandidates[i];
+                                break;
+                            }
+                        }
+                        mediaChunks = [];
+                        mediaRecorder = chosenMimeType
+                            ? new MediaRecorder(mediaStream, { mimeType: chosenMimeType })
+                            : new MediaRecorder(mediaStream);
+
+                        mediaRecorder.ondataavailable = function (ev) {
+                            if (ev.data && ev.data.size > 0) mediaChunks.push(ev.data);
+                        };
+                        mediaRecorder.onstop = function () {
+                            const dur = (Date.now() - recordingStartMs) / 1000;
+                            const chunksCopy = mediaChunks.slice();
+                            const wasCancelled = cancelRequested;
+                            mediaChunks = [];
+                            if (mediaStream) {
+                                mediaStream.getTracks().forEach(function (t) { t.stop(); });
+                                mediaStream = null;
+                            }
+                            resetMicButtonUI();
+                            if (wasCancelled || !chunksCopy.length) return;
+                            const type = chosenMimeType || 'audio/webm';
+                            const ext = type.indexOf('mp4') !== -1 ? 'm4a' : 'webm';
+                            const blob = new Blob(chunksCopy, { type: type });
+                            uploadVoiceBlob(blob, 'radio_clip.' + ext, dur);
+                        };
+                        mediaRecorder.start();
+                        isRecording = true;
+                        startRecTimerUI();
+                    } catch (err) {
+                        resetMicButtonUI();
+                        showAlert('Please allow microphone access to speak in Live Radio.');
+                    }
+                } else {
+                    try {
+                        els.micActionBtn.textContent = 'Sending voice...';
+                        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                            mediaRecorder.stop();
+                        }
+                    } catch (e) {
+                        resetMicButtonUI();
+                    }
+                }
+            };
+
+            window.cancelSpeakMic = function () {
+                cancelRecordingQuietly();
+            };
+
+            // Finish & Post workflow (Host only)
+            window.confirmFinishRadio = function () {
+                els.finishConfirmModal.classList.remove('hidden');
+            };
+            window.closeFinishModal = function () {
+                els.finishConfirmModal.classList.add('hidden');
+            };
+            window.finishLiveRadio = async function () {
+                if (!currentRoom) return;
+                els.finishConfirmModal.classList.add('hidden');
+                const { ok, data } = await apiFetch('/radio/finish/' + encodeURIComponent(currentRoom.id) + '/', {
+                    method: 'POST',
+                });
+                if (!ok || data.status !== 'success') {
+                    showAlert(data.message || 'Only host can finish this Live Radio.');
+                    return;
+                }
+                enterPostView(data.room);
+            };
+
+            window.postFinishedRadio = async function () {
+                if (!currentRoom) return;
+                els.publishShowBtn.disabled = true;
+                els.publishShowBtn.textContent = 'Posting to Start Radio...';
+                try {
+                    const { ok, data } = await apiFetch('/radio/post/' + encodeURIComponent(currentRoom.id) + '/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            title: els.postTitleInput.value.trim(),
+                            description: els.postDescInput.value.trim(),
+                        }),
+                    });
+                    if (!ok || data.status !== 'success') {
+                        showAlert(data.message || 'Could not post show.');
+                        return;
+                    }
+                    window.location.href = data.url || '/start_radio/';
+                } finally {
+                    els.publishShowBtn.disabled = false;
+                    els.publishShowBtn.textContent = 'Post to Start Radio (Purple Mic)';
+                }
+            };
+
+            window.discardFinishedRadio = async function () {
+                if (!currentRoom) return enterLobbyView();
+                await apiFetch('/radio/delete/' + encodeURIComponent(currentRoom.id) + '/', {
+                    method: 'POST',
+                });
+                enterLobbyView();
+            };
+
+            // Initial Boot
+            if (INITIAL_BLOCKED_NOTICE) {
+                showAlert(INITIAL_BLOCKED_NOTICE);
+            }
+            if (initialRoom && initialRoom.status === 'ended' && initialRoom.is_host) {
+                enterPostView(initialRoom);
+            } else if (initialRoom && initialRoom.status === 'live') {
+                enterLiveRoomView(initialRoom);
             } else {
-                content.classList.remove('is-expanded');
-                icon.classList.remove('rotate-icon');
+                enterLobbyView(true);
             }
-        }
-
-        // 🟢 Professional Pull-to-Refresh with Rotation
-        let startY = 0;
-        let pulling = false;
-        const refreshMoon = document.getElementById('pull-to-refresh');
-
-        window.addEventListener('touchstart', (e) => {
-            if (window.scrollY === 0) {
-                startY = e.touches[0].pageY;
-                pulling = true;
-            }
-        });
-
-        window.addEventListener('touchmove', (e) => {
-            if (!pulling) return;
-            const currentY = e.touches[0].pageY;
-            const diff = currentY - startY;
-
-            if (diff > 0 && window.scrollY === 0) {
-                // Moon niche aayega aur rotate hoga
-                const moveDist = Math.min(diff * 0.45, 130);
-                refreshMoon.style.top = `${moveDist - 80}px`;
-                refreshMoon.style.transform = `translateX(-50%) rotate(${diff * 2}deg)`;
-            }
-        });
-
-        window.addEventListener('touchend', (e) => {
-            const finalY = e.changedTouches[0].pageY;
-            const diff = finalY - startY;
-
-            if (diff > 160 && window.scrollY === 0) {
-                // Page Refresh Trigger
-                refreshMoon.style.top = '25px';
-                refreshMoon.innerHTML = '<i class="fa-solid fa-moon fa-spin"></i>'; // Spin during refresh
-                setTimeout(() => { location.reload(); }, 600);
-            } else {
-                // Wapas upar chala jayega
-                refreshMoon.style.top = '-100px';
-            }
-            pulling = false;
-        });
+        })();
     </script>
 </body>
 </html>
