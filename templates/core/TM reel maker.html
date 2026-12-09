@@ -49,6 +49,20 @@
         #preview { width:100%; height:100%; object-fit:cover; background:radial-gradient(ellipse at center,#1d2c3b,#080b11 75%); }
         .stage-label { position:absolute; z-index:3; top:25px; left:26px; display:flex; align-items:center; gap:8px; color:#f2f8fc; font-size:10px; font-weight:750; letter-spacing:1.8px; text-transform:uppercase; text-shadow:0 1px 8px #000; pointer-events:none; }
         .stage-label i { color:var(--ice); font-size:9px; }
+        .btn-flip-stage {
+            position:absolute; z-index:4; top:20px; right:20px;
+            display:inline-flex; align-items:center; gap:7px;
+            padding:8px 13px; border-radius:999px;
+            border:1px solid #83dcff55; background:var(--panel);
+            color:#f2f8fc; font-size:12px; font-weight:700;
+            backdrop-filter:blur(12px); cursor:pointer; touch-action:manipulation;
+            box-shadow:0 6px 20px #0006; transition:transform .16s, border-color .2s, opacity .2s;
+        }
+        .btn-flip-stage:active { transform:scale(.94); }
+        .btn-flip-stage:disabled { opacity:.45; cursor:not-allowed; }
+        .btn-flip-stage i { color:var(--ice); font-size:13px; }
+        #preview.is-front { transform:scaleX(-1); }
+        .btn-retake { display:none; background:#ffffff14; border:1px solid #ffffff2a; color:#f2f8fc; }
         #cameraStatus {
             position:absolute; z-index:3; left:25px; right:25px; bottom:25px; max-width:calc(100% - 50px);
             padding:12px 15px; border:1px solid #ffffff24; border-radius:15px;
@@ -93,17 +107,22 @@
     </section>
 
     <div class="camera-stage">
-        <video id="preview" muted playsinline></video>
-        <div class="stage-label"><i class="fa-solid fa-circle"></i> Creator studio</div>
+        <video id="preview" class="is-front" muted playsinline></video>
+        <div class="stage-label"><i class="fa-solid fa-circle"></i> <span id="stageLensLabel">Front camera</span></div>
+        <button id="switchCameraBtn" class="btn-flip-stage" type="button" onclick="switchCamera()" aria-label="Switch camera">
+            <i class="fa-solid fa-camera-rotate"></i>
+            <span id="switchCameraLabel">Back Camera</span>
+        </button>
         <span id="cameraStatus" role="status" aria-live="polite">Front camera · tap Start Recording to preview and record</span>
     </div>
 
     <div class="controls">
         <button id="recordBtn" class="btn btn-rec" onclick="toggleRecording()">Start Recording</button>
         <button id="previewBtn" class="btn btn-preview" type="button" onclick="toggleVideoPreview()">Preview</button>
+        <button id="retakeBtn" class="btn btn-retake" type="button" onclick="retakeReel()">Retake</button>
         <button id="sendBtn" class="btn btn-send" onclick="uploadReel()">Post Reel</button>
     </div>
-    <p class="helper">Record with the front camera. Once ready, tap Post Reel.</p>
+    <p class="helper">Record with either Front or Back camera. Once ready, tap Post Reel.</p>
     <input id="nativeVideoInput" type="file" accept="video/*" capture="user" hidden>
 
     {% csrf_token %}
@@ -113,7 +132,7 @@
         let mediaRecorder = null;
         let chunks = [];
         let recordedBlob = null;
-        const facingMode = 'user';
+        let facingMode = 'user';
         let recordingUrl = null;
         let cameraBusy = false;
         let audioAvailable = true;
@@ -121,11 +140,27 @@
         const preview = document.getElementById('preview');
         const recordBtn = document.getElementById('recordBtn');
         const previewBtn = document.getElementById('previewBtn');
+        const retakeBtn = document.getElementById('retakeBtn');
         const sendBtn = document.getElementById('sendBtn');
+        const switchCameraBtn = document.getElementById('switchCameraBtn');
+        const switchCameraLabel = document.getElementById('switchCameraLabel');
+        const stageLensLabel = document.getElementById('stageLensLabel');
         const cameraStage = document.querySelector('.camera-stage');
         const helper = document.querySelector('.helper');
         const cameraStatus = document.getElementById('cameraStatus');
         const nativeVideoInput = document.getElementById('nativeVideoInput');
+
+        function currentCameraName() {
+            return facingMode === 'environment' ? 'Back camera' : 'Front camera';
+        }
+
+        function syncCameraLabels() {
+            const isFront = facingMode === 'user';
+            if (stageLensLabel) stageLensLabel.textContent = currentCameraName();
+            if (switchCameraLabel) switchCameraLabel.textContent = isFront ? 'Back Camera' : 'Front Camera';
+            preview.classList.toggle('is-front', isFront && !recordedBlob);
+            nativeVideoInput.setAttribute('capture', facingMode);
+        }
 
         function setCameraStatus(message, isError = false) {
             cameraStatus.textContent = message;
@@ -159,6 +194,7 @@
             }
 
             recordedBlob = usableFile;
+            preview.classList.remove('is-front');
             if (recordingUrl) URL.revokeObjectURL(recordingUrl);
             recordingUrl = URL.createObjectURL(usableFile);
             preview.pause();
@@ -173,11 +209,40 @@
 
             previewBtn.style.display = 'inline-block';
             previewBtn.textContent = 'Preview';
+            if (retakeBtn) retakeBtn.style.display = 'inline-block';
             sendBtn.style.display = 'inline-block';
             recordBtn.style.display = 'none';
+            if (switchCameraBtn) switchCameraBtn.style.display = 'none';
             helper.textContent = 'Review your video, then tap Post Reel.';
             cameraBusy = false;
             setCameraStatus('Video ready · review it or post your reel');
+        }
+
+        async function retakeReel() {
+            preview.pause();
+            if (recordingUrl) {
+                URL.revokeObjectURL(recordingUrl);
+                recordingUrl = null;
+            }
+            recordedBlob = null;
+            chunks = [];
+            preview.removeAttribute('src');
+            preview.srcObject = null;
+            preview.load();
+            cameraStage.classList.remove('is-preview-playing');
+            previewBtn.style.display = 'none';
+            if (retakeBtn) retakeBtn.style.display = 'none';
+            sendBtn.style.display = 'none';
+            recordBtn.style.display = 'inline-block';
+            recordBtn.innerText = 'Start Recording';
+            recordBtn.style.background = '';
+            if (switchCameraBtn) {
+                switchCameraBtn.style.display = 'inline-flex';
+                switchCameraBtn.disabled = false;
+            }
+            helper.textContent = 'Record with either Front or Back camera. Once ready, tap Post Reel.';
+            syncCameraLabels();
+            await initCamera(true);
         }
 
         preview.addEventListener('ended', () => {
@@ -214,8 +279,8 @@
 
         function openNativeRecorder() {
             nativeVideoInput.value = '';
-            nativeVideoInput.setAttribute('capture', 'user');
-            setCameraStatus('Opening your phone camera recorder…');
+            nativeVideoInput.setAttribute('capture', facingMode);
+            setCameraStatus(`Opening ${currentCameraName().toLowerCase()} recorder…`);
             nativeVideoInput.click();
         }
 
@@ -224,27 +289,47 @@
             stream = null;
         }
 
-        async function initCamera() {
-            if (stream && stream.getVideoTracks().some(track => track.readyState === 'live')) return true;
+        async function openMediaStream(videoConstraint, withAudio) {
+            return navigator.mediaDevices.getUserMedia({ video: videoConstraint, audio: withAudio });
+        }
+
+        async function initCamera(forceRestart = false) {
+            if (!forceRestart && stream && stream.getVideoTracks().some(track => track.readyState === 'live')) return true;
+            if (forceRestart) stopCameraStream();
+
+            syncCameraLabels();
 
             if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                setCameraStatus('This app uses the phone camera recorder for this connection.');
+                setCameraStatus(`${currentCameraName()} · tap Start Recording to open recorder.`);
                 return false;
             }
 
-            const video = {
+            const preferredVideo = {
+                facingMode: facingMode === 'environment' ? { exact: 'environment' } : { ideal: 'user' },
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            };
+            const fallbackVideo = {
                 facingMode: { ideal: facingMode },
                 width: { ideal: 1280 },
                 height: { ideal: 720 }
             };
             try {
-                setCameraStatus('Allow camera access to start the front camera…');
+                setCameraStatus(`Allow camera access to start the ${currentCameraName().toLowerCase()}…`);
                 try {
-                    stream = await navigator.mediaDevices.getUserMedia({ video, audio: true });
+                    try {
+                        stream = await openMediaStream(preferredVideo, true);
+                    } catch (constraintErr) {
+                        stream = await openMediaStream(fallbackVideo, true);
+                    }
                     audioAvailable = true;
                 } catch (audioError) {
-                    console.warn('Microphone unavailable; trying video-only recording.', audioError);
-                    stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+                    console.warn('Microphone or exact camera constraint fallback:', audioError);
+                    try {
+                        stream = await openMediaStream(fallbackVideo, false);
+                    } catch (fallbackErr) {
+                        stream = await openMediaStream(true, false);
+                    }
                     audioAvailable = false;
                 }
                 preview.srcObject = stream;
@@ -252,7 +337,7 @@
                 preview.muted = true;
                 preview.loop = false;
                 await preview.play();
-                setCameraStatus(`Front camera ready${audioAvailable ? '' : ' · no audio'}`);
+                setCameraStatus(`${currentCameraName()} ready${audioAvailable ? '' : ' · no audio'}`);
                 return true;
             } catch (error) {
                 console.error('Camera init failed:', error);
@@ -260,14 +345,29 @@
                 if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
                     setCameraStatus('Camera permission is blocked. Allow camera access in app settings, then retry.', true);
                 } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
-                    setCameraStatus('No camera found. You can try the phone camera recorder.', true);
+                    setCameraStatus('No matching camera found. Switch lens or try the phone camera recorder.', true);
                 } else if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
                     setCameraStatus('Camera is busy in another app. Close it and retry.', true);
                 } else {
-                    setCameraStatus(`Could not open live camera (${error.name || 'unknown error'}).`, true);
+                    setCameraStatus(`Could not open ${currentCameraName().toLowerCase()} (${error.name || 'unknown error'}).`, true);
                 }
                 return false;
             }
+        }
+
+        async function switchCamera() {
+            if (cameraBusy || (mediaRecorder && mediaRecorder.state === 'recording')) return;
+            cameraBusy = true;
+            if (switchCameraBtn) switchCameraBtn.disabled = true;
+            facingMode = facingMode === 'user' ? 'environment' : 'user';
+            syncCameraLabels();
+            if (window.isSecureContext && navigator.mediaDevices?.getUserMedia) {
+                await initCamera(true);
+            } else {
+                setCameraStatus(`${currentCameraName()} selected · tap Start Recording.`);
+            }
+            if (switchCameraBtn) switchCameraBtn.disabled = false;
+            cameraBusy = false;
         }
 
         window.addEventListener('load', () => {
@@ -366,11 +466,13 @@
                 recordBtn.innerText = 'Stop Recording';
                 recordBtn.style.background = '#444';
                 sendBtn.style.display = 'none';
-                setCameraStatus(`Recording${audioAvailable ? '' : ' without sound'}…`);
+                if (switchCameraBtn) switchCameraBtn.disabled = true;
+                setCameraStatus(`Recording (${currentCameraName().toLowerCase()})${audioAvailable ? '' : ' without sound'}…`);
             } else {
                 try {
                     mediaRecorder.stop();
                     recordBtn.innerText = 'Finishing…';
+                    if (switchCameraBtn) switchCameraBtn.disabled = false;
                     setCameraStatus('Finishing recording…');
                 } catch (err) {
                     console.error('Could not stop recording:', err);

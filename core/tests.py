@@ -5273,5 +5273,20 @@ class MoonDialogMiddlewareTests(SimpleTestCase):
         self.assertIn("'Cancel'", content)
 
 
+class ReelMakerCameraTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_make_reel_view_supports_front_and_back_camera_switching(self):
+        req = self.factory.get('/make_reel/')
+        res = make_reel_view(req)
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b'id="switchCameraBtn"', res.content)
+        self.assertIn(b'onclick="switchCamera()"', res.content)
+        self.assertIn(b"'environment'", res.content)
+        self.assertIn(b'id="retakeBtn"', res.content)
+
+
+
 
 
