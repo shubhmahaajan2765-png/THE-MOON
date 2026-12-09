@@ -4615,6 +4615,9 @@ class _MemRadioManager:
     def all(self):
         return _MemRadioQS(self._store)
 
+    def count(self):
+        return self.all().count()
+
     def select_related(self, *fields):
         return self.all().select_related(*fields)
 
@@ -5179,5 +5182,51 @@ class JoinRadioSessionTests(SimpleTestCase):
             )
             stop_req.session = _FakeSession({'user_id': 'public_speaker'})
             self.assertEqual(voice_recording_status_api(stop_req).status_code, 200)
+
+
+class WatchHeaderTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_watch_view_renders_animated_header_and_reel_controls(self):
+        viewer = SimpleNamespace(
+            pk=1,
+            user_id='moon_viewer',
+            profile_picture=None,
+            is_private=False,
+        )
+        video_post = SimpleNamespace(
+            id='507f1f77bcf86cd799439099',
+            author=viewer,
+            post_image=SimpleNamespace(url='/media/posts/sample.mp4'),
+            post_caption='Orbit Reel',
+            likes=_MemRadioManager([], lambda oid: {}),
+            comments=_MemRadioManager([], lambda oid: {}),
+            shares=_MemRadioManager([], lambda oid: {}),
+            media_type='video',
+            created_at=timezone.now(),
+        )
+        users_mgr = _MemRadioManager([viewer], lambda oid: {'pk': str(oid)}, UserProfile)
+        posts_mgr = _MemRadioManager([video_post], lambda oid: {}, UserPost)
+        ff_mgr = _MemRadioManager([], lambda oid: {}, follower_following)
+
+        with patch('core.views.UserProfile.objects', users_mgr), \
+             patch('core.views.UserPost.objects', posts_mgr), \
+             patch('core.views.follower_following.objects', ff_mgr), \
+             patch('core.views._can_access_owner_setting', return_value=True):
+            req = self.factory.get('/watch_show/')
+            req.session = _FakeSession({'user_id': 'moon_viewer'})
+            res = watch_view(req)
+
+            self.assertEqual(res.status_code, 200)
+            self.assertIn(b'class="watch-header"', res.content)
+            self.assertIn(b'class="watch-brand-pill"', res.content)
+            self.assertIn(b'class="moon-orbit-ring"', res.content)
+            self.assertIn(b'id="watchSoundBtn"', res.content)
+            self.assertIn(b'id="watchReelCounter"', res.content)
+            self.assertIn(b'>1 / 1<', res.content)
+            self.assertIn(b'/make_reel/', res.content)
+            self.assertIn(b'data-can-like="true"', res.content)
+
 
 

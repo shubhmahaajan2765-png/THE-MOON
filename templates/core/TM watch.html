@@ -7,8 +7,158 @@
     <title>Ⲙ∞Ꮑ Watch</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         body { background: #000; color: #fff; overflow: hidden; }
+
+        /* 🌙 Animated Watch Header */
+        .watch-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 120;
+            padding: max(12px, env(safe-area-inset-top)) 14px 20px;
+            background: linear-gradient(180deg, rgba(4, 7, 18, 0.9) 0%, rgba(12, 10, 32, 0.55) 62%, rgba(0, 0, 0, 0) 100%);
+            pointer-events: none;
+        }
+        .watch-header-bar {
+            max-width: 680px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .watch-icon-btn {
+            pointer-events: auto;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1px solid rgba(95, 189, 255, 0.35);
+            background: rgba(12, 16, 32, 0.78);
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            text-decoration: none;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+            transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease;
+        }
+        .watch-icon-btn:active {
+            transform: scale(0.92);
+        }
+        .watch-icon-btn.accent {
+            border-color: rgba(255, 20, 147, 0.45);
+            background: linear-gradient(135deg, rgba(47, 13, 102, 0.9), rgba(255, 20, 147, 0.35));
+        }
+        .watch-brand-pill {
+            pointer-events: auto;
+            position: relative;
+            overflow: hidden;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(95, 189, 255, 0.35);
+            background: rgba(10, 14, 28, 0.8);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 6px 22px rgba(47, 13, 102, 0.45);
+        }
+        .watch-brand-pill::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -75%;
+            width: 45%;
+            height: 100%;
+            background: linear-gradient(110deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+            transform: skewX(-20deg);
+            animation: watchHeaderSweep 4.2s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes watchHeaderSweep {
+            0%, 55% { left: -75%; opacity: 0; }
+            72% { opacity: 1; }
+            100% { left: 135%; opacity: 0; }
+        }
+        .moon-orbit-badge {
+            position: relative;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #5FBDFF;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+        .moon-orbit-ring {
+            position: absolute;
+            inset: -2px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(95, 189, 255, 0.25);
+            border-top-color: #5FBDFF;
+            border-right-color: #ff1493;
+            animation: moonOrbitSpin 3.4s linear infinite;
+        }
+        @keyframes moonOrbitSpin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .watch-title-text {
+            font-size: 13.5px;
+            font-weight: 800;
+            letter-spacing: 1.4px;
+            background: linear-gradient(90deg, #ffffff, #5FBDFF, #ff69b4);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .watch-eq {
+            display: inline-flex;
+            align-items: flex-end;
+            gap: 2.5px;
+            height: 13px;
+        }
+        .watch-eq span {
+            width: 2.5px;
+            height: 100%;
+            border-radius: 2px;
+            background: #5FBDFF;
+            transform-origin: bottom;
+            animation: watchEqBounce 1s ease-in-out infinite;
+        }
+        .watch-eq span:nth-child(2) {
+            background: #ff4fa3;
+            animation-delay: 0.22s;
+        }
+        .watch-eq span:nth-child(3) {
+            background: #00f59b;
+            animation-delay: 0.44s;
+        }
+        @keyframes watchEqBounce {
+            0%, 100% { transform: scaleY(0.32); opacity: 0.7; }
+            50% { transform: scaleY(1); opacity: 1; }
+        }
+        .watch-count-chip {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: rgba(95, 189, 255, 0.16);
+            color: #bae6fd;
+            border: 1px solid rgba(95, 189, 255, 0.3);
+        }
+        .watch-right-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
 
         /* 📱 Reels Container */
         .watch-container {
@@ -83,39 +233,67 @@
         .comment-input-area { padding: 15px; display: flex; gap: 10px; border-top: 1px solid #222; background: #0d0d0d; }
         .comment-input-area input { flex: 1; background: #1a1a1a; border: 1px solid #333; color: #fff; padding: 12px 18px; border-radius: 25px; outline: none; }
         
-        .back-nav { position: fixed; top: 40px; left: 20px; z-index: 100; font-size: 22px; color: #fff; text-shadow: 0 2px 5px rgba(0,0,0,0.5); }
         .no-reels { display: flex; height: 100vh; align-items: center; justify-content: center; color: #666; font-size: 16px; }
     </style>
 </head>
 <body>
 
-    <a href="/tm_feed_area/" class="back-nav"><i class="fa-solid fa-chevron-left"></i></a>
+    <header class="watch-header">
+        <div class="watch-header-bar">
+            <a href="{% url 'tm_feed_area' %}" class="watch-icon-btn" aria-label="Back to Feed" title="Back to Feed">
+                <i class="fa-solid fa-chevron-left"></i>
+            </a>
+
+            <div class="watch-brand-pill">
+                <span class="moon-orbit-badge">
+                    <span class="moon-orbit-ring"></span>
+                    <i class="fa-solid fa-moon"></i>
+                </span>
+                <span class="watch-title-text">Ⲙ∞Ꮑ WATCH</span>
+                <span class="watch-eq" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </span>
+                {% if video_posts %}
+                <span id="watchReelCounter" class="watch-count-chip">1 / {{ video_posts|length }}</span>
+                {% endif %}
+            </div>
+
+            <div class="watch-right-actions">
+                <button type="button" id="watchSoundBtn" class="watch-icon-btn" onclick="toggleWatchMute()" aria-label="Toggle Sound" title="Sound On/Off">
+                    <i class="fa-solid fa-volume-high"></i>
+                </button>
+                <a href="{% url 'make_reel' %}" class="watch-icon-btn accent" aria-label="Create Reel" title="Create Reel">
+                    <i class="fa-solid fa-plus"></i>
+                </a>
+            </div>
+        </div>
+    </header>
 
     <div class="watch-container" id="watchContainer">
         {% for post in video_posts %}
-        <div class="video-card">
-            <video src="{% if post.post_image %}{{ post.post_image.url }}{% endif %}" loop playsinline webkit-playsinline preload="auto" class="watch-video"></video>
+        <div class="video-card" data-reel-index="{{ forloop.counter }}">
+            <video src="{% if post.post_image %}{{ post.post_image.url }}{% endif %}" loop playsinline webkit-playsinline preload="auto" class="watch-video" data-reel-index="{{ forloop.counter }}"></video>
             
             <div class="video-overlay">
-                <div class="user-meta" onclick="location.href='/tm_profile/{{ post.author.user_id }}/'">
-                    <img src="{% if post.author.profile_picture %}{{ post.author.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}">
+                <div class="user-meta" data-profile-url="/tm_profile/{{ post.author.user_id }}/" onclick="location.href=this.dataset.profileUrl">
+                    <img src="{% if post.author.profile_picture %}{{ post.author.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" alt="@{{ post.author.user_id }}">
                     <b>@{{ post.author.user_id }}</b>
                 </div>
                 <p class="video-content">{{ post.post_caption|default:"" }}</p>
             </div>
 
             <div class="side-actions">
-                <div class="action-btn" {% if post.can_like %}onclick="handleVideoLike('{{ post.id }}')"{% endif %}>
+                <div class="action-btn" data-can-like="{{ post.can_like|yesno:'true,false' }}" data-post-id="{{ post.id }}" onclick="if (this.dataset.canLike === 'true') handleVideoLike(this.dataset.postId);">
                     <i class="fa-solid fa-heart {% if post.id|stringformat:'s' in user_liked_post_ids or me in post.likes.all %}liked{% endif %}" id="heart-{{ post.id }}"></i>
                     {% if post.can_view_likes %}<span id="v-like-{{ post.id }}">{{ post.likes.count }}</span>{% endif %}
                 </div>
 
-                <div class="action-btn" onclick="openCommentSheet('{{ post.id }}')">
+                <div class="action-btn" data-post-id="{{ post.id }}" onclick="openCommentSheet(this.dataset.postId)">
                     <i class="fa-solid fa-comment"></i>
                     <span id="v-comm-{{ post.id }}">{{ post.comments.count|default:0 }}</span>
                 </div>
 
-                {% if post.can_share %}<div class="action-btn" onclick="openShareSheet('{{ post.id }}')">
+                {% if post.can_share %}<div class="action-btn" data-post-id="{{ post.id }}" onclick="openShareSheet(this.dataset.postId)">
                     <i class="fa-solid fa-paper-plane"></i>
                     <span id="v-share-{{ post.id }}">{{ post.shares.count|default:0 }}</span>
                 </div>{% endif %}
@@ -336,12 +514,44 @@
             .catch(err => console.error("Like Error:", err));
         }
 
-        // --- 🎥 AUTO PLAY OPTIMIZED LOGIC ---
+        // --- 🎥 AUTO PLAY & HEADER CONTROLS OPTIMIZED LOGIC ---
         const vids = document.querySelectorAll('.watch-video');
+        const reelCounterEl = document.getElementById('watchReelCounter');
+        const totalReels = vids.length;
+        let watchMuted = false;
+
+        function updateSoundIcon() {
+            const btn = document.getElementById('watchSoundBtn');
+            if (!btn) return;
+            btn.innerHTML = watchMuted
+                ? '<i class="fa-solid fa-volume-xmark"></i>'
+                : '<i class="fa-solid fa-volume-high"></i>';
+        }
+
+        function toggleWatchMute() {
+            watchMuted = !watchMuted;
+            vids.forEach(v => { v.muted = watchMuted; });
+            updateSoundIcon();
+        }
+
         const watchObs = new IntersectionObserver((entries) => {
             entries.forEach(e => {
                 if (e.isIntersecting) {
-                    e.target.play().catch(err => console.log("Autoplay blocked:", err));
+                    if (reelCounterEl && totalReels > 0 && e.target.dataset.reelIndex) {
+                        reelCounterEl.textContent = e.target.dataset.reelIndex + ' / ' + totalReels;
+                    }
+                    e.target.muted = watchMuted;
+                    const playPromise = e.target.play();
+                    if (playPromise && typeof playPromise.catch === 'function') {
+                        playPromise.catch(() => {
+                            if (!watchMuted) {
+                                watchMuted = true;
+                                e.target.muted = true;
+                                updateSoundIcon();
+                                e.target.play().catch(() => {});
+                            }
+                        });
+                    }
                 } else {
                     e.target.pause();
                     e.target.currentTime = 0;
