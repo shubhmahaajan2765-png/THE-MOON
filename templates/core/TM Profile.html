@@ -160,7 +160,7 @@
          /* Marketplace Custom Icon */
     .market-stack {position: relative; width: 32px; height: 32px; display: flex; justify-content: center; align-items: center;}
 	.market-cart { font-size: 24px; }
-	.market-moon {position: absolute; top: 1px; right: 1px;font-size: 11px; color: var(--neon-blue); text-shadow: 0 0 8px var(--neon-blue);}
+	.market-moon {position: absolute; top: 1px; right: 1px;font-size: 11px; color: var(--moon-blue); text-shadow: 0 0 8px var(--moon-blue);}
 	@media (max-width: 768px) {
 		  header { height: 130px; }
 		  .moon-extension { width: 100px; height: 100px; bottom: -50px; }
@@ -240,7 +240,7 @@
 <div id="pull-to-refresh"><i class="fa-solid fa-moon"></i></div>
 <div class="bg-anim"></div><div class="stars"></div><div class="shooting-star"></div>
 
-    <div class="main-content">
+    <div class="main-content" id="main-content">
         {% csrf_token %}
         <header>
             <div class="header-bg"></div>
@@ -326,15 +326,15 @@
             <img src="{% if user.profile_picture %}{{ user.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" onerror="this.src='{% static 'TMimage1/dd.png' %}'">
         </div>
         <div class="stats-row">
-            <div class="stat-item" {% if can_view_content %}onclick="location.href='/show_user_posts/{{ user.user_id }}/'"{% endif %}>
+            <div class="stat-item" onclick="{% if can_view_content %}location.href='/show_user_posts/{{ user.user_id|escapejs }}/'{% endif %}">
                 <span class="stat-count">{% if can_view_content or is_own_profile %}{{ post_count }}{% else %}0{% endif %}</span>
                 <span class="stat-label">Events</span>
             </div>
-            <div class="stat-item" {% if can_view_content or is_own_profile %}onclick="openList('followers')"{% endif %}>
+            <div class="stat-item" onclick="{% if can_view_content or is_own_profile %}openList('followers'){% endif %}">
                 <span id="f-count" class="stat-count">{% if can_view_content or is_own_profile %}{{ followers_count }}{% else %}0{% endif %}</span>
                 <span class="stat-label">Trackers</span>
             </div>
-            <div class="stat-item" {% if can_view_content or is_own_profile %}onclick="openList('following')"{% endif %}>
+            <div class="stat-item" onclick="{% if can_view_content or is_own_profile %}openList('following'){% endif %}">
                 <span id="fg-count" class="stat-count">{% if can_view_content or is_own_profile %}{{ following_count }}{% else %}0{% endif %}</span>
                 <span class="stat-label">Tracking</span>
             </div>
@@ -484,7 +484,7 @@
         {% endif %}
 
         {% for qa in user_qa_sessions %}
-            <div class="qa-profile-card" onclick="location.href='/qa_feed/?q_id={{ q.id }}'" style="cursor: pointer;">
+            <div class="qa-profile-card" onclick="location.href='/qa_feed/?q_id={{ qa.id }}'" style="cursor: pointer;">
                 <div style="font-size: 15px; font-weight: bold; color: #fff; margin-bottom: 10px; line-height: 1.4;">{{ qa.question }}</div>
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #666;">
                     <span>
@@ -548,8 +548,8 @@
             <div style="grid-column: span 2; text-align: center; padding: 80px 20px; color: #555;">No products launched in this orbit yet.</div>
         {% endfor %}
     </div>
-</div>			
-	
+</div>
+    </div>
 
     {% if can_view_content or is_own_profile %}
     <div id="meet-panel" class="action-panel">
@@ -562,7 +562,7 @@
         </div>
     {% else %}
         {% if user.website_link %}
-            <a href="{{ user.website_link }}" target="_blank" class="panel-btn">
+            <a href="{{ user.website_link }}" class="panel-btn" id="meet-platform-link" rel="noopener noreferrer" onclick="return openExternalPlatformLink(event)">
                 <i class="fa-solid fa-link"></i> Website / Platform
             </a>
         {% endif %}
@@ -1049,6 +1049,21 @@ function switchTab(type, element) {
     function openMeetMe() { 
         document.getElementById('meet-panel').style.display='block'; 
         setBlur(true);
+    }
+
+    function openExternalPlatformLink(event) {
+        if (event) event.preventDefault();
+        let target = "{{ user.website_link|default:''|escapejs }}".trim();
+        if (!target) return false;
+        const lower = target.toLowerCase();
+        if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
+            return false;
+        }
+        if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target)) {
+            target = 'https://' + target.replace(/^\/+/, '');
+        }
+        window.location.href = target;
+        return false;
     }
     
     function openShare() {

@@ -3132,7 +3132,17 @@ def edit_profile(request):
             else:
                 user.birthday = None
 
-            user.website_link = request.POST.get('website_link', '').strip()
+            raw_website_link = request.POST.get('website_link', '').strip()
+            if raw_website_link:
+                lower_link = raw_website_link.lower()
+                if lower_link.startswith(('javascript:', 'data:', 'vbscript:')):
+                    return JsonResponse({
+                        'status': 'error',
+                        'message': 'Please enter a valid web link starting with http:// or https://.',
+                    }, status=400)
+                if not lower_link.startswith(('http://', 'https://', 'mailto:', 'tel:')):
+                    raw_website_link = 'https://' + raw_website_link.lstrip('/')
+            user.website_link = raw_website_link
             user.social_handle = request.POST.get('social_handle', '').strip()
             
             # Email & Phone mapping (Model ke fields ke mutabiq)

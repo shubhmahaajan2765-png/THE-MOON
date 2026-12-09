@@ -4031,6 +4031,12 @@ class _EmptyQS(list):
     def select_related(self, *args, **kwargs):
         return self
 
+    def prefetch_related(self, *args, **kwargs):
+        return self
+
+    def count(self):
+        return len(self)
+
     def first(self):
         return self[0] if self else None
 
@@ -4343,3 +4349,81 @@ class MongoGridFSStorageTests(SimpleTestCase):
                 dl_res = download_story(dl_req, '507f1f77bcf86cd799439011')
                 self.assertEqual(dl_res.status_code, 200)
                 self.assertEqual(b''.join(dl_res.streaming_content), b'story-bytes')
+
+
+class ProfileExternalLinkTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_edit_profile_normalizes_and_validates_website_link(self):
+        user = SimpleNamespace(
+            pk=1,
+            user_id='moon_one1',
+            first_name='Moon',
+            last_name='One',
+            email='moon@example.com',
+            email_address='moon@example.com',
+            phone='9876543210',
+            phone_number='9876543210',
+            profile_picture=None,
+            website_link='',
+            social_handle='',
+            save=Mock(),
+        )
+        exclude_qs = Mock()
+        exclude_qs.filter.return_value.exists.return_value = False
+
+        with patch('core.views.UserProfile.objects.get', return_value=user), \
+             patch('core.views.UserProfile.objects.exclude', return_value=exclude_qs):
+            req = self.factory.post('/edit_profile/', {
+                'user_id': 'moon_one1',
+                'first_name': 'Moon',
+                'website_link': 'instagram.com/moon_one1',
+            })
+            req.session = _FakeSession({'user_id': 'moon_one1'})
+            res = edit_profile(req)
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(user.website_link, 'https://instagram.com/moon_one1')
+
+            bad_req = self.factory.post('/edit_profile/', {
+                'user_id': 'moon_one1',
+                'first_name': 'Moon',
+                'website_link': 'javascript:alert(1)',
+            })
+            bad_req.session = _FakeSession({'user_id': 'moon_one1'})
+            bad_res = edit_profile(bad_req)
+            self.assertEqual(bad_res.status_code, 400)
+
+    def test_profile_meet_me_renders_without_target_blank_popup(self):
+        user = SimpleNamespace(
+            pk=1,
+            user_id='moon_one1',
+            first_name='Moon',
+            last_name='One',
+            profile_picture=None,
+            user_expectation='',
+            location='',
+            birthday=None,
+            email='',
+            phone='',
+            other_info='',
+            website_link='instagram.com/moon_one1',
+            is_verified=False,
+            is_private=False,
+        )
+        empty_filter = lambda *args, **kwargs: _EmptyQS()
+        with patch('core.views.UserProfile.objects.get', return_value=user), \
+             patch('core.views.UserProfile.objects.exclude', return_value=_EmptyQS()), \
+             patch('core.views.UserPost.objects.filter', side_effect=empty_filter), \
+             patch('core.views.Product.objects.filter', side_effect=empty_filter), \
+             patch('core.views.QA_Session.objects.filter', side_effect=empty_filter), \
+             patch('core.views.VoiceNote.objects.filter', side_effect=empty_filter), \
+             patch('core.views.follower_following.objects.filter', side_effect=empty_filter), \
+             patch('core.views.MemoryFolder.objects.filter', side_effect=empty_filter):
+            req = self.factory.get('/tm_profile/')
+            req.session = _FakeSession({'user_id': 'moon_one1'})
+            res = profile_view(req)
+            self.assertEqual(res.status_code, 200)
+            self.assertIn(b'id="meet-platform-link"', res.content)
+            self.assertIn(b'openExternalPlatformLink(event)', res.content)
+            self.assertNotIn(b'target="_blank" class="panel-btn"', res.content)
