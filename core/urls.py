@@ -1,7 +1,5 @@
 from django.urls import path
 from .import views
-from django.conf import settings
-from django.conf.urls.static import static
 
 urlpatterns = [
     # 1. Root & Auth    
@@ -189,4 +187,4 @@ urlpatterns = [
     path('learn_more_12/', views.tm_learn_more_12, name='learn_more_12'),
     path('learn_more_13/', views.tm_learn_more_13, name='learn_more_13'),
     path('upload-media/',views. upload_media, name=' upload-media'),
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+]

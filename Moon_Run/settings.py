@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import importlib.util
 import os
 import socket
+import sys
 from pathlib import Path
 import django
 from dotenv import load_dotenv
@@ -188,6 +189,9 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+_RUNNING_TESTS = any(arg == 'test' or 'pytest' in arg for arg in sys.argv)
+if not _RUNNING_TESTS:
+    DEFAULT_FILE_STORAGE = 'core.storage.MongoGridFSStorage'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -226,3 +230,8 @@ else:
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Persistent mobile/WebView session so logged-in users open feed directly
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 365  # 1 year
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_SAVE_EVERY_REQUEST = True

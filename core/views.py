@@ -301,12 +301,51 @@ def hash_password(password):
     """SHA256 hashing for password security."""
     return hashlib.sha256(password.encode('utf-8')).hexdigest()
 
+def _activate_user_session(request, user, persistent=True):
+    request.session['user_id'] = user.user_id
+    request.session['user_full_name'] = f'{user.first_name} {user.last_name}'.strip()
+    request.session['user_profile_pic'] = (
+        user.profile_picture.url
+        if getattr(user, 'profile_picture', None)
+        else '/static/TMimage1/dd.png'
+    )
+    if persistent and hasattr(request.session, 'set_expiry'):
+        request.session.set_expiry(settings.SESSION_COOKIE_AGE)
+
+
+def _redirect_if_logged_in(request):
+    u_id = request.session.get('user_id')
+    if not u_id:
+        return None
+    user = UserProfile.objects.filter(user_id=u_id).first()
+    if user:
+        _activate_user_session(request, user, persistent=True)
+        return redirect('tm_feed_area')
+    if hasattr(request.session, 'flush'):
+        request.session.flush()
+    else:
+        request.session.clear()
+    return None
+
+
 # # 2. Page Rendering Views
 def login_signup_page(request):
-    return render(request, 'core/TM loading.html')
+    if request.GET.get('manual') not in ('1', 'true'):
+        redirect_response = _redirect_if_logged_in(request)
+        if redirect_response is not None:
+            return redirect_response
+    response = render(request, 'core/TM loading.html')
+    response['Cache-Control'] = 'private, no-store'
+    return response
 
 def tm_enters_view(request):
-    return render(request, 'core/TM enters.html')
+    if request.GET.get('manual') not in ('1', 'true'):
+        redirect_response = _redirect_if_logged_in(request)
+        if redirect_response is not None:
+            return redirect_response
+    response = render(request, 'core/TM enters.html')
+    response['Cache-Control'] = 'private, no-store'
+    return response
 
 def tm_success_area_view(request):
     user_id = request.session.get('user_id', 'Guest')
@@ -1004,7 +1043,14 @@ def tm_feed_area_view(request):
     
     try:
         # 2. User ka data fetch karein
-        user_data = UserProfile.objects.get(user_id=u_id)
+        user_data = UserProfile.objects.filter(user_id=u_id).first()
+        if not user_data:
+            if hasattr(request.session, 'flush'):
+                request.session.flush()
+            else:
+                request.session.clear()
+            return redirect('tm_enters')
+        _activate_user_session(request, user_data, persistent=True)
         time_threshold = timezone.now() - timedelta(hours=24)
         user_saved_post_ids = SavedPost.objects.filter(user=user_data).values_list('post_id', flat=True)    
         
@@ -1434,8 +1480,15 @@ def protected_story_media(request, story_id):
             status=404,
         )
     content_type = mimetypes.guess_type(story.story_media.name)[0]
+    try:
+        media_handle = story.story_media.open('rb')
+    except FileNotFoundError:
+        return JsonResponse(
+            {'status': 'error', 'message': 'Story media not found.'},
+            status=404,
+        )
     response = FileResponse(
-        story.story_media.open('rb'),
+        media_handle,
         content_type=content_type or 'application/octet-stream',
     )
     response['Cache-Control'] = 'private, no-store'
@@ -1703,13 +1756,14 @@ def download_story(request, story_id):
         if not story.story_media:
             return JsonResponse({'status': 'error', 'message': 'Media not found'}, status=404)
 
-        media_path = story.story_media.path
-        if not os.path.exists(media_path):
+        try:
+            media_handle = story.story_media.open('rb')
+        except FileNotFoundError:
             return JsonResponse({'status': 'error', 'message': 'File missing on server'}, status=404)
 
-        filename = os.path.basename(media_path)
+        filename = os.path.basename(story.story_media.name)
         download_name = f"TM_{filename}"
-        response = FileResponse(open(media_path, 'rb'), as_attachment=True, filename=download_name)
+        response = FileResponse(media_handle, as_attachment=True, filename=download_name)
         return response
     except Story.DoesNotExist:
         return JsonResponse({'status': 'error', 'message': 'Story not found'}, status=404)
@@ -2393,15 +2447,15 @@ def go_off_view(request):
         if action == "logout":
             # 🚪 Sirf Session clear karo
             request.session.flush()
-            return JsonResponse({'status': 'success', 'url': '/tm_enters/'})
+            return JsonResponse({'status': 'success', 'url': '/tm_enters/?logged_out=1'})
 
         elif action == "deactivate":
             # ⚠️ Database se hamesha ke liye delete
             user_profile.delete()
             request.session.flush()
-            return JsonResponse({'status': 'success', 'url': '/tm_enters/'})
+            return JsonResponse({'status': 'success', 'url': '/tm_enters/?logged_out=1'})
 
-    return render(request, 'core/TM go to off.html')
+    return render(request, 'core/TM go to off.html', {'current_user_id': u_id})
 
 
 
@@ -2899,7 +2953,7 @@ def update_userid(request):
     user.save(update_fields=['user_id'])
     if old_user_id != new_user_id:
         _update_user_id_references(old_user_id, new_user_id, user)
-        request.session['user_id'] = new_user_id
+        _activate_user_session(request, user, persistent=True)
     profile_picture_url = (
         user.profile_picture.url
         if user.profile_picture
@@ -3053,7 +3107,7 @@ def edit_profile(request):
             user.save()
             if old_user_id != new_user_id:
                 _update_user_id_references(old_user_id, new_user_id, user)
-                request.session['user_id'] = new_user_id
+                _activate_user_session(request, user, persistent=True)
             if profile_picture_changed:
                 _notify_profile_picture_changed(user)
 
@@ -3423,7 +3477,7 @@ def login_approval_status(request):
         approval_request.save(update_fields=['status'])
 
     if approval_request.status == 'approved':
-        request.session['user_id'] = pending_user_id
+        _activate_user_session(request, approval_request.user, persistent=True)
         for key in (
             'login_approval_request_id',
             'pending_approval_user',
@@ -3648,7 +3702,7 @@ def handle_account_view(request):
                             'status': '2fa_required',
                             'url': '/two_factor_verify/'
                         })
-                    request.session['user_id'] = existing_user.user_id
+                    _activate_user_session(request, existing_user, persistent=True)
                     pic_url = existing_user.profile_picture.url if existing_user.profile_picture else ''
                     return JsonResponse({
                         'status': 'success',
@@ -3675,7 +3729,7 @@ def handle_account_view(request):
                 first_name=first_name,
                 last_name=last_name,
             )
-            request.session['user_id'] = new_user.user_id
+            _activate_user_session(request, new_user, persistent=True)
             pic_url = new_user.profile_picture.url if new_user.profile_picture else ''
             return JsonResponse({
                 'status': 'success',
@@ -3696,7 +3750,7 @@ def handle_account_view(request):
                             'status': '2fa_required',
                             'url': '/two_factor_verify/'
                         })
-                    request.session['user_id'] = user.user_id
+                    _activate_user_session(request, user, persistent=True)
                     pic_url = user.profile_picture.url if user.profile_picture else ''
                     return JsonResponse({
                         'status': 'success',
@@ -3796,7 +3850,7 @@ def switch_account_view(request):
                     {'status': 'error', 'message': 'Account not found.'},
                     status=404,
                 )
-            request.session['user_id'] = user.user_id
+            _activate_user_session(request, user, persistent=True)
             return JsonResponse({
                 'status': 'success',
                 'url': '/tm_feed_area/',
@@ -4324,12 +4378,7 @@ def user_login_view(request):
             hashed_password = hash_password(password)
             user = UserProfile.objects.get(user_id=username, password=hashed_password)
             
-            if remember_me:
-                request.session.set_expiry(1209600) # 2 weeks
-            else:
-                request.session.set_expiry(0)
-
-            request.session['user_id'] = user.user_id
+            _activate_user_session(request, user, persistent=True)
             return JsonResponse({'status': 'success'})
         except UserProfile.DoesNotExist:
             return JsonResponse({'status': 'error', 'message': 'Invalid credentials'}, status=401)
@@ -4392,12 +4441,20 @@ def user_signup_view(request):
                     new_user.profile_picture = None
 
             # 5. Database Storage & Session
-            new_user.save() 
-            request.session['user_id'] = new_user.user_id
-            
+            new_user.save()
+            _activate_user_session(request, new_user, persistent=True)
+            pic_url = (
+                new_user.profile_picture.url
+                if new_user.profile_picture
+                else '/static/TMimage1/dd.png'
+            )
+
             return JsonResponse({
-                'status': 'success', 
-                'message': 'Account created with profile picture'
+                'status': 'success',
+                'message': 'Account created with profile picture',
+                'user_id': new_user.user_id,
+                'full_name': f'{new_user.first_name} {new_user.last_name}'.strip(),
+                'profile_picture': pic_url,
             })
 
         except Exception as e:

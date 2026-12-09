@@ -64,6 +64,8 @@
     </div>
 
     <script>
+        const CURRENT_USER_ID = "{{ current_user_id|default:''|escapejs }}";
+
         function showDeactivate() { document.getElementById('confirmBox').style.display = 'flex'; }
         function hideDeactivate() { document.getElementById('confirmBox').style.display = 'none'; }
 
@@ -81,6 +83,21 @@
             .then(res => res.json())
             .then(data => {
                 if(data.status === 'success') {
+                    try {
+                        localStorage.setItem('moon_explicit_logout', '1');
+                        if (actionType === 'deactivate' && CURRENT_USER_ID) {
+                            let accounts = JSON.parse(localStorage.getItem('moon_device_accounts') || '[]');
+                            if (Array.isArray(accounts)) {
+                                accounts = accounts.filter(acc => acc && acc.userId !== CURRENT_USER_ID);
+                                localStorage.setItem('moon_device_accounts', JSON.stringify(accounts));
+                            }
+                            if (localStorage.getItem('moon_last_feed_user') === CURRENT_USER_ID) {
+                                localStorage.removeItem('moon_last_feed_user');
+                            }
+                        }
+                    } catch (error) {
+                        console.error('Could not update logout state:', error);
+                    }
                     window.location.href = data.url;
                 }
             });

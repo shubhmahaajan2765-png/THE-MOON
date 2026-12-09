@@ -732,7 +732,7 @@
 										<img src="{% url 'protected_story_media' first_story.id %}" id="story-preview-img">
 									{% endif %}
 								{% else %}
-									<img src="{% if post.author.profile_picture %}{{ post.author.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" 
+									<img src="{% if user.profile_picture %}{{ user.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" 
 		 onerror="this.src='{% static 'TMimage1/dd.png' %}'">
 								{% endif %}
 							{% endwith %}
@@ -1438,7 +1438,7 @@ function toggleLike(postId) {
 
 			const mediaHTML = current.type === 'video' 
 				? `<video src="${current.url}" muted autoplay playsinline style="width:100%; height:100%; object-fit:cover; border-radius:25px;"></video>`
-				: `<img src="${current.url}" style="width:100%; height:100%; object-fit:cover; border-radius:25px;">`;
+				: `<img src="${current.url}" onerror="this.onerror=null;this.src='{% static 'TMimage1/dd.png' %}'" style="width:100%; height:100%; object-fit:cover; border-radius:25px;">`;
 
 			target.innerHTML = mediaHTML;
 			
@@ -1809,6 +1809,29 @@ function giveStar(postId) {
 	</div>
 </div>
 <script>
+	(function syncLastOpenedFeedAccount() {
+		const activeUserId = "{{ user.user_id|default:''|escapejs }}";
+		if (!activeUserId) return;
+		const fullName = "{{ user.first_name|default:''|escapejs }} {{ user.last_name|default:''|escapejs }}".trim();
+		const profilePic = "{% if user.profile_picture %}{{ user.profile_picture.url|escapejs }}{% else %}/static/TMimage1/dd.png{% endif %}";
+		try {
+			localStorage.removeItem('moon_explicit_logout');
+			localStorage.setItem('moon_last_feed_user', activeUserId);
+			let accounts = JSON.parse(localStorage.getItem('moon_device_accounts') || '[]');
+			if (!Array.isArray(accounts)) accounts = [];
+			const existing = accounts.find(item => item && item.userId === activeUserId) || {};
+			const merged = {
+				userId: activeUserId,
+				fullName: fullName || existing.fullName || '',
+				profilePic: profilePic || existing.profilePic || '/static/TMimage1/dd.png'
+			};
+			const updated = [merged, ...accounts.filter(item => item && item.userId && item.userId !== activeUserId)];
+			localStorage.setItem('moon_device_accounts', JSON.stringify(updated));
+		} catch (error) {
+			console.error('Could not record active feed account:', error);
+		}
+	})();
+
 	window.addEventListener('pageshow', event => {
 		if (event.persisted) window.location.reload();
 	});

@@ -4,6 +4,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.db.models import Q
@@ -13,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import BlockList, DPHistory, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LoginApprovalRequest, MarketOrder, MarketOrderUpdate, MemoryFolder, Message, Notification, PasswordChangeHistory, PostComment, PostLike, PostShare, PostStar, PostView, Product, ProfileCard, Report, SavedChatMessage, SavedPost, SearchHistory, Story, StoryMemory, StoryView, UserPost, UserProfile, VoiceNote, follower_following
+from .storage import MongoGridFSStorage, serve_media
 from .views import (
     add_comment_view,
     add_story_comment,
@@ -22,6 +24,7 @@ from .views import (
     api_send_profile_link,
     achievement_view,
     delete_post,
+    download_story,
     block_user_view,
     dp_storage_view,
     edit_profile,
@@ -69,11 +72,16 @@ from .views import (
     device_waiting_view,
     duplicate_personal_chat_message,
     edit_personal_chat_message,
+    go_off_view,
+    handle_account_view,
     login_approval_status,
     login_approval_view,
+    login_signup_page,
     live_search,
     share_post_direct,
     show_user_posts,
+    switch_account_view,
+    tm_enters_view,
     tm_feed_area_view,
     toggle_block,
     toggle_block_user,
@@ -3994,3 +4002,341 @@ class MentionBackTests(TestCase):
             self.assertEqual(copied_story.mentions, [])
             with copied_story.story_media.open('rb') as copied_media:
                 self.assertEqual(copied_media.read(), b'animated story')
+
+
+class _FakeSession(dict):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.expiry = None
+        self.flushed = False
+
+    def set_expiry(self, value):
+        self.expiry = value
+
+    def flush(self):
+        self.clear()
+        self.flushed = True
+
+
+class _EmptyQS(list):
+    def values_list(self, *args, **kwargs):
+        return []
+
+    def order_by(self, *args, **kwargs):
+        return self
+
+    def distinct(self):
+        return self
+
+    def first(self):
+        return self[0] if self else None
+
+
+class AutoLoginRedirectTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.user_one = SimpleNamespace(
+            user_id='moon_one1',
+            first_name='Moon',
+            last_name='One',
+            profile_picture=SimpleNamespace(url='/static/TMimage1/dd.png'),
+            password=hash_password('secret123'),
+            two_factor_auth=False,
+            former_user_ids=[],
+        )
+        self.user_two = SimpleNamespace(
+            user_id='moon_two2',
+            first_name='Moon',
+            last_name='Two',
+            profile_picture=SimpleNamespace(url='/static/TMimage1/dd.png'),
+            password=hash_password('secret456'),
+            two_factor_auth=False,
+            former_user_ids=[],
+        )
+
+    def _filter_profiles(self, **kwargs):
+        u_id = kwargs.get('user_id')
+        for candidate in (self.user_one, self.user_two):
+            if candidate.user_id == u_id:
+                return _EmptyQS([candidate])
+        return _EmptyQS()
+
+    def test_logged_in_user_redirects_from_tm_enters_and_root_to_feed(self):
+        with patch('core.views.UserProfile.objects.filter', side_effect=self._filter_profiles):
+            request = self.factory.get('/tm_enters/')
+            request.session = _FakeSession({'user_id': 'moon_one1'})
+            response = tm_enters_view(request)
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.url, '/tm_feed_area/')
+            self.assertEqual(request.session.expiry, settings.SESSION_COOKIE_AGE)
+
+            root_request = self.factory.get('/')
+            root_request.session = _FakeSession({'user_id': 'moon_one1'})
+            root_response = login_signup_page(root_request)
+            self.assertEqual(root_response.status_code, 302)
+            self.assertEqual(root_response.url, '/tm_feed_area/')
+
+            manual_request = self.factory.get('/tm_enters/?manual=1')
+            manual_request.session = _FakeSession({'user_id': 'moon_one1'})
+            manual_response = tm_enters_view(manual_request)
+            self.assertEqual(manual_response.status_code, 200)
+            self.assertIn(b'<title>Animated Login Card</title>', manual_response.content)
+
+    def test_switching_or_logging_in_second_account_updates_active_session_to_latest_account(self):
+        with patch('core.views.UserProfile.objects.filter', side_effect=self._filter_profiles), \
+             patch('core.views.UserProfile.objects.get', return_value=self.user_two):
+            login_request = self.factory.post(
+                '/handle_account/',
+                {'action_type': 'login', 'username': 'moon_two2', 'password': 'secret456'},
+            )
+            login_request.session = _FakeSession({'user_id': 'moon_one1'})
+            login_response = handle_account_view(login_request)
+            login_payload = json.loads(login_response.content)
+            self.assertEqual(login_response.status_code, 200)
+            self.assertEqual(login_payload['status'], 'success')
+            self.assertEqual(login_payload['url'], '/tm_feed_area/')
+            self.assertEqual(login_request.session['user_id'], 'moon_two2')
+            self.assertEqual(login_request.session.expiry, settings.SESSION_COOKIE_AGE)
+
+            switch_request = self.factory.post(
+                '/switch_account/',
+                data=json.dumps({'user_id': 'moon_two2'}),
+                content_type='application/json',
+            )
+            switch_request.session = _FakeSession({'user_id': 'moon_one1'})
+            switch_response = switch_account_view(switch_request)
+            switch_payload = json.loads(switch_response.content)
+            self.assertEqual(switch_response.status_code, 200)
+            self.assertEqual(switch_payload['user_id'], 'moon_two2')
+            self.assertEqual(switch_request.session['user_id'], 'moon_two2')
+            self.assertEqual(switch_request.session.expiry, settings.SESSION_COOKIE_AGE)
+
+            reopen_request = self.factory.get('/tm_enters/')
+            reopen_request.session = switch_request.session
+            reopen_response = tm_enters_view(reopen_request)
+            self.assertEqual(reopen_response.status_code, 302)
+            self.assertEqual(reopen_response.url, '/tm_feed_area/')
+            self.assertEqual(reopen_request.session['user_id'], 'moon_two2')
+
+    def test_go_off_logout_flushes_session_and_returns_logged_out_flag(self):
+        get_request = self.factory.get('/go_to_off/')
+        get_request.session = _FakeSession({'user_id': 'moon_two2'})
+        get_response = go_off_view(get_request)
+        self.assertEqual(get_response.status_code, 200)
+        self.assertIn(b'const CURRENT_USER_ID = "moon_two2";', get_response.content)
+        self.assertIn(b'moon_explicit_logout', get_response.content)
+
+        with patch('core.views.UserProfile.objects.get', return_value=self.user_two):
+            post_request = self.factory.post('/go_to_off/', {'action': 'logout'})
+            post_request.session = _FakeSession({'user_id': 'moon_two2'})
+            post_response = go_off_view(post_request)
+            payload = json.loads(post_response.content)
+            self.assertEqual(post_response.status_code, 200)
+            self.assertEqual(payload['url'], '/tm_enters/?logged_out=1')
+            self.assertTrue(post_request.session.flushed)
+            self.assertNotIn('user_id', post_request.session)
+
+    def test_templates_include_last_opened_feed_auto_resume_hooks(self):
+        unauth_request = self.factory.get('/tm_enters/')
+        unauth_request.session = _FakeSession()
+        unauth_response = tm_enters_view(unauth_request)
+        self.assertEqual(unauth_response.status_code, 200)
+        self.assertEqual(unauth_response.get('Cache-Control'), 'private, no-store')
+        self.assertIn(b'autoResumeLastFeedAccount', unauth_response.content)
+        self.assertIn(b'moon_last_feed_user', unauth_response.content)
+        self.assertIn(b'moon_explicit_logout', unauth_response.content)
+        self.assertIn(b'saveActiveDeviceAccount', unauth_response.content)
+
+        empty_filter = lambda *args, **kwargs: _EmptyQS()
+        with patch('core.views.UserProfile.objects.filter', side_effect=self._filter_profiles), \
+             patch('core.views.SavedPost.objects.filter', side_effect=empty_filter), \
+             patch('core.views.follower_following.objects.filter', side_effect=empty_filter), \
+             patch('core.views.Story.objects.filter', side_effect=empty_filter), \
+             patch('core.views.UserPost.objects.filter', side_effect=empty_filter), \
+             patch('core.views.PostLike.objects.filter', side_effect=empty_filter), \
+             patch('core.views.Notification.objects.filter', side_effect=empty_filter), \
+             patch('core.views.Message.objects.filter', side_effect=empty_filter), \
+             patch('core.views.Group.objects.filter', side_effect=empty_filter):
+            feed_request = self.factory.get('/tm_feed_area/')
+            feed_request.session = _FakeSession({'user_id': 'moon_two2'})
+            feed_response = tm_feed_area_view(feed_request)
+            self.assertEqual(feed_response.status_code, 200)
+            self.assertEqual(feed_response.get('Cache-Control'), 'private, no-store')
+            self.assertIn(b'syncLastOpenedFeedAccount', feed_response.content)
+            self.assertIn(b'moon_last_feed_user', feed_response.content)
+
+
+class _FakeGridOut:
+    def __init__(self, doc_id, filename, payload, content_type, upload_seq):
+        import io
+        self._id = doc_id
+        self.filename = filename
+        self.content_type = content_type
+        self.length = len(payload)
+        self.upload_seq = upload_seq
+        self._buf = io.BytesIO(payload)
+        self._closed = False
+
+    def read(self, size=-1):
+        return self._buf.read(size)
+
+    def seek(self, offset, whence=0):
+        return self._buf.seek(offset, whence)
+
+    def tell(self):
+        return self._buf.tell()
+
+    def close(self):
+        self._closed = True
+        self._buf.close()
+
+
+class _FakeGridIn:
+    def __init__(self, bucket, filename, content_type):
+        self._bucket = bucket
+        self._filename = filename
+        self._content_type = content_type
+        self._chunks = []
+
+    def write(self, data):
+        self._chunks.append(bytes(data))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type is None:
+            self._bucket._store(self._filename, b''.join(self._chunks), self._content_type)
+        return False
+
+
+class _FakeCursor(list):
+    def sort(self, field, direction):
+        reverse = direction < 0
+        return _FakeCursor(sorted(self, key=lambda d: d.upload_seq, reverse=reverse))
+
+    def limit(self, count):
+        return iter(self[:count])
+
+
+class _FakeGridFSBucket:
+    def __init__(self):
+        self._docs = []
+        self._seq = 0
+
+    def _store(self, filename, payload, content_type):
+        self._seq += 1
+        self._docs.append({
+            '_id': self._seq,
+            'filename': filename,
+            'payload': payload,
+            'content_type': content_type,
+            'upload_seq': self._seq,
+        })
+
+    def new_file(self, filename, content_type='application/octet-stream'):
+        return _FakeGridIn(self, filename, content_type)
+
+    def exists(self, query):
+        target = query.get('filename')
+        return any(doc['filename'] == target for doc in self._docs)
+
+    def find(self, query):
+        target = query.get('filename')
+        matches = [
+            _FakeGridOut(doc['_id'], doc['filename'], doc['payload'], doc['content_type'], doc['upload_seq'])
+            for doc in self._docs
+            if doc['filename'] == target
+        ]
+        return _FakeCursor(matches)
+
+    def delete(self, doc_id):
+        self._docs = [doc for doc in self._docs if doc['_id'] != doc_id]
+
+
+class MongoGridFSStorageTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_gridfs_storage_save_open_delete_and_serve_media_with_range(self):
+        bucket = _FakeGridFSBucket()
+        with tempfile.TemporaryDirectory() as media_root, \
+             override_settings(MEDIA_ROOT=media_root), \
+             patch('core.storage._get_gridfs_bucket', return_value=bucket):
+            storage = MongoGridFSStorage()
+            saved_name = storage.save('profile_pics/avatar.jpg', SimpleUploadedFile('avatar.jpg', b'0123456789abcdef', content_type='image/jpeg'))
+            self.assertEqual(saved_name, 'profile_pics/avatar.jpg')
+            self.assertTrue(storage.exists(saved_name))
+            self.assertEqual(storage.size(saved_name), 16)
+            self.assertEqual(storage.url(saved_name), '/media/profile_pics/avatar.jpg')
+
+            with storage.open(saved_name, 'rb') as stored_file:
+                self.assertEqual(stored_file.read(), b'0123456789abcdef')
+
+            with patch('core.storage.default_storage', storage):
+                full_req = self.factory.get('/media/profile_pics/avatar.jpg')
+                full_res = serve_media(full_req, 'profile_pics/avatar.jpg')
+                self.assertEqual(full_res.status_code, 200)
+                self.assertEqual(b''.join(full_res.streaming_content), b'0123456789abcdef')
+
+                range_req = self.factory.get('/media/profile_pics/avatar.jpg', HTTP_RANGE='bytes=2-5')
+                range_res = serve_media(range_req, 'profile_pics/avatar.jpg')
+                self.assertEqual(range_res.status_code, 206)
+                self.assertEqual(range_res['Content-Range'], 'bytes 2-5/16')
+                self.assertEqual(b''.join(range_res.streaming_content), b'2345')
+
+                with self.assertRaises(Http404):
+                    serve_media(self.factory.get('/media/../secret'), '../secret')
+
+            storage.delete(saved_name)
+            self.assertFalse(storage.exists(saved_name))
+
+    def test_protected_and_download_story_handle_gridfs_and_missing_files_cleanly(self):
+        bucket = _FakeGridFSBucket()
+        with tempfile.TemporaryDirectory() as media_root, \
+             override_settings(MEDIA_ROOT=media_root), \
+             patch('core.storage._get_gridfs_bucket', return_value=bucket):
+            storage = MongoGridFSStorage()
+            storage.save('story_media/live_clip.jpg', SimpleUploadedFile('live_clip.jpg', b'story-bytes', content_type='image/jpeg'))
+            stored_file = storage.open('story_media/live_clip.jpg', 'rb')
+            story_obj = SimpleNamespace(
+                id='507f1f77bcf86cd799439011',
+                story_media=stored_file,
+                author=SimpleNamespace(user_id='moon_one1'),
+            )
+            with patch('core.views._get_story_or_404', return_value=story_obj), \
+                 patch('core.views._can_view_story', return_value=True), \
+                 patch('core.views.UserProfile.objects.filter', return_value=_EmptyQS([SimpleNamespace(user_id='moon_one1')])):
+                res_req = self.factory.get('/story_media/507f1f77bcf86cd799439011/')
+                res_req.session = _FakeSession({'user_id': 'moon_one1'})
+                res = protected_story_media(res_req, '507f1f77bcf86cd799439011')
+                self.assertEqual(res.status_code, 200)
+                self.assertEqual(b''.join(res.streaming_content), b'story-bytes')
+
+            missing_file = Mock()
+            missing_file.name = 'story_media/missing.jpg'
+            missing_file.open.side_effect = FileNotFoundError('missing')
+            missing_story = SimpleNamespace(
+                id='507f1f77bcf86cd799439012',
+                story_media=missing_file,
+                author=SimpleNamespace(user_id='moon_one1'),
+            )
+            with patch('core.views._get_story_or_404', return_value=missing_story), \
+                 patch('core.views._can_view_story', return_value=True), \
+                 patch('core.views.UserProfile.objects.filter', return_value=_EmptyQS([SimpleNamespace(user_id='moon_one1')])):
+                res_404_req = self.factory.get('/story_media/507f1f77bcf86cd799439012/')
+                res_404_req.session = _FakeSession({'user_id': 'moon_one1'})
+                res_404 = protected_story_media(res_404_req, '507f1f77bcf86cd799439012')
+                self.assertEqual(res_404.status_code, 404)
+
+            download_handle = storage.open('story_media/live_clip.jpg', 'rb')
+            download_story_obj = SimpleNamespace(
+                id='507f1f77bcf86cd799439011',
+                story_media=download_handle,
+            )
+            with patch('core.views.Story.objects.get', return_value=download_story_obj):
+                dl_req = self.factory.get('/download_story/507f1f77bcf86cd799439011/')
+                dl_req.session = _FakeSession({'user_id': 'moon_one1'})
+                dl_res = download_story(dl_req, '507f1f77bcf86cd799439011')
+                self.assertEqual(dl_res.status_code, 200)
+                self.assertEqual(b''.join(dl_res.streaming_content), b'story-bytes')

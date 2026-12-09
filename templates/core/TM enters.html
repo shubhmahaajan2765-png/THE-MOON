@@ -631,6 +631,84 @@
     const loginErrorMsg = document.getElementById("error");
     const csrftoken = getCookie('csrftoken');
 
+    function saveActiveDeviceAccount(accountInfo) {
+        if (!accountInfo || !accountInfo.userId) return;
+        try {
+            localStorage.removeItem('moon_explicit_logout');
+            localStorage.setItem('moon_last_feed_user', accountInfo.userId);
+            let accounts = JSON.parse(localStorage.getItem('moon_device_accounts') || '[]');
+            if (!Array.isArray(accounts)) accounts = [];
+            const existing = accounts.find(item => item && item.userId === accountInfo.userId) || {};
+            const merged = {
+                userId: accountInfo.userId,
+                fullName: accountInfo.fullName || existing.fullName || '',
+                profilePic: accountInfo.profilePic || existing.profilePic || '/static/TMimage1/dd.png'
+            };
+            const updated = [merged, ...accounts.filter(item => item && item.userId && item.userId !== accountInfo.userId)];
+            localStorage.setItem('moon_device_accounts', JSON.stringify(updated));
+        } catch (error) {
+            console.error('Could not save device account:', error);
+        }
+    }
+
+    (function autoResumeLastFeedAccount() {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('logged_out') === '1') {
+                localStorage.setItem('moon_explicit_logout', '1');
+                params.delete('logged_out');
+                const nextQuery = params.toString();
+                window.history.replaceState({}, '', window.location.pathname + (nextQuery ? '?' + nextQuery : ''));
+                return;
+            }
+            if (params.get('manual') === '1' || localStorage.getItem('moon_explicit_logout') === '1') {
+                return;
+            }
+            let targetUserId = (localStorage.getItem('moon_last_feed_user') || '').trim();
+            if (!targetUserId) {
+                const savedAccounts = JSON.parse(localStorage.getItem('moon_device_accounts') || '[]');
+                if (Array.isArray(savedAccounts) && savedAccounts.length > 0 && savedAccounts[0] && savedAccounts[0].userId) {
+                    targetUserId = String(savedAccounts[0].userId).trim();
+                }
+            }
+            if (!targetUserId) return;
+
+            fetch('/switch_account/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken || ''
+                },
+                body: JSON.stringify({ user_id: targetUserId })
+            })
+            .then(res => res.json().then(data => ({ ok: res.ok, status: res.status, data })))
+            .then(result => {
+                if (result.ok && result.data && result.data.status === 'success') {
+                    saveActiveDeviceAccount({
+                        userId: result.data.user_id || targetUserId,
+                        fullName: result.data.full_name || '',
+                        profilePic: result.data.profile_picture || ''
+                    });
+                    window.location.replace(result.data.url || '/tm_feed_area/');
+                } else if (result.status === 404) {
+                    if (localStorage.getItem('moon_last_feed_user') === targetUserId) {
+                        localStorage.removeItem('moon_last_feed_user');
+                    }
+                    let accounts = JSON.parse(localStorage.getItem('moon_device_accounts') || '[]');
+                    if (Array.isArray(accounts)) {
+                        accounts = accounts.filter(acc => acc && acc.userId !== targetUserId);
+                        localStorage.setItem('moon_device_accounts', JSON.stringify(accounts));
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Auto resume failed:', error);
+            });
+        } catch (error) {
+            console.error('Could not auto-resume account:', error);
+        }
+    })();
+
 
     form.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -663,6 +741,11 @@
                   return;
               }
               if (response.status === 'success') {
+                  saveActiveDeviceAccount({
+                      userId: response.user_id || username,
+                      fullName: response.full_name || '',
+                      profilePic: response.profile_picture || ''
+                  });
                   window.location.href = response.url; 
               } else {
                   loginErrorMsg.textContent = response.message || "Invalid username or password.";
@@ -846,6 +929,11 @@
                         'X-CSRFToken': csrftoken 
                     },
                     success: function(response) {
+                        saveActiveDeviceAccount({
+                            userId: response.user_id || finalUserId,
+                            fullName: response.full_name || (document.getElementById("firstName").value.trim() + ' ' + document.getElementById("lastName").value.trim()).trim(),
+                            profilePic: response.profile_picture || ''
+                        });
                         //alert("✅ Registration Successful! Redirecting to Success Page...");
                         $('#multiSignupModal').modal('hide');
                         // FIX 2: Sign Up Success Redirection को 'tm_success_area' (urls.py के नाम) से मिलाया गया है
