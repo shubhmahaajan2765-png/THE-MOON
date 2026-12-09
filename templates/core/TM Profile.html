@@ -1062,7 +1062,13 @@ function switchTab(type, element) {
         if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target)) {
             target = 'https://' + target.replace(/^\/+/, '');
         }
-        window.location.href = target;
+        closePanels();
+        if (window.MoonExternalLauncher && typeof window.MoonExternalLauncher.postMessage === 'function') {
+            window.MoonExternalLauncher.postMessage(target);
+            return false;
+        }
+        const popup = window.open(target, '_blank', 'noopener,noreferrer');
+        if (!popup) window.location.href = target;
         return false;
     }
     

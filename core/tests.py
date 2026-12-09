@@ -4426,4 +4426,5 @@ class ProfileExternalLinkTests(SimpleTestCase):
             self.assertEqual(res.status_code, 200)
             self.assertIn(b'id="meet-platform-link"', res.content)
             self.assertIn(b'openExternalPlatformLink(event)', res.content)
+            self.assertIn(b'MoonExternalLauncher', res.content)
             self.assertNotIn(b'target="_blank" class="panel-btn"', res.content)
