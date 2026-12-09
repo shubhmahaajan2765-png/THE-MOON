@@ -19,8 +19,8 @@
 	/* 🟢 Reset & Global Fixes */
 	* { 
 		margin: 0; padding: 0; box-sizing: border-box; 
-		scroll-behavior: smooth; 
 		-webkit-tap-highlight-color: transparent; 
+		touch-action: manipulation;
 		outline: none !important;
 	}
 
@@ -50,9 +50,7 @@
 		position: fixed; inset: -20vmax; z-index: -2; 
 		background: radial-gradient(55vmax 45vmax at 20% 30%, var(--moon-purple) 0%, transparent 60%), 
 					radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%); 
-		animation: hue 28s linear infinite; 
 	}
-	@keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
 
 	.stars { 
 		position: fixed; inset: 0; width: 100%; height: 100%; 
@@ -411,9 +409,9 @@
                     <div class="grid-item" onclick="location.href='/show_user_posts/{{ user.user_id }}/?post_id={% if post.id %}{{ post.id }}{% else %}{{ post.pk }}{% endif %}'">
                         
                         {% if post.media_type == 'video' %}
-                            <video src="{% if post.post_image %}{{ post.post_image.url }}{% else %}{{ post.post_media.url }}{% endif %}" muted loop></video>
+                            <video src="{% if post.post_image %}{{ post.post_image.url }}{% else %}{{ post.post_media.url }}{% endif %}" muted loop preload="none"></video>
                         {% else %}
-                            <img src="{% if post.post_image %}{{ post.post_image.url }}{% else %}{{ post.post_media.url }}{% endif %}" alt="Moon Post">
+                            <img src="{% if post.post_image %}{{ post.post_image.url }}{% else %}{{ post.post_media.url }}{% endif %}" loading="lazy" alt="Moon Post">
                         {% endif %}
                         
                     </div>
@@ -429,9 +427,9 @@
                     {% for memory in memory_stories %}
                         <div id="memory-tile-{{ memory.id }}" class="grid-item" onclick="openMemoryPanel('{{ memory.folder.id }}', '{{ memory.id }}')" style="position:relative; cursor:pointer;">
                             {% if memory.media_type == 'video' %}
-                                <video src="{{ memory.story_media.url }}" muted loop></video>
+                                <video src="{{ memory.story_media.url }}" muted loop preload="none"></video>
                             {% else %}
-                                <img src="{{ memory.story_media.url }}" onerror="this.onerror=null;this.src='{% static 'TMimage1/dd.png' %}'" alt="Archived movement">
+                                <img src="{{ memory.story_media.url }}" loading="lazy" onerror="this.onerror=null;this.src='{% static 'TMimage1/dd.png' %}'" alt="Archived movement">
                             {% endif %}
                             {% if is_own_profile %}
                                 <button type="button" aria-label="Delete movement" onclick="deleteMemory(event, '{{ memory.id }}')" style="position:absolute; top:6px; right:6px; width:32px; height:32px; border:0; border-radius:50%; background:rgba(0,0,0,.75); color:#fff; cursor:pointer;">
@@ -661,7 +659,7 @@
             {% if is_own_profile %}
                 <button class="nav-btn" title="Search" onclick="pad()"><i class="fa-solid fa-file-signature"></i></button>
                 <button class="nav-btn" title="Add Post" onclick="watch()"><i class="fa-solid fa-clapperboard"></i></button>
-                <button class="nav-btn" id="footer-mic-btn" onmousedown="startMicPress()" onmouseup="endMicPress()" ontouchstart="startMicPress()" ontouchend="endMicPress()">
+                <button class="nav-btn" id="footer-mic-btn" onpointerdown="startMicPress()" onpointerup="endMicPress()" onpointercancel="endMicPress()" onpointerleave="endMicPress()">
                     <i class="fa-solid fa-microphone-lines"></i>
                 </button>
                 <div class="mic-menu-container" id="mic-bloom-menu">
@@ -953,28 +951,41 @@ function toggleBlockUser(targetId) {
     }
     
     let startY = 0;
+    let isPulling = false;
     const refreshElement = document.getElementById('pull-to-refresh');
     const pullThreshold = 150; 
 
     window.addEventListener('touchstart', (e) => {
-        if (window.scrollY === 0) startY = e.touches[0].pageY;
-    });
+        if (window.scrollY <= 0 && e.touches.length === 1) {
+            isPulling = true;
+            startY = e.touches[0].pageY;
+        } else {
+            isPulling = false;
+        }
+    }, { passive: true });
     window.addEventListener('touchmove', (e) => {
-        const currentY = e.touches[0].pageY;
-        const diff = currentY - startY;
-        if (diff > 0 && window.scrollY === 0) {
-            let moveY = Math.min(diff * 0.5, pullThreshold); 
+        if (!isPulling || window.scrollY > 0) return;
+        const diff = e.touches[0].pageY - startY;
+        if (diff > 10) {
+            const moveY = Math.min(diff * 0.5, pullThreshold); 
             refreshElement.style.top = `${moveY - 60}px`;
             refreshElement.style.transform = `translateX(-50%) rotate(${diff * 2}deg)`;
         }
-    });
-    window.addEventListener('touchend', (e) => {
-        const diff = e.changedTouches[0].pageY - startY;
-        if (diff > pullThreshold && window.scrollY === 0) {
+    }, { passive: true });
+    function resetProfilePullRefresh(e) {
+        if (!isPulling) return;
+        isPulling = false;
+        const diff = (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].pageY : startY) - startY;
+        if (diff > pullThreshold && window.scrollY <= 0) {
             refreshElement.style.top = '20px';
             location.reload(); 
         } else { refreshElement.style.top = '-60px'; }
-    });
+    }
+    window.addEventListener('touchend', resetProfilePullRefresh, { passive: true });
+    window.addEventListener('touchcancel', () => {
+        isPulling = false;
+        refreshElement.style.top = '-60px';
+    }, { passive: true });
     
     function toggleDropdown(menuId) {
         const menu = document.getElementById(menuId);

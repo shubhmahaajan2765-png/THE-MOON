@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     buildCommand: "bash build.sh"
-    startCommand: "python manage.py migrate --noinput && gunicorn Moon_Run.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120"
+    startCommand: "python manage.py migrate --noinput && gunicorn Moon_Run.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 120"
     envVars:
       - key: PYTHON_VERSION
         value: 3.10.14

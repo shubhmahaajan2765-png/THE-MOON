@@ -126,8 +126,14 @@ MONGODB_URI = (
 )
 MONGODB_NAME = os.getenv('MONGODB_NAME', '').strip() or 'the_moon_db'
 
+_RUNNING_TESTS = any(arg == 'test' or 'pytest' in arg for arg in sys.argv)
+
 MONGO_CLIENT_OPTIONS = {
     'host': MONGODB_URI,
+    'maxPoolSize': 10,
+    'minPoolSize': 1,
+    'connectTimeoutMS': 5000,
+    'serverSelectionTimeoutMS': 8000,
 }
 _mongo_uses_tls = (
     MONGODB_URI.startswith('mongodb+srv://')
@@ -142,6 +148,7 @@ DATABASES = {
     'default': {
         'ENGINE': 'djongo',
         'NAME': MONGODB_NAME,
+        'CONN_MAX_AGE': 0 if _RUNNING_TESTS else 600,
         'ENFORCE_SCHEMA': False,
         'CLIENT': MONGO_CLIENT_OPTIONS,
     }
@@ -189,7 +196,6 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
-_RUNNING_TESTS = any(arg == 'test' or 'pytest' in arg for arg in sys.argv)
 if not _RUNNING_TESTS:
     DEFAULT_FILE_STORAGE = 'core.storage.MongoGridFSStorage'
 
@@ -234,4 +240,4 @@ if not DEBUG:
 # Persistent mobile/WebView session so logged-in users open feed directly
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 365  # 1 year
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False
-SESSION_SAVE_EVERY_REQUEST = True
+SESSION_SAVE_EVERY_REQUEST = False

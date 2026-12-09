@@ -158,14 +158,23 @@ def _remove_follow_relationships(first_user_id, second_user_id):
     ).delete()
 
 
-def _can_access_owner_setting(viewer, owner, setting_name):
+def _can_access_owner_setting(viewer, owner, setting_name, cache=None):
     if viewer and viewer.user_id == owner.user_id:
         return True
-    if viewer and (
+    viewer_id = viewer.user_id if viewer else None
+    blocked_key = ('blocked', viewer_id, owner.user_id)
+    if cache is not None and blocked_key in cache:
+        if cache[blocked_key]:
+            return False
+    elif viewer and (
         owner.blocked_users.filter(pk=viewer.pk).exists()
         or viewer.blocked_users.filter(pk=owner.pk).exists()
     ):
+        if cache is not None:
+            cache[blocked_key] = True
         return False
+    elif cache is not None:
+        cache[blocked_key] = False
 
     setting = getattr(owner, setting_name, 'all_over')
     if setting not in PRIVACY_CHOICES:
@@ -173,8 +182,14 @@ def _can_access_owner_setting(viewer, owner, setting_name):
     if setting == 'no_one':
         return False
 
-    is_follower = _is_follower(viewer, owner)
-    follows_back = _is_follower(owner, viewer)
+    follow_key = ('follow', viewer_id, owner.user_id)
+    if cache is not None and follow_key in cache:
+        is_follower, follows_back = cache[follow_key]
+    else:
+        is_follower = _is_follower(viewer, owner)
+        follows_back = _is_follower(owner, viewer)
+        if cache is not None:
+            cache[follow_key] = (is_follower, follows_back)
     if owner.is_private and not (is_follower and follows_back):
         return False
     if setting == 'trackers':
@@ -228,16 +243,20 @@ def _is_plain_text_chat_message(message):
     )
 
 
-def _can_view_story(viewer, story):
+def _can_view_story(viewer, story, cache=None):
     owner = story.author
     if viewer and viewer.user_id == owner.user_id:
         return True
-    if not _can_access_owner_setting(viewer, owner, 'who_can_story'):
+    if not _can_access_owner_setting(viewer, owner, 'who_can_story', cache=cache):
         return False
     if viewer and story.hidden_from.filter(pk=viewer.pk).exists():
         return False
     if story.privacy == 'close':
-        return bool(
+        viewer_id = viewer.user_id if viewer else None
+        close_key = ('close', viewer_id, owner.user_id)
+        if cache is not None and close_key in cache:
+            return cache[close_key]
+        allowed = bool(
             viewer
             and follower_following.objects.filter(
                 follower_id=viewer.user_id,
@@ -245,6 +264,9 @@ def _can_view_story(viewer, story):
                 is_close_friends=True,
             ).exists()
         )
+        if cache is not None:
+            cache[close_key] = allowed
+        return allowed
     return story.privacy == 'public'
 
 
@@ -302,15 +324,22 @@ def hash_password(password):
     return hashlib.sha256(password.encode('utf-8')).hexdigest()
 
 def _activate_user_session(request, user, persistent=True):
-    request.session['user_id'] = user.user_id
-    request.session['user_full_name'] = f'{user.first_name} {user.last_name}'.strip()
-    request.session['user_profile_pic'] = (
+    full_name = f'{user.first_name} {user.last_name}'.strip()
+    profile_pic = (
         user.profile_picture.url
         if getattr(user, 'profile_picture', None)
         else '/static/TMimage1/dd.png'
     )
-    if persistent and hasattr(request.session, 'set_expiry'):
-        request.session.set_expiry(settings.SESSION_COOKIE_AGE)
+    if request.session.get('user_id') != user.user_id:
+        request.session['user_id'] = user.user_id
+    if request.session.get('user_full_name') != full_name:
+        request.session['user_full_name'] = full_name
+    if request.session.get('user_profile_pic') != profile_pic:
+        request.session['user_profile_pic'] = profile_pic
+    if persistent and not request.session.get('session_persistent'):
+        request.session['session_persistent'] = True
+        if hasattr(request.session, 'set_expiry'):
+            request.session.set_expiry(settings.SESSION_COOKIE_AGE)
 
 
 def _redirect_if_logged_in(request):
@@ -1014,8 +1043,10 @@ def _shuffle_feed_posts(posts, request, user_id):
         request.session['feed_post_order'] = current_ids
         request.session['feed_post_order_user'] = user_id
     else:
-        request.session.pop('feed_post_order', None)
-        request.session.pop('feed_post_order_user', None)
+        if 'feed_post_order' in request.session:
+            request.session.pop('feed_post_order', None)
+        if 'feed_post_order_user' in request.session:
+            request.session.pop('feed_post_order_user', None)
     return posts
 
 
@@ -1052,99 +1083,125 @@ def tm_feed_area_view(request):
             return redirect('tm_enters')
         _activate_user_session(request, user_data, persistent=True)
         time_threshold = timezone.now() - timedelta(hours=24)
-        user_saved_post_ids = SavedPost.objects.filter(user=user_data).values_list('post_id', flat=True)    
-        
+
         # 3. Tracking IDs (Doston ki IDs jinhe aap follow karte hain)
-        tracking_ids = follower_following.objects.filter(
-            follower_id=u_id
-        ).values_list('following_id', flat=True)
-        
-        # 🟢 4. SHARE LIST LOGIC (Fix for Blank Share Sheet)
-        # Saare doston ki profiles fetch karein taaki share toggle mein dikhein
-        my_friends = UserProfile.objects.filter(user_id__in=tracking_ids)
-        
-        # 5. Stories Logic (Meri aur mere doston ki)
-        my_stories = Story.objects.filter(
-            author=user_data, 
-            created_at__gt=time_threshold
-        ).order_by('created_at')
-        
-        following_with_stories = UserProfile.objects.filter(
-            user_id__in=tracking_ids,
-            stories__created_at__gt=time_threshold
-        ).distinct()
-        visible_story_owners = []
-        for story_owner in following_with_stories:
-            story_owner.visible_stories = [
-                story for story in Story.objects.filter(
-                    author=story_owner,
-                    created_at__gt=time_threshold,
-                ).order_by('created_at')
-                if _can_view_story(user_data, story)
-            ]
-            if story_owner.visible_stories:
-                visible_story_owners.append(story_owner)
-        following_with_stories = visible_story_owners
+        tracking_ids = list(
+            follower_following.objects.filter(
+                follower_id=u_id
+            ).values_list('following_id', flat=True)
+        )
+
+        # 🟢 4. SHARE LIST & FRIENDS STORIES (Single batched pass)
+        access_cache = {}
+        if tracking_ids:
+            my_friends = list(UserProfile.objects.filter(user_id__in=tracking_ids))
+            friend_map = {friend.user_id: friend for friend in my_friends}
+            friend_stories = Story.objects.filter(
+                author__user_id__in=tracking_ids,
+                created_at__gt=time_threshold,
+            ).select_related('author').order_by('created_at')
+            stories_by_owner = {}
+            for story in friend_stories:
+                if _can_view_story(user_data, story, cache=access_cache):
+                    stories_by_owner.setdefault(story.author.user_id, []).append(story)
+            following_with_stories = []
+            for friend_id, visible_list in stories_by_owner.items():
+                story_owner = friend_map.get(friend_id) or visible_list[0].author
+                story_owner.visible_stories = visible_list
+                following_with_stories.append(story_owner)
+
+            posts_qs = UserPost.objects.filter(
+                Q(author__user_id__in=tracking_ids) | Q(author=user_data)
+            ).select_related('author').order_by('-created_at')
+        else:
+            my_friends = []
+            following_with_stories = []
+            posts_qs = UserPost.objects.filter(
+                author=user_data
+            ).select_related('author').order_by('-created_at')
+
+        # 5. Meri Stories
+        my_stories = list(
+            Story.objects.filter(
+                author=user_data,
+                created_at__gt=time_threshold,
+            ).order_by('created_at')
+        )
 
         # 6. Feed Posts (Meri posts + mere doston ki posts)
-        posts = UserPost.objects.filter(
-            Q(author__user_id__in=list(tracking_ids)) | Q(author=user_data)
-        ).order_by('-created_at')
         posts = [
-            post for post in posts
-            if _can_access_owner_setting(user_data, post.author, 'who_can_read')
+            post for post in posts_qs
+            if _can_access_owner_setting(user_data, post.author, 'who_can_read', cache=access_cache)
         ]
-        if request.session.get('feed_post_order_user') != u_id:
+        if request.session.get('feed_post_order_user') != u_id and 'feed_post_order' in request.session:
             request.session.pop('feed_post_order', None)
         posts = _shuffle_feed_posts(posts, request, u_id)
-        _attach_post_star_state(posts, user_data)
-        for post in posts:
-            post.can_view_likes = _can_access_owner_setting(
-                user_data,
-                post.author,
-                'who_can_see_like',
+        if posts:
+            _attach_post_star_state(posts, user_data)
+            for post in posts:
+                post.can_view_likes = _can_access_owner_setting(
+                    user_data,
+                    post.author,
+                    'who_can_see_like',
+                    cache=access_cache,
+                )
+                post.can_comment = _can_access_owner_setting(
+                    user_data,
+                    post.author,
+                    'who_can_comment',
+                    cache=access_cache,
+                )
+                post.can_like = _can_access_owner_setting(
+                    user_data,
+                    post.author,
+                    'who_can_like',
+                    cache=access_cache,
+                )
+                post.can_share = _can_access_owner_setting(
+                    user_data,
+                    post.author,
+                    'who_can_share',
+                    cache=access_cache,
+                )
+            user_saved_post_ids = set(
+                SavedPost.objects.filter(user=user_data).values_list('post_id', flat=True)
             )
-            post.can_comment = _can_access_owner_setting(
-                user_data,
-                post.author,
-                'who_can_comment',
+            user_liked_post_ids = list(
+                PostLike.objects.filter(user=user_data).values_list('post_id', flat=True)
             )
-            post.can_like = _can_access_owner_setting(
-                user_data,
-                post.author,
-                'who_can_like',
-            )
-            post.can_share = _can_access_owner_setting(
-                user_data,
-                post.author,
-                'who_can_share',
-            )
-
-        # 7. 🟢 LIKES PERSISTENCE (Refresh hone par bhi heart red rahega)
-        user_liked_post_ids = PostLike.objects.filter(
-            user=user_data
-        ).values_list('post_id', flat=True)
+        else:
+            user_saved_post_ids = set()
+            user_liked_post_ids = []
 
         # 9. Sabhi Data ko Template par bhejien
+        unread_notifications = sum(
+            1
+            for is_read in Notification.objects.filter(user_id=u_id).values_list('is_read', flat=True)
+            if not is_read
+        )
+        unread_dm = sum(
+            1
+            for is_read in Message.objects.filter(receiver=user_data).values_list('is_read', flat=True)
+            if not is_read
+        )
+        user_groups = list(Group.objects.filter(members=user_data))
+        unread_group = (
+            sum(_unread_group_message_count(group, user_data) for group in user_groups)
+            if user_groups
+            else 0
+        )
+
         response = render(request, 'core/TM feed.html', {
             'user': user_data,
             'user_stories': my_stories,
             'following_with_stories': following_with_stories,
             'upload_post': posts,
             'saved_post_ids': user_saved_post_ids,
-            'user_liked_post_ids': list(user_liked_post_ids),
+            'user_liked_post_ids': user_liked_post_ids,
             'my_friends': my_friends, # 👈 Ab share sheet mein IDs dikhengi
-            'unread_count': sum(
-                not notification.is_read
-                for notification in Notification.objects.filter(user_id=u_id)
-            ),
-            'unread_message_count': sum(
-                not message.is_read
-                for message in Message.objects.filter(receiver=user_data)
-            ) + sum(
-                _unread_group_message_count(group, user_data)
-                for group in Group.objects.filter(members=user_data)
-            ),
+            'chat_is_protected': getattr(user_data, 'chat_lock_type', 'unlocked') != 'unlocked',
+            'unread_count': unread_notifications,
+            'unread_message_count': unread_dm + unread_group,
         })
         response['Cache-Control'] = 'private, no-store'
         return response
@@ -1935,40 +1992,48 @@ def profile_view(request, u_id=None):
         target_user = get_object_or_404(UserProfile, user_id=u_id)
         is_own_profile = False
 
-    # BLOCK LOGIC
-    is_blocked_by_me = target_user in me.blocked_users.all()
-    is_blocked_by_target = me in target_user.blocked_users.all()
-    
-    if (is_blocked_by_me or is_blocked_by_target) and not is_own_profile:
-        return render(request, 'core/TM blocked  error.html', {
-            'target_id': u_id, 
-            'is_blocked_by_me': is_blocked_by_me
-        })
+    if is_own_profile:
+        is_blocked_by_me = False
+        is_blocked_by_target = False
+        is_following = False
+        is_follower_of_me = False
+        can_view_content = True
+        show_real_stats = True
+        can_pick_chat = False
+    else:
+        is_blocked_by_me = target_user in me.blocked_users.all()
+        is_blocked_by_target = me in target_user.blocked_users.all()
 
-    is_following = follower_following.objects.filter(follower_id=my_id, following_id=u_id).exists()
-    is_follower_of_me = follower_following.objects.filter(follower_id=u_id, following_id=my_id).exists()
+        if is_blocked_by_me or is_blocked_by_target:
+            return render(request, 'core/TM blocked  error.html', {
+                'target_id': u_id,
+                'is_blocked_by_me': is_blocked_by_me
+            })
 
-    can_view_content = True
-    show_real_stats = True
-    
-    if not is_own_profile and hasattr(target_user, 'who_can_read') and target_user.who_can_read:
-        if not _can_access_owner_setting(me, target_user, 'who_can_read'):
-            can_view_content = False
-            show_real_stats = False
+        is_following = follower_following.objects.filter(follower_id=my_id, following_id=u_id).exists()
+        is_follower_of_me = follower_following.objects.filter(follower_id=u_id, following_id=my_id).exists()
 
-    # 🟢 CHAT PRIVACY LOGIC (Everyone, Noone, My Following)
-    can_pick_chat = not is_own_profile and _can_message_user(me, target_user)
-    if not is_own_profile and not can_pick_chat:
-        can_pick_chat = Message.objects.filter(
-            Q(sender=me, receiver=target_user) | Q(sender=target_user, receiver=me)
-        ).exists()
+        can_view_content = True
+        show_real_stats = True
+
+        if hasattr(target_user, 'who_can_read') and target_user.who_can_read:
+            if not _can_access_owner_setting(me, target_user, 'who_can_read'):
+                can_view_content = False
+                show_real_stats = False
+
+        # 🟢 CHAT PRIVACY LOGIC (Everyone, Noone, My Following)
+        can_pick_chat = _can_message_user(me, target_user)
+        if not can_pick_chat:
+            can_pick_chat = Message.objects.filter(
+                Q(sender=me, receiver=target_user) | Q(sender=target_user, receiver=me)
+            ).exists()
 
     if can_view_content:
-        posts = UserPost.objects.filter(author=target_user).order_by('-created_at')
-        market_products = Product.objects.filter(seller=target_user).order_by('-created_at')
-        user_qa_sessions = QA_Session.objects.filter(author=target_user).prefetch_related('answers').order_by('-created_at')
-        voice_notes = VoiceNote.objects.filter(user=target_user).order_by('-created_at')
-        p_count = posts.count()
+        posts = list(UserPost.objects.filter(author=target_user).order_by('-created_at'))
+        market_products = list(Product.objects.filter(seller=target_user).order_by('-created_at'))
+        user_qa_sessions = list(QA_Session.objects.filter(author=target_user).prefetch_related('answers').order_by('-created_at'))
+        voice_notes = list(VoiceNote.objects.filter(user=target_user).order_by('-created_at'))
+        p_count = len(posts)
     else:
         posts, market_products, user_qa_sessions, voice_notes, p_count = [], [], [], [], 0
 
@@ -1978,12 +2043,13 @@ def profile_view(request, u_id=None):
     else:
         f_count, fg_count = 0, 0
 
-    memory_folders = MemoryFolder.objects.filter(user=target_user).order_by('-created_at')
-    memory_stories = []
-    if can_view_content:
-        for folder in memory_folders:
-            memory_stories.extend(folder.stories.all())
-        memory_stories.sort(key=lambda memory: memory.saved_at, reverse=True)
+    memory_folders = list(MemoryFolder.objects.filter(user=target_user).order_by('-created_at'))
+    if can_view_content and memory_folders:
+        memory_stories = list(
+            StoryMemory.objects.filter(folder__in=memory_folders).order_by('-saved_at')
+        )
+    else:
+        memory_stories = []
 
     context = {
         'is_blocked': is_blocked_by_me,
@@ -2001,7 +2067,7 @@ def profile_view(request, u_id=None):
         'is_follower_of_me': is_follower_of_me,
         'can_view_content': can_view_content,
         'can_pick_chat': can_pick_chat, # 🟢 Passed to template
-        'share_users': UserProfile.objects.exclude(user_id=my_id)[:50],
+        'share_users': list(UserProfile.objects.exclude(user_id=my_id)[:50]) if (can_view_content or is_own_profile) else [],
         'memory_folders': memory_folders,
         'memory_stories': memory_stories,
     }

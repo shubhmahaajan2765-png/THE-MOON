@@ -12,7 +12,7 @@
   <style>
 		/* CSS Code (No changes needed, keeping your original styles) */
     :root { --speed: 2s; }
-    *{margin:0;padding:0;box-sizing:border-box;scroll-behavior:smooth;}
+    *{margin:0;padding:0;box-sizing:border-box;touch-action:manipulation;}
 
     body {
       font-family: 'Roboto', sans-serif;
@@ -30,24 +30,12 @@
       position:fixed;
       inset:-20vmax;
       z-index:-1;
-      filter:saturate(1.15) contrast(1.05);
       background:
         radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%),
         radial-gradient(55vmax 55vmax at 80% 25%, #123030 0%, transparent 60%),
         radial-gradient(60vmax 50vmax at 70% 75%, #142F45 0%, transparent 60%),
         radial-gradient(50vmax 45vmax at 20% 80%, #4A114F 0%, transparent 60%),
         radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%);
-      animation:
-        hue 28s linear infinite,
-        move1 24s ease-in-out infinite alternate,
-        move2 32s ease-in-out infinite alternate -4s,
-        move3 26s ease-in-out infinite alternate -8s,
-        move4 30s ease-in-out infinite alternate -12s;
-    }
-
-    @keyframes hue{
-      0% { filter: saturate(1.15) contrast(1.05) hue-rotate(0deg); }
-      100% { filter: saturate(1.15) contrast(1.05) hue-rotate(360deg); }
     }
 
     @keyframes move1{ 0%{--x1:18%;--y1:28%;} 50%{--x1:30%;--y1:40%;} 100%{--x1:22%;--y1:32%;} }
@@ -126,11 +114,10 @@
       position: relative;
       width: 550px;
       padding: 30px;
-      background-color: rgba(255, 255, 255, 0.1);
+      background-color: rgba(16, 18, 30, 0.88);
       border: 1px solid rgba(255, 255, 255, 0.5);
       border-radius: 15px;
       z-index: 10;
-      backdrop-filter: blur(25px);
       box-shadow: 10px 10px 40px rgba(0, 0, 0, 0.2),
       -10px -10px 40px rgba(0, 0, 0, 0.2);
     }

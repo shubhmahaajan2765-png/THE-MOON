@@ -4028,6 +4028,9 @@ class _EmptyQS(list):
     def distinct(self):
         return self
 
+    def select_related(self, *args, **kwargs):
+        return self
+
     def first(self):
         return self[0] if self else None
 
