@@ -143,7 +143,7 @@ def _post_like_count(post):
 
 
 def _is_follower(viewer, owner):
-    if not viewer:
+    if not viewer or not owner:
         return False
     return follower_following.objects.filter(
         follower_id=viewer.user_id,
@@ -3949,7 +3949,11 @@ from .models import UserProfile, UserPost, follower_following
 
 def watch_view(request):
     u_id = request.session.get('user_id')
-    me = UserProfile.objects.filter(user_id=u_id).first() if u_id else None
+    if not u_id:
+        return redirect('tm_enters')
+    me = UserProfile.objects.filter(user_id=u_id).first()
+    if not me:
+        return redirect('tm_enters')
     
     # Sirf videos / reels fetch karein
     video_posts = [

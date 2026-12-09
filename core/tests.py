@@ -5188,6 +5188,12 @@ class WatchHeaderTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
 
+    def test_unauthenticated_watch_view_redirects(self):
+        req = self.factory.get('/watch_show/')
+        req.session = _FakeSession({})
+        res = watch_view(req)
+        self.assertEqual(res.status_code, 302)
+
     def test_watch_view_renders_animated_header_and_reel_controls(self):
         viewer = SimpleNamespace(
             pk=1,
