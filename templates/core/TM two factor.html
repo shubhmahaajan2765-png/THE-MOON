@@ -97,7 +97,7 @@
             const cInput = document.getElementById('captchaInput').value.toUpperCase();
             if (cInput !== currentCaptcha) {
                 e.preventDefault();
-                alert("Captcha galat hai bhai!");
+                alert("Incorrect captcha. Please try again.");
                 refreshCaptcha();
             }
         };

@@ -73,8 +73,8 @@
     </div>
 
     <script>
-        function processUnblock(id) {
-            if(confirm("Restore this orbit's access?")) {
+        async function processUnblock(id) {
+            if (await moonConfirm("Restore this account's access?")) {
                 let formData = new FormData();
                 formData.append('block_id', id);
                 formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');

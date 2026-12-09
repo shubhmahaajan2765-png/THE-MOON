@@ -112,13 +112,13 @@
     canvas.on('object:modified', saveState);
 
     // 🚀 Load Image/Video from LocalStorage or Server Temp (Sync with Gallery Page)
-    window.onload = function() {
+    window.onload = async function() {
         const serverMedia = "{{ temp_post_url|default:'' }}";
         const serverType = "{{ temp_post_type|default:'' }}";
         const savedMedia = serverMedia || localStorage.getItem("tm_selected_media");
 
         if (!savedMedia) {
-            alert("Media lost! Gallery se firse select karein. 🌙");
+            await moonAlert("Media could not be loaded. Please select it from your gallery again.");
             window.location.href = "/post_view/"; // Redirect to selection page
             return;
         }

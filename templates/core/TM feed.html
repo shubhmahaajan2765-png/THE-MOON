@@ -1281,7 +1281,7 @@ function toggleSavePost(postId) {
 	// ?? UPLOAD VOICE TO FEED
 	async function uploadFeedVoice() {
 		if (!window.feedVoiceBlob) {
-			alert("? No recording available!");
+			alert("No recording available.");
 			return;
 		}
 
@@ -1333,10 +1333,10 @@ function toggleSavePost(postId) {
 				window.feedVoiceBlob = null;
 				window.location.href = '/listen_voice/';
 			} else {
-				alert("? Failed: " + data.message);
+				alert("Failed: " + data.message);
 			}
 		} catch (e) {
-			alert("? Error: " + e.message);
+			alert("Error: " + e.message);
 			console.error(e);
 		}
 	}
@@ -1730,8 +1730,7 @@ function submitComment(postId) {
 		function pad(){ navigateFast("/qa_feed/"); }
 		function watch(){ navigateFast("/watch_show/"); }
 		function mic(){
-					if (confirm("So Sorry you must need upgrade your profile for this feature, Just a Wait and nd upgrade your profile")) {
-          }
+			alert("Please upgrade your profile to unlock this feature.");
 		}
 		function goToMarket(){ navigateFast("/my_market/"); }
   </script>

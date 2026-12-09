@@ -214,9 +214,9 @@ animate();
 
     // 4. Interaction (Remove on long press)
     canvas.on('mouse:down', function(e) {
-        if (e.target && !e.target.isStoryBaseImage) pressTimer = setTimeout(() => {
+        if (e.target && !e.target.isStoryBaseImage) pressTimer = setTimeout(async () => {
             if (e.target.isMusicText) {
-                if (confirm('Remove song and stop playback?')) {
+                if (await moonConfirm('Remove song and stop playback?')) {
                     stopCurrentMusic();
                     if (currentMusicText) {
                         canvas.remove(currentMusicText);
@@ -225,7 +225,7 @@ animate();
                     canvas.renderAll();
                 }
             } else if (e.target.isMentionText) {
-                if (confirm('Remove this mention?')) {
+                if (await moonConfirm('Remove this mention?')) {
                     canvas.remove(e.target);
                     canvas.renderAll();
                 }
@@ -891,7 +891,7 @@ function addPic(input) {
     function closeStickerPanel() { document.getElementById('sticker-panel').style.bottom='-100%'; }
 
     function addText() { canvas.add(new fabric.IText('Tap here', { left: 50, top: 50, fontSize: 20, fill: activeColor })); }
-    function addLocation() { let loc = prompt("Location:"); if(loc) canvas.add(new fabric.IText('📍 ' + loc, { left: 50, top: 150, fontSize: 20 })); }
+    async function addLocation() { const loc = await moonPrompt("Enter location:", "", { placeholder: "City or place..." }); if(loc && loc.trim()) canvas.add(new fabric.IText('📍 ' + loc.trim(), { left: 50, top: 150, fontSize: 20 })); }
     function openMentionPanel() { document.getElementById('mention-panel').style.bottom = '0'; document.getElementById('mention-search').focus(); fetchMentionUsers(''); }
     function closeMentionPanel() { document.getElementById('mention-panel').style.bottom = '-100%'; }
     async function fetchMentionUsers(query) {

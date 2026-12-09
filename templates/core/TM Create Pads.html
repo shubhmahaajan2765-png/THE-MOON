@@ -173,8 +173,8 @@
             }
         }
 
-        function fullReset() {
-            if(confirm("Pura reset karein?")) {
+        async function fullReset() {
+            if (await moonConfirm("Reset everything on this pad?")) {
                 document.getElementById('padArea').innerText = "";
                 historyStack = [""];
                 document.getElementById('mainBody').style.background = "url('https://images.unsplash.com/photo-1465146344425-f00d5f5c8f07?w=1200')";
@@ -216,7 +216,7 @@
 			const txt = padArea.innerText.trim();
 			
 			if(!txt) {
-				alert("Kuch likhein Shubhangee! 🌙");
+				alert("Please write something before saving!");
 				return;
 			}
 

@@ -257,8 +257,8 @@
             textarea.focus();
         }
 
-        function cancelPost() {
-            if(confirm("Discard this post?")) {
+        async function cancelPost() {
+            if (await moonConfirm("Discard this post?")) {
                 localStorage.removeItem('tm_final_post');
                 window.location.href = '/tm_feed_area/';
             }

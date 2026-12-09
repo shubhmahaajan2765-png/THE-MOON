@@ -511,7 +511,7 @@
         }
 
         async function unhideHiddenChat() {
-            if (!confirm('Remove the hide and passcode from this chat?')) return;
+            if (!(await moonConfirm('Remove the hide and passcode from this chat?'))) return;
             const formData = new FormData();
             formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
             try {

@@ -1178,13 +1178,13 @@ function switchTab(type, element) {
     }
 
 async function openReport() {
-    const reason = prompt("Enter reason for report:");
-    if (!reason) return;
+    const reason = await moonPrompt("Enter reason for report:", "", { placeholder: "Describe the issue..." });
+    if (!reason || !reason.trim()) return;
     
     const res = await fetch('/submit_report/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
-        body: JSON.stringify({ 'receiver_id': '{{ user.user_id }}', 'reason': reason })
+        body: JSON.stringify({ 'receiver_id': '{{ user.user_id }}', 'reason': reason.trim() })
     });
     
     if ((await res.json()).status === 'success') {
@@ -1306,7 +1306,7 @@ async function openReport() {
 
     async function deleteMemory(event, memoryId) {
         event.stopPropagation();
-        if (!confirm('Delete this movement from Memories?')) return;
+        if (!(await moonConfirm('Delete this moment from Memories?'))) return;
 
         const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
         const response = await fetch(`/delete_memory/${encodeURIComponent(memoryId)}/`, {

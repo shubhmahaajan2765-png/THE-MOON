@@ -382,8 +382,8 @@
                 } catch (error) { alert(error.message); }
                 return;
             }
-            if (action === 'remove_member' && !confirm(`Remove @${userId} from this group?`)) return;
-            if (action === 'promote_admin' && !confirm(`Make @${userId} an admin?`)) return;
+            if (action === 'remove_member' && !(await moonConfirm(`Remove @${userId} from this group?`))) return;
+            if (action === 'promote_admin' && !(await moonConfirm(`Make @${userId} an admin?`))) return;
             try {
                 await postGroupAction(action, userId);
                 location.reload();

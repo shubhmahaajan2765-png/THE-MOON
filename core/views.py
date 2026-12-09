@@ -1361,9 +1361,9 @@ def add_comment_view(request):
             })
             
         except UserPost.DoesNotExist:
-            return JsonResponse({'status': 'error', 'message': 'Post nahi mili!'}, status=404)
+            return JsonResponse({'status': 'error', 'message': 'Post not found.'}, status=404)
         except UserProfile.DoesNotExist:
-            return JsonResponse({'status': 'error', 'message': 'User profile nahi mili!'}, status=404)
+            return JsonResponse({'status': 'error', 'message': 'User profile not found.'}, status=404)
         except Exception as e:
             print("ERROR IN ADD COMMENT:", str(e))
             return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
@@ -1439,9 +1439,9 @@ def share_post_direct(request):
             return JsonResponse({'status': 'success', 'share_count': share_count})
             
         except UserPost.DoesNotExist:
-            return JsonResponse({'status': 'error', 'message': 'Post nahi mili!'}, status=404)
+            return JsonResponse({'status': 'error', 'message': 'Post not found.'}, status=404)
         except UserProfile.DoesNotExist:
-            return JsonResponse({'status': 'error', 'message': 'User nahi mila!'}, status=404)
+            return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
         except Exception as e:
             print("ERROR IN SHARE:", str(e))
             return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
@@ -6142,7 +6142,7 @@ def post_answer(request):
     ans_text = (data.get('ans_text') or '').strip()
 
     if not q_id or not ans_text:
-        return JsonResponse({'status': 'error', 'message': 'Answer empty nahi hona chahiye.'}, status=400)
+        return JsonResponse({'status': 'error', 'message': 'Answer cannot be empty.'}, status=400)
 
     me = UserProfile.objects.filter(user_id=u_id).first()
     if not me:
@@ -6214,7 +6214,7 @@ def grade_answer(request):
         return JsonResponse({'status': 'error', 'message': 'Answer not found'}, status=404)
 
     if ans.question.author.user_id != u_id:
-        return JsonResponse({'status': 'error', 'message': 'Sirf question author hi grade kar sakta hai.'}, status=403)
+        return JsonResponse({'status': 'error', 'message': 'Only the question author can grade this answer.'}, status=403)
 
     ans.is_correct = is_correct
     ans.save()

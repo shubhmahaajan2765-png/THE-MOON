@@ -5235,4 +5235,43 @@ class WatchHeaderTests(SimpleTestCase):
             self.assertIn(b'data-can-like="true"', res.content)
 
 
+class MoonDialogMiddlewareTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_middleware_injects_animated_dialog_script_into_html_only(self):
+        from django.http import HttpResponse, JsonResponse
+        from django.contrib.staticfiles import finders
+        from .middleware import MoonDialogMiddleware
+
+        self.assertIsNotNone(finders.find('js/moon_dialogs.js'))
+
+        html_mw = MoonDialogMiddleware(lambda r: HttpResponse('<html><head><title>Test</title></head><body>Hi</body></html>', content_type='text/html'))
+        html_res = html_mw(self.factory.get('/'))
+        self.assertEqual(html_res.status_code, 200)
+        self.assertIn(b'js/moon_dialogs.js', html_res.content)
+        self.assertEqual(html_res.content.count(b'moon_dialogs.js'), 1)
+
+        # Calling again on already-injected HTML does not duplicate the script
+        res_twice = MoonDialogMiddleware(lambda r: html_res)(self.factory.get('/'))
+        self.assertEqual(res_twice.content.count(b'moon_dialogs.js'), 1)
+
+        json_mw = MoonDialogMiddleware(lambda r: JsonResponse({'status': 'ok'}))
+        json_res = json_mw(self.factory.get('/api/'))
+        self.assertNotIn(b'moon_dialogs.js', json_res.content)
+
+    def test_moon_dialogs_script_defines_animated_english_overrides(self):
+        import pathlib
+        js_path = pathlib.Path(settings.BASE_DIR) / 'static' / 'js' / 'moon_dialogs.js'
+        content = js_path.read_text(encoding='utf-8')
+        self.assertIn('moonDlgPopIn', content)
+        self.assertIn('moonDlgSpin', content)
+        self.assertIn('window.alert =', content)
+        self.assertIn('window.moonConfirm =', content)
+        self.assertIn('window.moonPrompt =', content)
+        self.assertIn("'Confirm Action'", content)
+        self.assertIn("'Cancel'", content)
+
+
+
 

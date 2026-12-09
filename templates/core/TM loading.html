@@ -824,7 +824,7 @@
                     error: function(xhr, status, error) {
                         const errorResponse = xhr.responseJSON;
                         console.error("Registration Failed:", errorResponse || xhr.responseText);
-                        alert("❌ Registration Failed. Server error or Invalid data. Check console for details. Make sure your Django and MongoDB setup is correct.");
+                        alert("Registration failed due to invalid data or a server error. Please check your details and try again.");
                     }
                 });
             }

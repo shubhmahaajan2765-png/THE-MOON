@@ -346,8 +346,8 @@ function removeOne(event, index) {
 }
 
 // 🧹 CLEAR ALL
-function clearAllHistory() {
-    if(confirm("Clear your search history?")) {
+async function clearAllHistory() {
+    if (await moonConfirm("Clear your search history?")) {
         localStorage.removeItem(STORAGE_KEY);
         loadHistory();
     }
