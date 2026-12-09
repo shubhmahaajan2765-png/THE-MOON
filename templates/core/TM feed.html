@@ -973,6 +973,8 @@
 				<i class="fa-solid fa-paper-plane"></i>
 			</button>
 		</div>
+		<div id="voiceLiveStatus" style="margin-top:12px;font-size:13px;color:#5FBDFF;display:none;text-align:center;"></div>
+		<a id="voiceJoinRoomLink" href="#" style="display:none;margin-top:10px;padding:8px 16px;border-radius:999px;background:linear-gradient(135deg,#FF1493,#FF69B4);color:#fff;font-size:13px;font-weight:700;text-decoration:none;">Open Joined Voice Room</a>
 	</div>
 
       <!-- Footer -->
@@ -1046,11 +1048,79 @@ function toggleSavePost(postId) {
 	let voiceRecorder, voiceStream, voiceChunks = [], voiceTimer, voiceSecs = 0;
 	let voiceRecording = false;
 	let nativeVoiceRecording = false;
+	let activeVoiceRecordingId = '';
+	let voiceHeartbeatTimer = null;
 
 	const voiceModal = document.getElementById('voiceRecordModal');
 	const recordStopBtn = document.getElementById('recordStopBtn');
 	const recordSendBtn = document.getElementById('recordSendBtn');
 	const recordTimerDisplay = document.getElementById('recordTimer');
+	const voiceLiveStatus = document.getElementById('voiceLiveStatus');
+	const voiceJoinRoomLink = document.getElementById('voiceJoinRoomLink');
+
+	function getFeedCsrfToken() {
+		const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+		return (m ? decodeURIComponent(m[1]) : '') || '{{ csrf_token }}';
+	}
+
+	async function notifyVoiceRecordingStart() {
+		clearInterval(voiceHeartbeatTimer);
+		if (voiceLiveStatus) {
+			voiceLiveStatus.style.display = 'block';
+			voiceLiveStatus.textContent = 'Recording active in Public Join Radio Session';
+		}
+		if (voiceJoinRoomLink) {
+			voiceJoinRoomLink.style.display = 'none';
+		}
+		try {
+			const res = await fetch('/voice_recording_status/', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getFeedCsrfToken() },
+				body: JSON.stringify({ action: 'start' })
+			});
+			const data = await res.json();
+			if (res.ok && data.status === 'success' && data.recording_id) {
+				activeVoiceRecordingId = data.recording_id;
+				if (voiceLiveStatus && data.is_public === false) {
+					voiceLiveStatus.textContent = 'Recording voice (Private account)';
+				}
+			}
+		} catch (e) {}
+		voiceHeartbeatTimer = setInterval(async () => {
+			if (!voiceRecording || !activeVoiceRecordingId) return;
+			try {
+				const res = await fetch('/voice_recording_status/', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getFeedCsrfToken() },
+					body: JSON.stringify({ action: 'heartbeat', recording_id: activeVoiceRecordingId })
+				});
+				const data = await res.json();
+				if (res.ok && data.joined_room_id && voiceJoinRoomLink) {
+					voiceJoinRoomLink.href = '/radio/?room=' + encodeURIComponent(data.joined_room_id);
+					voiceJoinRoomLink.textContent = (data.latest_joiner ? '@' + data.latest_joiner + ' joined! ' : '') + 'Open Live Session';
+					voiceJoinRoomLink.style.display = 'inline-block';
+				}
+			} catch (e) {}
+		}, 4000);
+	}
+
+	function notifyVoiceRecordingStop() {
+		clearInterval(voiceHeartbeatTimer);
+		voiceHeartbeatTimer = null;
+		const recId = activeVoiceRecordingId;
+		try {
+			fetch('/voice_recording_status/', {
+				method: 'POST',
+				keepalive: true,
+				headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getFeedCsrfToken() },
+				body: JSON.stringify({ action: 'stop', recording_id: recId })
+			}).catch(() => {});
+		} catch (e) {}
+	}
+
+	window.addEventListener('pagehide', () => {
+		if (voiceRecording) notifyVoiceRecordingStop();
+	});
 
 	// ?? OPEN VOICE RECORDING MODAL
 	function openVoiceRecordingModal() {
@@ -1059,12 +1129,15 @@ function toggleSavePost(postId) {
 		voiceRecorder = null;
 		voiceChunks = [];
 		voiceSecs = 0;
+		activeVoiceRecordingId = '';
 		window.feedVoiceBlob = null;
 		window.feedVoiceFilename = null;
 		recordTimerDisplay.innerText = '00:00';
 		recordSendBtn.classList.remove('show');
 		recordStopBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
 		recordStopBtn.style.background = '';
+		if (voiceLiveStatus) voiceLiveStatus.style.display = 'none';
+		if (voiceJoinRoomLink) voiceJoinRoomLink.style.display = 'none';
 	}
 
 	async function toggleFeedVoiceRecording() {
@@ -1114,6 +1187,7 @@ function toggleSavePost(postId) {
 			voiceRecorder.start();
 			recordStopBtn.disabled = false;
 			voiceRecording = true;
+			notifyVoiceRecordingStart();
 			recordStopBtn.style.background = '#222';
 			recordStopBtn.style.boxShadow = '0 0 30px rgba(255, 76, 76, 0.8)';
 			recordStopBtn.innerHTML = '<i class="fa-solid fa-stop"></i>';
@@ -1142,6 +1216,7 @@ function toggleSavePost(postId) {
 			voiceRecording = false;
 			nativeVoiceRecording = false;
 			clearInterval(voiceTimer);
+			notifyVoiceRecordingStop();
 			recordStopBtn.disabled = true;
 			recordStopBtn.style.background = '#ff4c4c';
 			recordStopBtn.style.boxShadow = '0 0 30px rgba(255, 76, 76, 0.6)';
@@ -1153,6 +1228,7 @@ function toggleSavePost(postId) {
 		if (voiceRecorder && voiceRecorder.state !== "inactive") {
 			voiceRecording = false;
 			clearInterval(voiceTimer);
+			notifyVoiceRecordingStop();
 			recordStopBtn.style.background = '#ff4c4c';
 			recordStopBtn.style.boxShadow = '0 0 30px rgba(255, 76, 76, 0.6)';
 			recordStopBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
@@ -1163,6 +1239,7 @@ function toggleSavePost(postId) {
 	window.onNativeVoiceStarted = () => {
 		nativeVoiceRecording = true;
 		voiceRecording = true;
+		notifyVoiceRecordingStart();
 		recordStopBtn.disabled = false;
 		recordStopBtn.style.background = '#222';
 		recordStopBtn.style.boxShadow = '0 0 30px rgba(255, 76, 76, 0.8)';
@@ -1194,6 +1271,7 @@ function toggleSavePost(postId) {
 		nativeVoiceRecording = false;
 		voiceRecording = false;
 		clearInterval(voiceTimer);
+		notifyVoiceRecordingStop();
 		recordStopBtn.disabled = false;
 		recordStopBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
 		recordStopBtn.style.background = '';
@@ -1215,6 +1293,10 @@ function toggleSavePost(postId) {
 		const formData = new FormData();
 		formData.append('audio', window.feedVoiceBlob, window.feedVoiceFilename || `voice.${extension}`);
 		formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+		formData.append('duration', String(voiceSecs || 0));
+		if (activeVoiceRecordingId) {
+			formData.append('recording_id', activeVoiceRecordingId);
+		}
 
 		const getCookie = (name) => {
 			let cookieValue = null;
@@ -1263,10 +1345,15 @@ function toggleSavePost(postId) {
 	function closeVoiceModal() {
 		if (voiceRecording) {
 			stopVoiceRecording();
+		} else {
+			notifyVoiceRecordingStop();
 		}
+		activeVoiceRecordingId = '';
 		voiceModal.classList.remove('active');
 		recordSendBtn.classList.remove('show');
 		recordTimerDisplay.innerText = '00:00';
+		if (voiceLiveStatus) voiceLiveStatus.style.display = 'none';
+		if (voiceJoinRoomLink) voiceJoinRoomLink.style.display = 'none';
 	}
 
 	let micPressTimer;

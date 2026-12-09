@@ -612,3 +612,29 @@ class LiveRadioSegment(MongoModel):
     message_text = models.CharField(max_length=500, blank=True, default='')
     duration_seconds = models.FloatField(default=0.0)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ActiveVoiceRecording(MongoModel):
+    STATUS_RECORDING = 'recording'
+    STATUS_STOPPED = 'stopped'
+    STATUS_FINISHED = 'finished'
+
+    user = models.ForeignKey(
+        UserProfile,
+        related_name='active_voice_recordings',
+        on_delete=models.CASCADE,
+    )
+    room = models.ForeignKey(
+        LiveRadioRoom,
+        related_name='source_voice_recordings',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
+    title = models.CharField(max_length=120, blank=True, default='')
+    status = models.CharField(max_length=20, default=STATUS_RECORDING)
+    started_at = models.DateTimeField(default=timezone.now)
+    last_ping_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f'VoiceRec(@{self.user.user_id}, {self.status})'

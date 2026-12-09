@@ -23,7 +23,7 @@ from django.db import models
 from django.http import Http404, HttpResponseNotAllowed, JsonResponse, FileResponse
 from django.db.models import Q
 from django.contrib.auth.hashers import check_password, make_password
-from .models import BlockList, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LoginApprovalRequest, MarketOrderUpdate, PasswordChangeHistory, PostLike, PostStar, PostView, Report,MarketOrder,Product,Message, PostComment, PostShare, QA_Answer, QA_Session, Report, SavedChatMessage, SavedPost, SearchHistory, follower_following, UserPost,UserProfile,Notification,Story,StoryComment,StoryView,VoiceNote, MemoryFolder, StoryMemory, ProfileCard
+from .models import ActiveVoiceRecording, BlockList, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LoginApprovalRequest, MarketOrderUpdate, PasswordChangeHistory, PostLike, PostStar, PostView, Report,MarketOrder,Product,Message, PostComment, PostShare, QA_Answer, QA_Session, Report, SavedChatMessage, SavedPost, SearchHistory, follower_following, UserPost,UserProfile,Notification,Story,StoryComment,StoryView,VoiceNote, MemoryFolder, StoryMemory, ProfileCard
 from django.contrib import messages
 import re
 import os
@@ -4010,7 +4010,213 @@ def watch_view(request):
     return response
 
 def join_radio_session(request):
-    return render(request, 'core/TM join radio session.html')
+    user_id = request.session.get('user_id')
+    if not user_id:
+        return redirect('tm_enters')
+    me = UserProfile.objects.filter(user_id=user_id).first()
+    if not me:
+        return redirect('tm_enters')
+
+    payload = _build_join_radio_session_payload(me)
+    response = render(request, 'core/TM join radio session.html', {
+        'user': me,
+        'me_avatar': _avatar_url_for_profile(me),
+        'is_private_account': bool(getattr(me, 'is_private', False)),
+        'voice_recordings': payload['voice_recordings'],
+        'live_rooms': payload['live_rooms'],
+        'voice_recordings_json': json.dumps(payload['voice_recordings']),
+        'live_rooms_json': json.dumps(payload['live_rooms']),
+    })
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+def join_radio_session_feed_api(request):
+    user_id = request.session.get('user_id')
+    if not user_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+    me = UserProfile.objects.filter(user_id=user_id).first()
+    if not me:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+    return JsonResponse({'status': 'success', **_build_join_radio_session_payload(me)})
+
+
+@require_POST
+def voice_recording_status_api(request):
+    user_id = request.session.get('user_id')
+    if not user_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+    me = UserProfile.objects.filter(user_id=user_id).first()
+    if not me:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+    payload = {}
+    if request.content_type and 'application/json' in request.content_type:
+        try:
+            payload = json.loads(request.body.decode('utf-8') or '{}')
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({'status': 'error', 'message': 'Invalid payload.'}, status=400)
+    else:
+        payload = request.POST
+
+    action = str(payload.get('action') or 'heartbeat').strip().lower()
+    recording_id = str(payload.get('recording_id') or '').strip()
+    title = str(payload.get('title') or '').strip()
+    now = timezone.now()
+
+    if action == 'start':
+        for old in ActiveVoiceRecording.objects.filter(user=me, status=ActiveVoiceRecording.STATUS_RECORDING):
+            old.status = ActiveVoiceRecording.STATUS_STOPPED
+            old.save(update_fields=['status'])
+        rec = ActiveVoiceRecording.objects.create(
+            user=me,
+            title=title[:120] or f"@{me.user_id}'s Voice Recording",
+            status=ActiveVoiceRecording.STATUS_RECORDING,
+            started_at=now,
+            last_ping_at=now,
+        )
+        return JsonResponse({
+            'status': 'success',
+            'recording_id': str(rec.id),
+            'is_public': not bool(getattr(me, 'is_private', False)),
+        })
+
+    if action == 'stop':
+        for active in ActiveVoiceRecording.objects.filter(user=me, status=ActiveVoiceRecording.STATUS_RECORDING):
+            active.status = ActiveVoiceRecording.STATUS_STOPPED
+            active.last_ping_at = now
+            active.save(update_fields=['status', 'last_ping_at'])
+        return JsonResponse({'status': 'success', 'recording_id': ''})
+
+    # Default: heartbeat
+    rec = None
+    if recording_id:
+        try:
+            rec = ActiveVoiceRecording.objects.filter(
+                pk=ObjectId(recording_id),
+                user=me,
+                status=ActiveVoiceRecording.STATUS_RECORDING,
+            ).select_related('room').first()
+        except (InvalidId, TypeError, ValueError):
+            rec = None
+    if rec is None:
+        rec = ActiveVoiceRecording.objects.filter(
+            user=me,
+            status=ActiveVoiceRecording.STATUS_RECORDING,
+        ).select_related('room').order_by('-started_at').first()
+
+    if rec is None:
+        return JsonResponse({'status': 'success', 'recording_id': '', 'joined_room_id': '', 'joiner_count': 0})
+
+    rec.last_ping_at = now
+    rec.save(update_fields=['last_ping_at'])
+
+    joined_room_id = ''
+    joiner_count = 0
+    latest_joiner = ''
+    if rec.room and rec.room.status == LiveRadioRoom.STATUS_LIVE:
+        joined_room_id = str(rec.room.id)
+        others = [
+            p for p in LiveRadioParticipant.objects.filter(
+                room=rec.room,
+                state=LiveRadioParticipant.STATE_JOINED,
+            ).select_related('user').order_by('-joined_at')
+            if p.user.user_id != me.user_id
+        ]
+        joiner_count = len(others)
+        if others:
+            latest_joiner = others[0].user.user_id
+
+    return JsonResponse({
+        'status': 'success',
+        'recording_id': str(rec.id),
+        'joined_room_id': joined_room_id,
+        'joiner_count': joiner_count,
+        'latest_joiner': latest_joiner,
+    })
+
+
+@require_POST
+def join_voice_recording_api(request, rec_id):
+    user_id = request.session.get('user_id')
+    if not user_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+    me = UserProfile.objects.filter(user_id=user_id).first()
+    if not me:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+    try:
+        rec_oid = ObjectId(str(rec_id))
+    except (InvalidId, TypeError, ValueError) as error:
+        raise Http404('Voice recording session not found.') from error
+
+    rec = get_object_or_404(
+        ActiveVoiceRecording.objects.select_related('user', 'room'),
+        pk=rec_oid,
+    )
+    if getattr(rec.user, 'is_private', False) and rec.user.user_id != me.user_id:
+        return JsonResponse({'status': 'error', 'message': 'This account is private.'}, status=403)
+    if not _can_join_public_radio_or_voice(me, rec.user, rec.room):
+        return JsonResponse({'status': 'blocked', 'blocked': True, 'message': 'You cannot join this voice recording.'}, status=403)
+
+    room = rec.room
+    if room is None or room.status != LiveRadioRoom.STATUS_LIVE:
+        if rec.status != ActiveVoiceRecording.STATUS_RECORDING:
+            return JsonResponse({'status': 'error', 'message': 'This voice recording has already finished.'}, status=400)
+        room = LiveRadioRoom.objects.create(
+            host=rec.user,
+            title=(rec.title or f"@{rec.user.user_id}'s Voice Session")[:120],
+            description='Joined from active public voice recording',
+            status=LiveRadioRoom.STATUS_LIVE,
+            blocked_user_ids=[],
+        )
+        LiveRadioParticipant.objects.create(
+            room=room,
+            user=rec.user,
+            state=LiveRadioParticipant.STATE_JOINED,
+        )
+        LiveRadioSegment.objects.create(
+            room=room,
+            speaker=rec.user,
+            seq=1,
+            segment_type=LiveRadioSegment.TYPE_SYSTEM,
+            message_text=f"@{rec.user.user_id}'s public voice session opened for participants.",
+        )
+        rec.room = room
+        rec.save(update_fields=['room'])
+
+    participant = LiveRadioParticipant.objects.filter(room=room, user=me).first()
+    was_joined = participant is not None and participant.state == LiveRadioParticipant.STATE_JOINED
+    if participant is None:
+        LiveRadioParticipant.objects.create(
+            room=room,
+            user=me,
+            state=LiveRadioParticipant.STATE_JOINED,
+            last_seen_at=timezone.now(),
+        )
+    else:
+        participant.state = LiveRadioParticipant.STATE_JOINED
+        participant.last_seen_at = timezone.now()
+        participant.save(update_fields=['state', 'last_seen_at'])
+
+    if not was_joined and me.user_id != room.host.user_id:
+        last_seg = LiveRadioSegment.objects.filter(room=room).order_by('-seq').first()
+        next_seq = (last_seg.seq + 1) if last_seg else 1
+        LiveRadioSegment.objects.create(
+            room=room,
+            speaker=me,
+            seq=next_seq,
+            segment_type=LiveRadioSegment.TYPE_SYSTEM,
+            message_text=f'@{me.user_id} joined the live voice session.',
+        )
+
+    return JsonResponse({
+        'status': 'success',
+        'room_id': str(room.id),
+        'redirect_url': f'/radio/?room={room.id}',
+    })
+
+
 def speeker_view(request):
     return render(request, 'core/TM voice.html')
 def save_voice_note(request):
@@ -4025,7 +4231,9 @@ def save_voice_note(request):
     if not audio_data:
         return JsonResponse({'status': 'error', 'message': 'Audio recording is missing.'}, status=400)
 
-    if not audio_data.content_type or not audio_data.content_type.startswith('audio/'):
+    ext = os.path.splitext(audio_data.name or '')[1].lower()
+    ctype = (getattr(audio_data, 'content_type', '') or '').lower()
+    if not ctype.startswith('audio/') and ext not in {'.m4a', '.webm', '.ogg', '.mp3', '.wav', '.aac'}:
         return JsonResponse({'status': 'error', 'message': 'Unsupported audio file.'}, status=400)
 
     user_profile = UserProfile.objects.filter(user_id=user_id).first()
@@ -4036,9 +4244,49 @@ def save_voice_note(request):
         user=user_profile,
         audio_file=audio_data,
     )
+
+    recording_id = (request.POST.get('recording_id') or '').strip()
+    active_rec = None
+    if recording_id:
+        try:
+            active_rec = ActiveVoiceRecording.objects.filter(
+                pk=ObjectId(recording_id),
+                user=user_profile,
+            ).select_related('room').first()
+        except (InvalidId, TypeError, ValueError):
+            active_rec = None
+    if active_rec is None:
+        active_rec = ActiveVoiceRecording.objects.filter(
+            user=user_profile,
+            status=ActiveVoiceRecording.STATUS_RECORDING,
+        ).select_related('room').order_by('-started_at').first()
+
+    linked_room_id = ''
+    if active_rec is not None:
+        active_rec.status = ActiveVoiceRecording.STATUS_FINISHED
+        active_rec.last_ping_at = timezone.now()
+        active_rec.save(update_fields=['status', 'last_ping_at'])
+        if active_rec.room and active_rec.room.status == LiveRadioRoom.STATUS_LIVE:
+            linked_room_id = str(active_rec.room.id)
+            last_seg = LiveRadioSegment.objects.filter(room=active_rec.room).order_by('-seq').first()
+            next_seq = (last_seg.seq + 1) if last_seg else 1
+            try:
+                dur = float(request.POST.get('duration', 0) or 0)
+            except ValueError:
+                dur = 0.0
+            LiveRadioSegment.objects.create(
+                room=active_rec.room,
+                speaker=user_profile,
+                seq=next_seq,
+                segment_type=LiveRadioSegment.TYPE_AUDIO,
+                audio_file=voice_note.audio_file.name,
+                duration_seconds=max(0.0, dur),
+            )
+
     return JsonResponse({
         'status': 'success',
         'voice_id': str(voice_note.id),
+        'room_id': linked_room_id,
     })
 
 def voice_search_view(request):
@@ -4148,12 +4396,87 @@ def _serialize_radio_segment(segment):
     }
 
 
+def _can_join_public_radio_or_voice(viewer, owner, room=None):
+    if not viewer or not owner:
+        return False
+    if viewer.user_id == owner.user_id:
+        return True
+    if room is not None:
+        if _user_is_radio_blocked(room, viewer):
+            return False
+    elif (
+        owner.blocked_users.filter(pk=viewer.pk).exists()
+        or viewer.blocked_users.filter(pk=owner.pk).exists()
+        or BlockList.objects.filter(blocker=owner, blocked=viewer).exists()
+        or BlockList.objects.filter(blocker=viewer, blocked=owner).exists()
+    ):
+        return False
+    if not getattr(owner, 'is_private', False):
+        return getattr(owner, 'who_can_radio', 'all_over') != 'no_one'
+    return _can_access_owner_setting(viewer, owner, 'who_can_radio')
+
+
+def _build_join_radio_session_payload(viewer):
+    now = timezone.now()
+    cutoff = now - timedelta(seconds=45)
+    voice_recordings = []
+    seen_rec_users = set()
+    active_recs = ActiveVoiceRecording.objects.filter(
+        status=ActiveVoiceRecording.STATUS_RECORDING,
+        last_ping_at__gte=cutoff,
+    ).select_related('user', 'room').order_by('-started_at')
+
+    for rec in active_recs:
+        owner = rec.user
+        if not owner or owner.user_id in seen_rec_users:
+            continue
+        if getattr(owner, 'is_private', False):
+            continue
+        if not _can_join_public_radio_or_voice(viewer, owner, rec.room):
+            continue
+        seen_rec_users.add(owner.user_id)
+        room_id = ''
+        joiner_count = 0
+        if rec.room and rec.room.status == LiveRadioRoom.STATUS_LIVE:
+            room_id = str(rec.room.id)
+            joiner_count = LiveRadioParticipant.objects.filter(
+                room=rec.room,
+                state=LiveRadioParticipant.STATE_JOINED,
+            ).count()
+        started = rec.started_at or now
+        elapsed = max(1, int((now - started).total_seconds()))
+        voice_recordings.append({
+            'id': str(rec.id),
+            'user_id': owner.user_id,
+            'full_name': f'{owner.first_name} {owner.last_name}'.strip() or owner.user_id,
+            'avatar': _avatar_url_for_profile(owner),
+            'title': rec.title or f"@{owner.user_id}'s Voice Recording",
+            'elapsed_seconds': elapsed,
+            'room_id': room_id,
+            'joiner_count': joiner_count,
+            'is_mine': bool(viewer and viewer.user_id == owner.user_id),
+        })
+
+    live_rooms = []
+    for room in LiveRadioRoom.objects.filter(status=LiveRadioRoom.STATUS_LIVE).select_related('host').order_by('-created_at'):
+        if getattr(room.host, 'is_private', False):
+            continue
+        if not _can_join_public_radio_or_voice(viewer, room.host, room):
+            continue
+        live_rooms.append(_serialize_radio_room(room, viewer))
+
+    return {
+        'voice_recordings': voice_recordings,
+        'live_rooms': live_rooms,
+    }
+
+
 def _build_live_lobby_payload(viewer):
     live_rooms = []
     for room in LiveRadioRoom.objects.filter(status=LiveRadioRoom.STATUS_LIVE).select_related('host').order_by('-created_at'):
         if _user_is_radio_blocked(room, viewer):
             continue
-        if not _can_access_owner_setting(viewer, room.host, 'who_can_radio'):
+        if not _can_join_public_radio_or_voice(viewer, room.host, room):
             continue
         live_rooms.append(_serialize_radio_room(room, viewer))
 
@@ -4237,7 +4560,7 @@ def radio_view(request):
             candidate = _get_radio_room_or_404(requested_room_id)
             if _user_is_radio_blocked(candidate, me):
                 blocked_notice = f'You were removed and blocked from this live radio by @{candidate.host.user_id}.'
-            elif candidate.status == LiveRadioRoom.STATUS_LIVE and _can_access_owner_setting(me, candidate.host, 'who_can_radio'):
+            elif candidate.status == LiveRadioRoom.STATUS_LIVE and _can_join_public_radio_or_voice(me, candidate.host, candidate):
                 initial_room = _serialize_radio_room(candidate, me)
             elif candidate.status == LiveRadioRoom.STATUS_ENDED and candidate.host.user_id == me.user_id:
                 initial_room = _serialize_radio_room(candidate, me)
@@ -4333,7 +4656,7 @@ def join_live_radio_api(request, room_id):
             'blocked': True,
             'message': f'You were blocked from this live radio by @{room.host.user_id}.',
         }, status=403)
-    if not _can_access_owner_setting(me, room.host, 'who_can_radio'):
+    if not _can_join_public_radio_or_voice(me, room.host, room):
         return JsonResponse({'status': 'error', 'message': 'You cannot join this radio room.'}, status=403)
 
     participant = LiveRadioParticipant.objects.filter(room=room, user=me).first()
@@ -4401,7 +4724,7 @@ def live_radio_state_api(request, room_id):
             'blocked': True,
             'message': f'You were removed and blocked from this live radio by @{room.host.user_id}.',
         }, status=403)
-    if not _can_access_owner_setting(me, room.host, 'who_can_radio'):
+    if not _can_join_public_radio_or_voice(me, room.host, room):
         return JsonResponse({'status': 'error', 'message': 'You cannot access this radio room.'}, status=403)
 
     if room.status == LiveRadioRoom.STATUS_LIVE:
@@ -4461,7 +4784,7 @@ def speak_live_radio_api(request, room_id):
             'blocked': True,
             'message': f'You are blocked from speaking in this live radio by @{room.host.user_id}.',
         }, status=403)
-    if not _can_access_owner_setting(me, room.host, 'who_can_radio'):
+    if not _can_join_public_radio_or_voice(me, room.host, room):
         return JsonResponse({'status': 'error', 'message': 'You cannot participate in this radio room.'}, status=403)
 
     participant = LiveRadioParticipant.objects.filter(room=room, user=me).first()

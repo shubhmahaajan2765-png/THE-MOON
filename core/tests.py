@@ -13,7 +13,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import BlockList, DPHistory, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LoginApprovalRequest, MarketOrder, MarketOrderUpdate, MemoryFolder, Message, Notification, PasswordChangeHistory, PostComment, PostLike, PostShare, PostStar, PostView, Product, ProfileCard, Report, SavedChatMessage, SavedPost, SearchHistory, Story, StoryMemory, StoryView, UserPost, UserProfile, VoiceNote, follower_following
+from .models import ActiveVoiceRecording, BlockList, DPHistory, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LoginApprovalRequest, MarketOrder, MarketOrderUpdate, MemoryFolder, Message, Notification, PasswordChangeHistory, PostComment, PostLike, PostShare, PostStar, PostView, Product, ProfileCard, Report, SavedChatMessage, SavedPost, SearchHistory, Story, StoryMemory, StoryView, UserPost, UserProfile, VoiceNote, follower_following
 from .storage import MongoGridFSStorage, serve_media
 from .views import (
     add_comment_view,
@@ -120,6 +120,10 @@ from .views import (
     finish_live_radio_api,
     post_live_radio_api,
     delete_posted_radio_api,
+    join_radio_session,
+    join_radio_session_feed_api,
+    voice_recording_status_api,
+    join_voice_recording_api,
 )
 
 
@@ -4659,6 +4663,7 @@ class LiveRadioTests(SimpleTestCase):
             first_name='Host',
             last_name='Moon',
             profile_picture=None,
+            is_private=False,
             who_can_radio='all_over',
             blocked_users=_MemRadioQS([]),
         )
@@ -4668,6 +4673,7 @@ class LiveRadioTests(SimpleTestCase):
             first_name='Guest',
             last_name='Star',
             profile_picture=None,
+            is_private=False,
             who_can_radio='all_over',
             blocked_users=_MemRadioQS([]),
         )
@@ -4921,4 +4927,257 @@ class LiveRadioTests(SimpleTestCase):
             host_del_req.session = _FakeSession({'user_id': 'host_moon'})
             self.assertEqual(delete_posted_radio_api(host_del_req, room_id).status_code, 200)
             self.assertEqual(len(self.rooms_store), 0)
+
+
+class JoinRadioSessionTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.public_host = SimpleNamespace(
+            pk=10,
+            user_id='public_speaker',
+            first_name='Public',
+            last_name='Speaker',
+            profile_picture=None,
+            is_private=False,
+            who_can_radio='trackers',
+            blocked_users=_MemRadioQS([]),
+            save=Mock(),
+        )
+        self.private_host = SimpleNamespace(
+            pk=11,
+            user_id='private_user',
+            first_name='Private',
+            last_name='User',
+            profile_picture=None,
+            is_private=True,
+            who_can_radio='all_over',
+            blocked_users=_MemRadioQS([]),
+            save=Mock(),
+        )
+        self.stranger_viewer = SimpleNamespace(
+            pk=12,
+            user_id='stranger_moon',
+            first_name='Stranger',
+            last_name='Moon',
+            profile_picture=None,
+            is_private=False,
+            who_can_radio='all_over',
+            blocked_users=_MemRadioQS([]),
+            save=Mock(),
+        )
+        self.users_store = [self.public_host, self.private_host, self.stranger_viewer]
+        self.recs_store = []
+        self.rooms_store = []
+        self.parts_store = []
+        self.segs_store = []
+        self.voice_notes_store = []
+
+        self.users_mgr = _MemRadioManager(self.users_store, lambda oid: {'pk': str(oid)}, UserProfile)
+        self.recs_mgr = _MemRadioManager(
+            self.recs_store,
+            lambda oid: {
+                '_id': oid,
+                'id': oid,
+                'pk': oid,
+                'user': self.public_host,
+                'room': None,
+                'title': 'Public Voice',
+                'status': ActiveVoiceRecording.STATUS_RECORDING,
+                'started_at': timezone.now(),
+                'last_ping_at': timezone.now(),
+            },
+            ActiveVoiceRecording,
+        )
+        self.rooms_mgr = _MemRadioManager(
+            self.rooms_store,
+            lambda oid: {
+                '_id': oid,
+                'id': oid,
+                'pk': oid,
+                'title': 'Live Radio',
+                'description': '',
+                'host': self.public_host,
+                'status': LiveRadioRoom.STATUS_LIVE,
+                'blocked_user_ids': [],
+                'created_at': timezone.now(),
+                'ended_at': None,
+                'posted_at': None,
+            },
+            LiveRadioRoom,
+        )
+        self.parts_mgr = _MemRadioManager(
+            self.parts_store,
+            lambda oid: {
+                '_id': oid,
+                'id': oid,
+                'pk': oid,
+                'room': None,
+                'user': None,
+                'state': LiveRadioParticipant.STATE_JOINED,
+                'joined_at': timezone.now(),
+                'last_seen_at': timezone.now(),
+            },
+            LiveRadioParticipant,
+        )
+        self.segs_mgr = _MemRadioManager(
+            self.segs_store,
+            lambda oid: {
+                '_id': oid,
+                'id': oid,
+                'pk': oid,
+                'room': None,
+                'seq': len(self.segs_store) + 1,
+                'speaker': None,
+                'segment_type': LiveRadioSegment.TYPE_SYSTEM,
+                'audio_file': None,
+                'message_text': '',
+                'duration_seconds': 0.0,
+                'created_at': timezone.now(),
+            },
+            LiveRadioSegment,
+        )
+        self.voice_notes_mgr = _MemRadioManager(
+            self.voice_notes_store,
+            lambda oid: {
+                '_id': oid,
+                'id': oid,
+                'pk': oid,
+                'user': self.public_host,
+                'audio_file': None,
+                'created_at': timezone.now(),
+            },
+            VoiceNote,
+        )
+
+    def _patches(self):
+        return (
+            patch('core.views.UserProfile.objects', self.users_mgr),
+            patch('core.views.ActiveVoiceRecording.objects', self.recs_mgr),
+            patch('core.views.LiveRadioRoom.objects', self.rooms_mgr),
+            patch('core.views.LiveRadioParticipant.objects', self.parts_mgr),
+            patch('core.views.LiveRadioSegment.objects', self.segs_mgr),
+            patch('core.views.VoiceNote.objects', self.voice_notes_mgr),
+            patch('core.views.BlockList.objects', _MemRadioManager([], lambda oid: {})),
+            patch('core.views.follower_following.objects', _MemRadioManager([], lambda oid: {})),
+            patch('core.views.get_object_or_404', side_effect=LiveRadioTests._fake_get_object_or_404),
+        )
+
+    def test_unauthenticated_join_radio_session_redirects_and_api_returns_401(self):
+        req = self.factory.get('/join_radio_session/')
+        req.session = _FakeSession({})
+        self.assertEqual(join_radio_session(req).status_code, 302)
+
+        feed_req = self.factory.get('/join_radio_session/feed/')
+        feed_req.session = _FakeSession({})
+        self.assertEqual(join_radio_session_feed_api(feed_req).status_code, 401)
+
+    def test_public_active_voice_and_live_radio_visible_and_joinable_without_tracking(self):
+        p1, p2, p3, p4, p5, p6, p7, p8, p9 = self._patches()
+        with p1, p2, p3, p4, p5, p6, p7, p8, p9:
+            # 1. Private user & public host both start active voice recordings
+            priv_rec_req = self.factory.post(
+                '/voice_recording_status/',
+                data=json.dumps({'action': 'start', 'title': 'Secret Recording'}),
+                content_type='application/json',
+            )
+            priv_rec_req.session = _FakeSession({'user_id': 'private_user'})
+            priv_res = voice_recording_status_api(priv_rec_req)
+            self.assertEqual(priv_res.status_code, 200)
+            priv_rec_id = json.loads(priv_res.content)['recording_id']
+
+            pub_rec_req = self.factory.post(
+                '/voice_recording_status/',
+                data=json.dumps({'action': 'start', 'title': 'Open Public Jam'}),
+                content_type='application/json',
+            )
+            pub_rec_req.session = _FakeSession({'user_id': 'public_speaker'})
+            pub_res = voice_recording_status_api(pub_rec_req)
+            self.assertEqual(pub_res.status_code, 200)
+            pub_rec_id = json.loads(pub_res.content)['recording_id']
+
+            # Private & public users both start live radios
+            priv_radio_req = self.factory.post(
+                '/radio/start/',
+                data=json.dumps({'title': 'Private Radio Show'}),
+                content_type='application/json',
+            )
+            priv_radio_req.session = _FakeSession({'user_id': 'private_user'})
+            self.assertEqual(start_live_radio_api(priv_radio_req).status_code, 200)
+
+            pub_radio_req = self.factory.post(
+                '/radio/start/',
+                data=json.dumps({'title': 'Public Late Night FM'}),
+                content_type='application/json',
+            )
+            pub_radio_req.session = _FakeSession({'user_id': 'public_speaker'})
+            pub_radio_res = start_live_radio_api(pub_radio_req)
+            self.assertEqual(pub_radio_res.status_code, 200)
+            pub_room_id = json.loads(pub_radio_res.content)['room']['id']
+
+            # 2. Stranger (not tracking anyone!) opens /join_radio_session/ and /join_radio_session/feed/
+            page_req = self.factory.get('/join_radio_session/')
+            page_req.session = _FakeSession({'user_id': 'stranger_moon'})
+            page_res = join_radio_session(page_req)
+            self.assertEqual(page_res.status_code, 200)
+            self.assertIn(b'Open Public Jam', page_res.content)
+            self.assertIn(b'Public Late Night FM', page_res.content)
+            self.assertNotIn(b'Secret Recording', page_res.content)
+            self.assertNotIn(b'Private Radio Show', page_res.content)
+
+            feed_req = self.factory.get('/join_radio_session/feed/')
+            feed_req.session = _FakeSession({'user_id': 'stranger_moon'})
+            feed_data = json.loads(join_radio_session_feed_api(feed_req).content)
+            self.assertEqual(len(feed_data['voice_recordings']), 1)
+            self.assertEqual(feed_data['voice_recordings'][0]['user_id'], 'public_speaker')
+            self.assertEqual(len(feed_data['live_rooms']), 1)
+            self.assertEqual(feed_data['live_rooms'][0]['host_id'], 'public_speaker')
+
+            # 3. Private recording stays blocked (403); stranger CAN join public recording without tracking
+            priv_join_req = self.factory.post(f'/join_voice_recording/{priv_rec_id}/')
+            priv_join_req.session = _FakeSession({'user_id': 'stranger_moon'})
+            self.assertEqual(join_voice_recording_api(priv_join_req, priv_rec_id).status_code, 403)
+
+            pub_join_req = self.factory.post(f'/join_voice_recording/{pub_rec_id}/')
+            pub_join_req.session = _FakeSession({'user_id': 'stranger_moon'})
+            pub_join_res = join_voice_recording_api(pub_join_req, pub_rec_id)
+            self.assertEqual(pub_join_res.status_code, 200)
+            pub_join_data = json.loads(pub_join_res.content)
+            self.assertTrue(pub_join_data['redirect_url'].startswith('/radio/?room='))
+
+            # Heartbeat sees stranger joined!
+            hb_req = self.factory.post(
+                '/voice_recording_status/',
+                data=json.dumps({'action': 'heartbeat', 'recording_id': pub_rec_id}),
+                content_type='application/json',
+            )
+            hb_req.session = _FakeSession({'user_id': 'public_speaker'})
+            hb_data = json.loads(voice_recording_status_api(hb_req).content)
+            self.assertEqual(hb_data['joined_room_id'], pub_join_data['room_id'])
+            self.assertEqual(hb_data['latest_joiner'], 'stranger_moon')
+
+            # Saving the voice note shares audio into the joined live session too
+            clip = SimpleUploadedFile('session.m4a', b'voice-bytes', content_type='audio/mp4')
+            save_req = self.factory.post(
+                '/save_voice_note/',
+                data={'audio': clip, 'recording_id': pub_rec_id, 'duration': '4'},
+            )
+            save_req.session = _FakeSession({'user_id': 'public_speaker'})
+            save_res = save_voice_note(save_req)
+            self.assertEqual(save_res.status_code, 200)
+            self.assertEqual(json.loads(save_res.content)['room_id'], pub_join_data['room_id'])
+
+            # 4. Stranger can also join the public Live Radio directly as participant even without tracking
+            join_live_req = self.factory.post(f'/radio/join/{pub_room_id}/')
+            join_live_req.session = _FakeSession({'user_id': 'stranger_moon'})
+            self.assertEqual(join_live_radio_api(join_live_req, pub_room_id).status_code, 200)
+
+            # Stopping recording clears active session list
+            stop_req = self.factory.post(
+                '/voice_recording_status/',
+                data=json.dumps({'action': 'stop', 'recording_id': pub_rec_id}),
+                content_type='application/json',
+            )
+            stop_req.session = _FakeSession({'user_id': 'public_speaker'})
+            self.assertEqual(voice_recording_status_api(stop_req).status_code, 200)
+
 

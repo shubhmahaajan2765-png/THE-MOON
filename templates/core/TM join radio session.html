@@ -1,215 +1,886 @@
-{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Ⲙ∞Ꮑ Feed</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MoonWay Join Radio Session</title>
     <style>
-      :root { 
-			--moon-blue: #5FBDFF; 
-			--moon-purple: #2F0D66;
-            --moon-green: #2ecc71;
-		}
-
-	/* 🟢 Global Fixes */
-	* { 
-		margin: 0; padding: 0; box-sizing: border-box; 
-		scroll-behavior: smooth; 
-		-webkit-tap-highlight-color: transparent;
-		outline: none !important;
-	}
-
-	body { 
-		font-family: 'Roboto', sans-serif; 
-		background: black; color: #fff; 
-		min-height: 100vh; overflow-x: hidden;
-	}
-
-	/* 🟢 Dynamic Background Animation */
-	.bg-anim { 
-		position: fixed; inset: -20vmax; z-index: -2; 
-		background: radial-gradient(55vmax 45vmax at 20% 30%, var(--moon-purple) 0%, transparent 60%), 
-					radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%); 
-		animation: hue 28s linear infinite; 
-	}
-	@keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
-
-	.stars { 
-		position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5;
-		background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat; 
-	}
-
-	/* 🟢 Header Logic */
-	header { 
-		position: relative; height: 60px; width: 100%; 
-		background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); 
-		background-size: cover; background-position: center; 
-		display: flex; align-items: center; justify-content: center; 
-		border-bottom: 1px solid rgba(255,255,255,0.1); 
-	}
-	.header-bg { position: absolute; inset: 0; background: rgba(0,0,0,0.4); }
-	
-    /* 🟢 Header Nav (Only Back Button now) */
-    .top-nav { position: absolute; top: 15px; width: 100%; padding: 0 15px; display: flex; justify-content: flex-start; z-index: 100; }
-    .icon-circle { background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.2); color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(5px); }
-
-	.header-center-id { position: relative; z-index: 2; font-size: 1.5rem; font-weight: bold; text-shadow: 0 0 10px var(--moon-blue); letter-spacing: 2px; }
-
-    /* 🎞️ Pad Strips Logic */
-    .feed-wrapper { padding: 15px; display: flex; flex-direction: column; gap: 15px; margin-top: 10px; }
-    .pad-card { border-radius: 20px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); background: #111; box-shadow: 0 5px 15px rgba(0,0,0,0.8); }
-
-    .strip-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; cursor: pointer; position: relative; background-size: cover !important; background-position: center !important; min-height: 65px; }
-    .strip-header::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,0.4); z-index: 1; }
-
-    .strip-info { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; flex: 1; overflow: hidden; }
-    .author-name { font-weight: 900; font-size: 13px; color: var(--moon-blue); text-shadow: 0 0 8px #000; }
-    .short-text { font-size: 15px; color: #fff; text-shadow: 1px 1px 4px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .arrow-btn { position: relative; z-index: 2; color: #fff; font-size: 18px; transition: 0.4s; }
-
-    .pad-body { max-height: 0; overflow: hidden; transition: max-height 0.6s ease; background-size: cover !important; background-position: center !important; position: relative; }
-    .pad-body::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,0.6); z-index: 1; }
-    .full-text { position: relative; z-index: 2; padding: 30px 25px; font-size: 18px; line-height: 1.6; color: #fff; text-align: center; text-shadow: 0 2px 15px #000; }
-
-    .is-expanded { max-height: 1000px; border-top: 1px solid rgba(255,255,255,0.1); }
-    .rotate-icon { transform: rotate(180deg); color: var(--moon-green); }
-
-    /* 🌙 Advanced Moon Refresh Styling */
-    #pull-to-refresh { 
-        position: fixed; 
-        top: -100px; 
-        left: 50%; 
-        transform: translateX(-50%); 
-        width: 60px; 
-        height: 60px; 
-        background: rgba(15, 12, 41, 0.95); 
-        border: 2px solid var(--moon-blue); 
-        border-radius: 50%; 
-        display: flex; 
-        align-items: center; 
-        justify-content: center; 
-        z-index: 9999; 
-        box-shadow: 0 0 20px rgba(95, 189, 255, 0.5);
-        transition: top 0.1s linear; /* Responsive movement */
-    }
-
-    #pull-to-refresh i {
-        color: var(--moon-blue);
-        font-size: 28px;
-        filter: drop-shadow(0 0 8px var(--moon-blue));
-    }
-  
-   </style>
+        :root {
+            --bg-deep: #06030d;
+            --bg-card: rgba(18, 13, 32, 0.92);
+            --bg-soft: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.12);
+            --pink: #ff2e93;
+            --pink-soft: #fbcfe8;
+            --green: #00f59b;
+            --cyan: #38bdf8;
+            --danger: #ff4757;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html {
+            scroll-behavior: smooth;
+        }
+        body {
+            background: radial-gradient(circle at top center, #280a2e 0%, #090516 52%, #030208 100%);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            padding-bottom: 48px;
+        }
+        a { color: inherit; text-decoration: none; }
+        button {
+            font-family: inherit;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .hidden { display: none !important; }
+        .shell {
+            max-width: 680px;
+            margin: 0 auto;
+            padding: 14px 14px 56px;
+        }
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            background: rgba(16, 10, 28, 0.94);
+            border: 1px solid rgba(255, 46, 147, 0.35);
+            border-radius: 18px;
+            position: sticky;
+            top: 10px;
+            z-index: 40;
+            margin-bottom: 14px;
+        }
+        .nav-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+        .nav-pill.green {
+            border-color: rgba(0, 245, 155, 0.45);
+            background: rgba(0, 245, 155, 0.14);
+            color: #d1fae5;
+        }
+        .brand-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--pink-soft);
+        }
+        .dot-pink {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--pink);
+            box-shadow: 0 0 10px var(--pink);
+            animation: pulsePink 1.5s ease-in-out infinite;
+        }
+        @keyframes pulsePink {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.3); opacity: 0.55; }
+        }
+        .quick-jumps {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+        .jump-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 12px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 600;
+            background: rgba(255, 46, 147, 0.14);
+            border: 1px solid rgba(255, 46, 147, 0.35);
+            color: var(--pink-soft);
+        }
+        .jump-chip.radio {
+            background: rgba(0, 245, 155, 0.12);
+            border-color: rgba(0, 245, 155, 0.35);
+            color: #d1fae5;
+        }
+        .alert-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            margin-bottom: 14px;
+            background: rgba(255, 71, 87, 0.16);
+            border: 1px solid rgba(255, 71, 87, 0.45);
+            color: #fecdd3;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 16px;
+            margin-bottom: 14px;
+        }
+        .card.pink-glow {
+            border-color: rgba(255, 46, 147, 0.4);
+            box-shadow: 0 10px 28px rgba(255, 46, 147, 0.1);
+        }
+        .card.green-glow {
+            border-color: rgba(0, 245, 155, 0.35);
+            box-shadow: 0 10px 28px rgba(0, 245, 155, 0.08);
+        }
+        .section-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .section-title {
+            font-size: 16.5px;
+            font-weight: 700;
+            color: #fff;
+        }
+        .subtext {
+            font-size: 12.5px;
+            color: var(--muted);
+            line-height: 1.45;
+            margin-top: 3px;
+        }
+        .field {
+            width: 100%;
+            padding: 10px 13px;
+            border-radius: 13px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.04);
+            color: #fff;
+            font-size: 13.5px;
+            outline: none;
+            margin-top: 10px;
+        }
+        .field:focus { border-color: var(--pink); }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            border: none;
+            border-radius: 13px;
+            padding: 10px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            transition: transform 0.12s ease, opacity 0.15s ease;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-pink {
+            background: linear-gradient(135deg, #ff2e93, #db2777);
+            color: #fff;
+        }
+        .btn-green {
+            background: linear-gradient(135deg, #00f59b, #00c48c);
+            color: #031510;
+        }
+        .btn-danger {
+            background: rgba(255, 71, 87, 0.2);
+            border: 1px solid rgba(255, 71, 87, 0.5);
+            color: #ffe4e6;
+        }
+        .btn-soft {
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+        .rec-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .rec-controls .btn-pink,
+        .rec-controls .btn-danger {
+            flex: 1;
+        }
+        .item-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .session-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .session-card.voice {
+            border-color: rgba(255, 46, 147, 0.35);
+            background: rgba(255, 46, 147, 0.07);
+        }
+        .session-card.radio {
+            border-color: rgba(0, 245, 155, 0.3);
+            background: rgba(0, 245, 155, 0.05);
+        }
+        .avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid rgba(255, 46, 147, 0.55);
+            background: #140f26;
+            flex-shrink: 0;
+        }
+        .session-card.radio .avatar {
+            border-color: rgba(0, 245, 155, 0.55);
+        }
+        .meta {
+            flex: 1;
+            min-width: 0;
+        }
+        .item-title {
+            font-size: 14.5px;
+            font-weight: 700;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .item-user {
+            font-size: 12.5px;
+            color: var(--cyan);
+            font-weight: 600;
+            margin-top: 2px;
+        }
+        .badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 6px;
+        }
+        .chip {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.07);
+            color: var(--muted);
+        }
+        .chip.live-rec {
+            background: rgba(255, 46, 147, 0.22);
+            border: 1px solid rgba(255, 46, 147, 0.45);
+            color: #fbcfe8;
+        }
+        .chip.live-radio {
+            background: rgba(255, 71, 87, 0.2);
+            border: 1px solid rgba(255, 71, 87, 0.45);
+            color: #fda4af;
+        }
+        .chip.pub {
+            background: rgba(56, 189, 248, 0.14);
+            color: #bae6fd;
+        }
+        .empty-box {
+            text-align: center;
+            padding: 24px 16px;
+            border-radius: 15px;
+            border: 1px dashed rgba(255, 255, 255, 0.18);
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.45;
+        }
+        .section-divider {
+            margin: 20px 0 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--muted);
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 0.7px;
+            text-transform: uppercase;
+        }
+        .section-divider::before,
+        .section-divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: rgba(255, 255, 255, 0.12);
+        }
+    </style>
 </head>
 <body>
+    {% csrf_token %}
+    <div id="joinConfig" class="hidden"
+        data-me-id="{{ user.user_id }}"
+        data-is-private="{{ is_private_account|yesno:'true,false' }}"
+        data-voice-recordings="{{ voice_recordings_json }}"
+        data-live-rooms="{{ live_rooms_json }}"></div>
 
-    <div id="pull-to-refresh">
-        <i class="fa-solid fa-moon"></i>
-    </div>
-
-    <div class="bg-anim"></div>
-    <div class="stars"></div>
-
-    <div class="main-content">
-        <header>
-            <div class="top-nav">
-                <div class="icon-circle" onclick="history.back()"><i class="fa-solid fa-chevron-left"></i></div>
+    <div class="shell">
+        <div class="topbar">
+            <a class="nav-pill" href="{% url 'tm_feed_area' %}">&larr; Feed</a>
+            <div class="brand-title">
+                <span class="dot-pink"></span>
+                <span>Join Radio Session</span>
             </div>
-            <div class="header-bg"></div>
-            <div class="header-center-id">Ⲙ∞Ꮑ PADS</div>
-        </header>
-
-        <div class="feed-wrapper">
-            {% for pad in all_pads %}
-                <div class="pad-card">
-                    <div class="strip-header" 
-                         style="background: {{ pad.background_url|default:'linear-gradient(45deg, #222, #333)' }};" 
-                         onclick="toggleSinglePad(this)">
-                        
-                        <div class="strip-info">
-                            <span class="author-name">@{{ pad.author.user_id }}</span>
-                            <p class="short-text">{{ pad.summary }}</p>
-                        </div>
-
-                        <div class="arrow-btn">
-                            <i class="fa-solid fa-chevron-down"></i>
-                        </div>
-                    </div>
-
-                    <div class="pad-body" 
-                         style="background: {{ pad.background_url|default:'linear-gradient(45deg, #222, #333)' }};">
-                        
-                        <div class="full-text">
-                            {{ pad.thought }}
-                        </div>
-                    </div>
-                </div>
-            {% empty %}
-                <div style="text-align:center; margin-top:50px; color:#666;">No pads available.</div>
-            {% endfor %}
+            <a class="nav-pill green" href="/radio/">Go Live</a>
         </div>
+
+        <div class="quick-jumps">
+            <a class="jump-chip" href="#publicVoiceSection">Public Voice Recordings (<span id="voiceCountBadge">{{ voice_recordings|length }}</span>)</a>
+            <a class="jump-chip radio" href="#liveRadiosSection">Scroll to Live Radios (<span id="radioCountBadge">{{ live_rooms|length }}</span>) &darr;</a>
+        </div>
+
+        <div id="sessionAlert" class="alert-banner hidden">
+            <span id="sessionAlertText"></span>
+            <button type="button" class="btn btn-soft" style="padding:4px 10px;font-size:12px;" onclick="dismissSessionAlert()">OK</button>
+        </div>
+
+        <!-- SECTION 1: PUBLIC ONGOING VOICE RECORDINGS -->
+        <section id="publicVoiceSection" class="card pink-glow">
+            <div class="section-head">
+                <div>
+                    <div class="section-title" style="color:var(--pink-soft);">Public Ongoing Voice Recordings</div>
+                    <div class="subtext">All active voice recordings from <strong>Public IDs</strong>. Join anyone directly — even if you do not track each other.</div>
+                </div>
+                <button type="button" class="btn btn-soft" style="padding:7px 11px;font-size:12px;" onclick="refreshJoinSessionFeed()">Refresh</button>
+            </div>
+
+            <!-- Optional Quick Public Voice Recorder right here -->
+            <div style="padding:12px;border-radius:15px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,46,147,0.22);margin-bottom:14px;">
+                <div class="subtext" style="color:#fbcfe8;font-weight:600;margin-top:0;">
+                    {% if is_private_account %}
+                    Your account is Private — switch to Public ID in Privacy to appear in public voice discovery.
+                    {% else %}
+                    Your ID @{{ user.user_id }} is Public — start recording here so anyone can join you live!
+                    {% endif %}
+                </div>
+                <input id="quickVoiceTitle" class="field" type="text" maxlength="100" placeholder="Voice recording topic (optional)">
+                <div class="rec-controls">
+                    <button id="quickVoiceBtn" type="button" class="btn btn-pink" onclick="toggleQuickVoiceRecording()">Start Public Voice Recording</button>
+                    <button id="quickVoiceCancelBtn" type="button" class="btn btn-soft hidden" onclick="cancelQuickVoiceRecording()">Cancel</button>
+                </div>
+                <div id="quickJoinedBanner" class="hidden" style="margin-top:10px;">
+                    <a id="quickJoinedLink" href="#" class="btn btn-green" style="width:100%;">Joiner waiting — Enter Live Session</a>
+                </div>
+            </div>
+
+            <div id="voiceRecordingsList" class="item-list">
+                {% for rec in voice_recordings %}
+                <div class="session-card voice">
+                    <img class="avatar" src="{{ rec.avatar }}" alt="{{ rec.user_id }}">
+                    <div class="meta">
+                        <div class="item-title">{{ rec.title }}</div>
+                        <a class="item-user" href="{% url 'tm_profile' rec.user_id %}">@{{ rec.user_id }}</a>
+                        <div class="badges">
+                            <span class="chip live-rec">LIVE REC</span>
+                            <span class="chip pub">PUBLIC ID</span>
+                            <span class="chip">{{ rec.elapsed_seconds }}s active</span>
+                            {% if rec.joiner_count > 0 %}
+                            <span class="chip">{{ rec.joiner_count }} in session</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-pink" onclick="joinVoiceRecording('{{ rec.id }}', this)">Join Voice</button>
+                </div>
+                {% empty %}
+                <div class="empty-box">No public voice recording is active right now. Start one above or check Live Radios below!</div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <div class="section-divider">Scroll Down for Active Live Radios</div>
+
+        <!-- SECTION 2 (SCROLL DOWN): PUBLIC ACTIVE LIVE RADIOS -->
+        <section id="liveRadiosSection" class="card green-glow">
+            <div class="section-head">
+                <div>
+                    <div class="section-title" style="color:var(--green);">Live Radios Running Now</div>
+                    <div class="subtext">Join any running public Live Radio to enter as a participant, listen live, speak, and chat — no tracking needed.</div>
+                </div>
+                <a class="btn btn-soft" style="padding:7px 11px;font-size:12px;" href="/radio/">Start Own</a>
+            </div>
+
+            <div id="liveRadiosList" class="item-list">
+                {% for room in live_rooms %}
+                <div class="session-card radio">
+                    <img class="avatar" src="{{ room.host_avatar }}" alt="{{ room.host_id }}">
+                    <div class="meta">
+                        <div class="item-title">{{ room.title }}</div>
+                        <a class="item-user" href="{% url 'tm_profile' room.host_id %}">@{{ room.host_id }}</a>
+                        {% if room.description %}
+                        <div class="subtext">{{ room.description }}</div>
+                        {% endif %}
+                        <div class="badges">
+                            <span class="chip live-radio">LIVE RADIO</span>
+                            <span class="chip pub">PUBLIC ID</span>
+                            <span class="chip">{{ room.active_count }} participants</span>
+                            <span class="chip">{{ room.clip_count }} voice clips</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-green" onclick="joinLiveRadioSession('{{ room.id }}', this)">Join &amp; Participate</button>
+                </div>
+                {% empty %}
+                <div class="empty-box">No public Live Radio is running right now. Tap Go Live to host the first room!</div>
+                {% endfor %}
+            </div>
+        </section>
     </div>
 
     <script>
-        // 🟢 Accordion Toggle Logic
-        function toggleSinglePad(element) {
-            const parent = element.parentElement;
-            const content = parent.querySelector('.pad-body');
-            const icon = parent.querySelector('.fa-chevron-down');
-            const isOpen = content.classList.contains('is-expanded');
+        (function () {
+            const cfgEl = document.getElementById('joinConfig');
+            const ME_ID = cfgEl.dataset.meId || '';
 
-            if (!isOpen) {
-                content.classList.add('is-expanded');
-                icon.classList.add('rotate-icon');
-            } else {
-                content.classList.remove('is-expanded');
-                icon.classList.remove('rotate-icon');
+            const FALLBACK_AVATAR = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#140f26"/><circle cx="32" cy="24" r="11" fill="#ff2e93"/><path d="M14 54c3-11 12-16 18-16s15 5 18 16" fill="#00f59b"/></svg>'
+            );
+
+            function bindAvatarFallback(imgEl) {
+                if (!imgEl) return;
+                imgEl.onerror = function () {
+                    this.onerror = null;
+                    this.src = FALLBACK_AVATAR;
+                };
+                if (!imgEl.getAttribute('src')) {
+                    imgEl.src = FALLBACK_AVATAR;
+                }
             }
-        }
+            document.querySelectorAll('img.avatar').forEach(bindAvatarFallback);
 
-        // 🟢 Professional Pull-to-Refresh with Rotation
-        let startY = 0;
-        let pulling = false;
-        const refreshMoon = document.getElementById('pull-to-refresh');
-
-        window.addEventListener('touchstart', (e) => {
-            if (window.scrollY === 0) {
-                startY = e.touches[0].pageY;
-                pulling = true;
+            function getCsrfToken() {
+                const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+                if (input && input.value) return input.value;
+                const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+                return match ? decodeURIComponent(match[1]) : '';
             }
-        });
 
-        window.addEventListener('touchmove', (e) => {
-            if (!pulling) return;
-            const currentY = e.touches[0].pageY;
-            const diff = currentY - startY;
-
-            if (diff > 0 && window.scrollY === 0) {
-                // Moon niche aayega aur rotate hoga
-                const moveDist = Math.min(diff * 0.45, 130);
-                refreshMoon.style.top = `${moveDist - 80}px`;
-                refreshMoon.style.transform = `translateX(-50%) rotate(${diff * 2}deg)`;
+            function escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
             }
-        });
 
-        window.addEventListener('touchend', (e) => {
-            const finalY = e.changedTouches[0].pageY;
-            const diff = finalY - startY;
+            const els = {
+                alertBox: document.getElementById('sessionAlert'),
+                alertText: document.getElementById('sessionAlertText'),
+                voiceList: document.getElementById('voiceRecordingsList'),
+                liveList: document.getElementById('liveRadiosList'),
+                voiceCountBadge: document.getElementById('voiceCountBadge'),
+                radioCountBadge: document.getElementById('radioCountBadge'),
+                quickVoiceTitle: document.getElementById('quickVoiceTitle'),
+                quickVoiceBtn: document.getElementById('quickVoiceBtn'),
+                quickVoiceCancelBtn: document.getElementById('quickVoiceCancelBtn'),
+                quickJoinedBanner: document.getElementById('quickJoinedBanner'),
+                quickJoinedLink: document.getElementById('quickJoinedLink'),
+            };
 
-            if (diff > 160 && window.scrollY === 0) {
-                // Page Refresh Trigger
-                refreshMoon.style.top = '25px';
-                refreshMoon.innerHTML = '<i class="fa-solid fa-moon fa-spin"></i>'; // Spin during refresh
-                setTimeout(() => { location.reload(); }, 600);
-            } else {
-                // Wapas upar chala jayega
-                refreshMoon.style.top = '-100px';
+            function showAlert(msg) {
+                if (!msg) return;
+                els.alertText.textContent = msg;
+                els.alertBox.classList.remove('hidden');
             }
-            pulling = false;
-        });
+            window.dismissSessionAlert = function () {
+                els.alertBox.classList.add('hidden');
+            };
+
+            async function apiFetch(url, options) {
+                const opts = Object.assign({ credentials: 'same-origin' }, options || {});
+                const headers = Object.assign({}, opts.headers || {});
+                if ((opts.method || 'GET').toUpperCase() !== 'GET') {
+                    headers['X-CSRFToken'] = getCsrfToken();
+                }
+                opts.headers = headers;
+                const res = await fetch(url, opts);
+                let data = {};
+                try {
+                    data = await res.json();
+                } catch (e) {
+                    data = { status: 'error', message: 'Invalid response' };
+                }
+                return { ok: res.ok, status: res.status, data };
+            }
+
+            function renderVoiceRecordings(recs) {
+                els.voiceCountBadge.textContent = String((recs && recs.length) || 0);
+                if (!recs || !recs.length) {
+                    els.voiceList.innerHTML =
+                        '<div class="empty-box">No public voice recording is active right now. Start one above or check Live Radios below!</div>';
+                    return;
+                }
+                els.voiceList.innerHTML = recs.map(function (rec) {
+                    const joiners = rec.joiner_count > 0
+                        ? '<span class="chip">' + rec.joiner_count + ' in session</span>'
+                        : '';
+                    const btnText = (rec.is_mine && rec.room_id) ? 'Open Session' : 'Join Voice';
+                    return (
+                        '<div class="session-card voice">' +
+                            '<img class="avatar" src="' + escapeHtml(rec.avatar || FALLBACK_AVATAR) + '" alt="' + escapeHtml(rec.user_id) + '">' +
+                            '<div class="meta">' +
+                                '<div class="item-title">' + escapeHtml(rec.title) + '</div>' +
+                                '<a class="item-user" href="/tm_profile/' + encodeURIComponent(rec.user_id) + '/">@' + escapeHtml(rec.user_id) + '</a>' +
+                                '<div class="badges">' +
+                                    '<span class="chip live-rec">LIVE REC</span>' +
+                                    '<span class="chip pub">PUBLIC ID</span>' +
+                                    '<span class="chip">' + (rec.elapsed_seconds || 1) + 's active</span>' +
+                                    joiners +
+                                '</div>' +
+                            '</div>' +
+                            '<button type="button" class="btn btn-pink" onclick="joinVoiceRecording(\'' + escapeHtml(rec.id) + '\', this)">' + btnText + '</button>' +
+                        '</div>'
+                    );
+                }).join('');
+                els.voiceList.querySelectorAll('img.avatar').forEach(bindAvatarFallback);
+            }
+
+            function renderLiveRadios(rooms) {
+                els.radioCountBadge.textContent = String((rooms && rooms.length) || 0);
+                if (!rooms || !rooms.length) {
+                    els.liveList.innerHTML =
+                        '<div class="empty-box">No public Live Radio is running right now. Tap Go Live to host the first room!</div>';
+                    return;
+                }
+                els.liveList.innerHTML = rooms.map(function (room) {
+                    const descHtml = room.description ? '<div class="subtext">' + escapeHtml(room.description) + '</div>' : '';
+                    const btnText = room.is_host ? 'Re-Enter Radio' : 'Join &amp; Participate';
+                    return (
+                        '<div class="session-card radio">' +
+                            '<img class="avatar" src="' + escapeHtml(room.host_avatar || FALLBACK_AVATAR) + '" alt="' + escapeHtml(room.host_id) + '">' +
+                            '<div class="meta">' +
+                                '<div class="item-title">' + escapeHtml(room.title) + '</div>' +
+                                '<a class="item-user" href="/tm_profile/' + encodeURIComponent(room.host_id) + '/">@' + escapeHtml(room.host_id) + '</a>' +
+                                descHtml +
+                                '<div class="badges">' +
+                                    '<span class="chip live-radio">LIVE RADIO</span>' +
+                                    '<span class="chip pub">PUBLIC ID</span>' +
+                                    '<span class="chip">' + (room.active_count || 0) + ' participants</span>' +
+                                    '<span class="chip">' + (room.clip_count || 0) + ' voice clips</span>' +
+                                '</div>' +
+                            '</div>' +
+                            '<button type="button" class="btn btn-green" onclick="joinLiveRadioSession(\'' + escapeHtml(room.id) + '\', this)">' + btnText + '</button>' +
+                        '</div>'
+                    );
+                }).join('');
+                els.liveList.querySelectorAll('img.avatar').forEach(bindAvatarFallback);
+            }
+
+            window.refreshJoinSessionFeed = async function () {
+                const { ok, data } = await apiFetch('/join_radio_session/feed/');
+                if (!ok || data.status !== 'success') return;
+                renderVoiceRecordings(data.voice_recordings || []);
+                renderLiveRadios(data.live_rooms || []);
+            };
+
+            window.joinVoiceRecording = async function (recId, btnEl) {
+                if (btnEl) {
+                    btnEl.disabled = true;
+                    btnEl.textContent = 'Joining...';
+                }
+                const { ok, data } = await apiFetch('/join_voice_recording/' + encodeURIComponent(recId) + '/', {
+                    method: 'POST',
+                });
+                if (!ok || data.status !== 'success') {
+                    showAlert(data.message || 'Could not join this voice recording.');
+                    if (btnEl) {
+                        btnEl.disabled = false;
+                        btnEl.textContent = 'Join Voice';
+                    }
+                    window.refreshJoinSessionFeed();
+                    return;
+                }
+                window.location.href = data.redirect_url || ('/radio/?room=' + encodeURIComponent(data.room_id));
+            };
+
+            window.joinLiveRadioSession = async function (roomId, btnEl) {
+                if (btnEl) {
+                    btnEl.disabled = true;
+                    btnEl.textContent = 'Joining...';
+                }
+                const { ok, data } = await apiFetch('/radio/join/' + encodeURIComponent(roomId) + '/', {
+                    method: 'POST',
+                });
+                if (!ok || data.status !== 'success') {
+                    showAlert(data.message || 'Could not join this Live Radio.');
+                    if (btnEl) {
+                        btnEl.disabled = false;
+                        btnEl.textContent = 'Join & Participate';
+                    }
+                    window.refreshJoinSessionFeed();
+                    return;
+                }
+                window.location.href = '/radio/?room=' + encodeURIComponent(roomId);
+            };
+
+            // Quick Public Voice Recording from Join Radio Session page
+            let isQuickRecording = false;
+            let activeRecId = '';
+            let recStartMs = 0;
+            let recTimer = null;
+            let heartbeatTimer = null;
+            let mediaRecorder = null;
+            let mediaStream = null;
+            let mediaChunks = [];
+            let chosenMimeType = '';
+            let cancelQuick = false;
+
+            function resetQuickUI() {
+                isQuickRecording = false;
+                clearInterval(recTimer);
+                clearInterval(heartbeatTimer);
+                recTimer = null;
+                heartbeatTimer = null;
+                els.quickVoiceBtn.classList.remove('btn-danger');
+                els.quickVoiceBtn.classList.add('btn-pink');
+                els.quickVoiceBtn.textContent = 'Start Public Voice Recording';
+                els.quickVoiceCancelBtn.classList.add('hidden');
+            }
+
+            async function startQuickStatus() {
+                const title = els.quickVoiceTitle.value.trim();
+                const { ok, data } = await apiFetch('/voice_recording_status/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'start', title: title }),
+                });
+                if (ok && data.recording_id) {
+                    activeRecId = data.recording_id;
+                    window.refreshJoinSessionFeed();
+                }
+                heartbeatTimer = setInterval(async function () {
+                    if (!isQuickRecording || !activeRecId) return;
+                    const res = await apiFetch('/voice_recording_status/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'heartbeat', recording_id: activeRecId }),
+                    });
+                    if (res.ok && res.data && res.data.joined_room_id) {
+                        els.quickJoinedLink.href = '/radio/?room=' + encodeURIComponent(res.data.joined_room_id);
+                        els.quickJoinedLink.textContent = (res.data.latest_joiner ? '@' + res.data.latest_joiner + ' joined! ' : '') + 'Open Live Session';
+                        els.quickJoinedBanner.classList.remove('hidden');
+                    }
+                }, 4000);
+            }
+
+            function stopQuickStatus() {
+                clearInterval(heartbeatTimer);
+                heartbeatTimer = null;
+                try {
+                    fetch('/voice_recording_status/', {
+                        method: 'POST',
+                        keepalive: true,
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+                        body: JSON.stringify({ action: 'stop', recording_id: activeRecId }),
+                    }).catch(function () {});
+                } catch (e) {}
+            }
+
+            function beginQuickTimerUI() {
+                isQuickRecording = true;
+                recStartMs = Date.now();
+                els.quickVoiceBtn.classList.remove('btn-pink');
+                els.quickVoiceBtn.classList.add('btn-danger');
+                els.quickVoiceCancelBtn.classList.remove('hidden');
+                els.quickVoiceBtn.textContent = 'Recording 0s — Tap to Save & Finish';
+                recTimer = setInterval(function () {
+                    const sec = Math.floor((Date.now() - recStartMs) / 1000);
+                    els.quickVoiceBtn.textContent = 'Recording ' + sec + 's — Tap to Save & Finish';
+                }, 500);
+            }
+
+            async function finishUploadQuickVoice(blob, filename, durSec) {
+                stopQuickStatus();
+                if (!blob || !blob.size) {
+                    window.refreshJoinSessionFeed();
+                    return;
+                }
+                const fd = new FormData();
+                fd.append('audio', blob, filename || 'public_voice.m4a');
+                fd.append('duration', String(Math.max(1, Math.round(durSec || 1))));
+                if (activeRecId) fd.append('recording_id', activeRecId);
+                fd.append('csrfmiddlewaretoken', getCsrfToken());
+                const { ok, data } = await apiFetch('/save_voice_note/', {
+                    method: 'POST',
+                    body: fd,
+                });
+                activeRecId = '';
+                window.refreshJoinSessionFeed();
+                if (!ok || data.status !== 'success') {
+                    showAlert(data.message || 'Could not save voice recording.');
+                    return;
+                }
+                if (data.room_id) {
+                    window.location.href = '/radio/?room=' + encodeURIComponent(data.room_id);
+                } else {
+                    showAlert('Voice recording saved to @' + ME_ID + ' Voice Notes.');
+                }
+            }
+
+            window.onNativeVoiceStarted = function () {
+                cancelQuick = false;
+                beginQuickTimerUI();
+                startQuickStatus();
+            };
+
+            window.onNativeVoiceReady = function (encodedAudio, mimeType, filename) {
+                const dur = (Date.now() - recStartMs) / 1000;
+                const wasCancelled = cancelQuick;
+                resetQuickUI();
+                if (wasCancelled || !encodedAudio) {
+                    stopQuickStatus();
+                    activeRecId = '';
+                    window.refreshJoinSessionFeed();
+                    return;
+                }
+                try {
+                    const bin = atob(encodedAudio);
+                    const bytes = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                    const blob = new Blob([bytes], { type: mimeType || 'audio/mp4' });
+                    finishUploadQuickVoice(blob, filename || 'voice.m4a', dur);
+                } catch (e) {
+                    stopQuickStatus();
+                    showAlert('Could not process voice audio.');
+                }
+            };
+
+            window.onNativeVoiceError = function (msg) {
+                resetQuickUI();
+                stopQuickStatus();
+                activeRecId = '';
+                showAlert(msg || 'Microphone error.');
+            };
+
+            window.toggleQuickVoiceRecording = async function () {
+                if (window.MoonVoiceRecorder) {
+                    if (!isQuickRecording) {
+                        cancelQuick = false;
+                        try {
+                            window.MoonVoiceRecorder.postMessage('start');
+                        } catch (e) {
+                            showAlert('Native mic failed to start.');
+                        }
+                    } else {
+                        els.quickVoiceBtn.textContent = 'Saving voice...';
+                        try {
+                            window.MoonVoiceRecorder.postMessage('stop');
+                        } catch (e) {
+                            resetQuickUI();
+                            stopQuickStatus();
+                        }
+                    }
+                    return;
+                }
+
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showAlert('Voice recording is not supported on this browser.');
+                    return;
+                }
+                if (!isQuickRecording) {
+                    try {
+                        cancelQuick = false;
+                        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                        const mimes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', ''];
+                        chosenMimeType = '';
+                        for (let i = 0; i < mimes.length; i++) {
+                            if (!mimes[i] || (window.MediaRecorder && MediaRecorder.isTypeSupported(mimes[i]))) {
+                                chosenMimeType = mimes[i];
+                                break;
+                            }
+                        }
+                        mediaChunks = [];
+                        mediaRecorder = chosenMimeType
+                            ? new MediaRecorder(mediaStream, { mimeType: chosenMimeType })
+                            : new MediaRecorder(mediaStream);
+                        mediaRecorder.ondataavailable = function (ev) {
+                            if (ev.data && ev.data.size > 0) mediaChunks.push(ev.data);
+                        };
+                        mediaRecorder.onstop = function () {
+                            const dur = (Date.now() - recStartMs) / 1000;
+                            const copy = mediaChunks.slice();
+                            const cancelled = cancelQuick;
+                            mediaChunks = [];
+                            if (mediaStream) {
+                                mediaStream.getTracks().forEach(function (t) { t.stop(); });
+                                mediaStream = null;
+                            }
+                            resetQuickUI();
+                            if (cancelled || !copy.length) {
+                                stopQuickStatus();
+                                activeRecId = '';
+                                window.refreshJoinSessionFeed();
+                                return;
+                            }
+                            const t = chosenMimeType || 'audio/webm';
+                            const ext = t.indexOf('mp4') !== -1 ? 'm4a' : 'webm';
+                            finishUploadQuickVoice(new Blob(copy, { type: t }), 'public_voice.' + ext, dur);
+                        };
+                        mediaRecorder.start();
+                        beginQuickTimerUI();
+                        startQuickStatus();
+                    } catch (err) {
+                        resetQuickUI();
+                        showAlert('Allow microphone permission to start recording.');
+                    }
+                } else if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    els.quickVoiceBtn.textContent = 'Saving voice...';
+                    mediaRecorder.stop();
+                }
+            };
+
+            window.cancelQuickVoiceRecording = function () {
+                cancelQuick = true;
+                stopQuickStatus();
+                if (window.MoonVoiceRecorder && isQuickRecording) {
+                    try { window.MoonVoiceRecorder.postMessage('cancel'); } catch (e) {}
+                }
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    try { mediaRecorder.stop(); } catch (e) {}
+                }
+                if (mediaStream) {
+                    mediaStream.getTracks().forEach(function (t) { t.stop(); });
+                    mediaStream = null;
+                }
+                resetQuickUI();
+                activeRecId = '';
+                window.refreshJoinSessionFeed();
+            };
+
+            window.addEventListener('pagehide', function () {
+                if (isQuickRecording) stopQuickStatus();
+            });
+
+            setInterval(window.refreshJoinSessionFeed, 3500);
+        })();
     </script>
 </body>
 </html>
