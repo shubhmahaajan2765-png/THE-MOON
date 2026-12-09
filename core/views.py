@@ -1952,7 +1952,7 @@ def profile_view(request, u_id=None):
         'memory_stories': memory_stories,
     }
 
-    return render(request, 'core/TM profile.html', context)
+    return render(request, 'core/TM Profile.html', context)
 
 def toggle_block_user(request):
     if request.method != "POST":

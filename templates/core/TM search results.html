@@ -12,20 +12,46 @@
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg-dark); color: white; min-height: 100vh; overflow-x: hidden; }
         
-        .bg-anim { position: fixed; inset: -20vmax; z-index: -1; background: radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%), radial-gradient(55vmax 55vmax at 80% 25%, #123030 0%, transparent 60%); animation: hue 28s linear infinite; }
-        @keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+        .bg-anim { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%), radial-gradient(55vmax 55vmax at 80% 25%, #123030 0%, transparent 60%); }
         
-        header { position: relative; height: 160px; width: 100%; background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); background-size: cover; background-position: center; }
+        header { position: relative; height: 160px; width: 100%; background: radial-gradient(circle at 50% 35%, #242b52 0%, #090b18 75%); background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); background-size: cover; background-position: center; }
         .header-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); }
         .header-top { position: relative; z-index: 20; padding: 15px; }
-        .back-btn { background: rgba(0, 0, 0, 0.6); border: 1px solid var(--moon-green); color: var(--moon-green); width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .back-btn { background: rgba(0, 0, 0, 0.6); border: 1px solid var(--moon-green); color: var(--moon-green); width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation; }
         
         .search-wrapper { position: absolute; bottom: -25px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 500px; z-index: 50; }
         .search-input { width: 100%; padding: 14px 25px; border-radius: 50px; border: 2px solid var(--moon-green); background: #0f0c29; color: white; font-size: 1.1rem; outline: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8); text-align: center; }
 
         .results-section { padding: 50px 20px 100px 20px; display: flex; flex-direction: column; align-items: center; }
         .result-link { text-decoration: none; color: inherit; width: 100%; max-width: 500px; margin: 6px 0; position: relative; }
-        .result-card { display: flex; align-items: center; background: rgba(255, 255, 255, 0.05); padding: 12px 15px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); transition: 0.3s; }
+        .result-card {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            text-decoration: none;
+            color: inherit;
+            background: rgba(18, 22, 42, 0.9);
+            padding: 12px 46px 12px 15px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            cursor: pointer;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+        }
+        .result-card:hover { background: rgba(28, 36, 68, 0.95); border-color: rgba(95, 189, 255, 0.35); }
+        .result-card:active,
+        .result-card.is-opening {
+            transform: scale(0.985);
+            background: rgba(95, 189, 255, 0.16);
+            border-color: rgba(95, 189, 255, 0.6);
+        }
+        .result-card.is-opening { opacity: 0.85; }
+        .user-info { min-width: 0; flex: 1; }
+        .user-info b, .user-info span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .result-arrow { margin-left: 10px; color: rgba(95, 189, 255, 0.65); font-size: 0.85rem; flex-shrink: 0; }
+        .search-status { color: #8fa2c9; font-size: 0.92rem; padding: 14px; }
         
         .result-img { width: 44px; height: 66px; border-radius: 30px; border: 1.5px solid var(--moon-blue); object-fit: cover; margin-right: 15px; flex-shrink: 0; }
         .user-info b { font-size: 1rem; color: var(--moon-blue); display: block; }
@@ -123,16 +149,27 @@ async function refreshSearchHistory() {
     }
 }
 
-function createResultCard(userId, fullName, profilePicture, onClick) {
+function createResultCard(userId, fullName, profilePicture, options = {}) {
+    const { saveToHistory = false, showArrow = true } = options;
+    const profileUrl = `/tm_profile/${encodeURIComponent(userId)}/`;
     const link = document.createElement('div');
     link.className = 'result-link';
-    const card = document.createElement('div');
+
+    const card = document.createElement('a');
     card.className = 'result-card';
-    card.addEventListener('click', onClick);
+    card.href = profileUrl;
+    card.addEventListener('click', event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        openUserProfile(card, userId, fullName, profilePicture, saveToHistory);
+    });
+
     const image = document.createElement('img');
     image.src = profilePicture || '/static/TMimage1/dd.png';
     image.className = 'result-img';
+    image.loading = 'lazy';
     image.onerror = () => { image.src = '/static/TMimage1/dd.png'; };
+
     const userInfo = document.createElement('div');
     userInfo.className = 'user-info';
     const id = document.createElement('b');
@@ -140,20 +177,101 @@ function createResultCard(userId, fullName, profilePicture, onClick) {
     const name = document.createElement('span');
     name.textContent = fullName || '';
     userInfo.append(id, name);
+
     card.append(image, userInfo);
+    if (showArrow) {
+        const arrow = document.createElement('i');
+        arrow.className = 'fa-solid fa-chevron-right result-arrow';
+        card.appendChild(arrow);
+    }
     link.appendChild(card);
     return link;
 }
 
-// 🔍 LIVE SEARCH
+let searchDebounceTimer = null;
+let activeSearchController = null;
+let latestSearchSeq = 0;
+let isNavigatingToProfile = false;
+
+window.addEventListener('pageshow', () => {
+    isNavigatingToProfile = false;
+    document.querySelectorAll('.result-card.is-opening').forEach(el => {
+        el.classList.remove('is-opening');
+        const icon = el.querySelector('.result-arrow');
+        if (icon) icon.className = 'fa-solid fa-chevron-right result-arrow';
+    });
+});
+
+function openUserProfile(card, uId, name, pic, shouldSaveHistory) {
+    if (isNavigatingToProfile) return;
+    isNavigatingToProfile = true;
+
+    searchInput.blur();
+    if (card) {
+        card.classList.add('is-opening');
+        const icon = card.querySelector('.result-arrow');
+        if (icon) icon.className = 'fa-solid fa-circle-notch fa-spin result-arrow';
+    }
+
+    if (shouldSaveHistory) {
+        try {
+            let history = getSearchHistory();
+            history = history.filter(u => u.id !== uId);
+            history.unshift({ id: uId, name: name, pic: pic });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, 10)));
+        } catch (error) {
+            console.error('Could not save search history:', error);
+        }
+    }
+
+    const targetUrl = `/tm_profile/${encodeURIComponent(uId)}/`;
+    window.requestAnimationFrame(() => {
+        window.location.assign(targetUrl);
+    });
+}
+
+// 🔍 LIVE SEARCH (debounced + abortable so tapping never freezes or drops)
 searchInput.addEventListener('input', function() {
     const query = searchInput.value.trim();
-    if (query.length > 0) {
-        historyContainer.style.display = 'none';
-        suggestionsBox.style.display = 'flex';
-        fetch(`/live_search/?q=${encodeURIComponent(query)}`)
-            .then(res => res.json())
+    clearTimeout(searchDebounceTimer);
+
+    if (query.length === 0) {
+        if (activeSearchController) {
+            activeSearchController.abort();
+            activeSearchController = null;
+        }
+        latestSearchSeq++;
+        suggestionsBox.style.display = 'none';
+        historyContainer.style.display = 'flex';
+        loadHistory();
+        return;
+    }
+
+    historyContainer.style.display = 'none';
+    suggestionsBox.style.display = 'flex';
+    if (suggestionsBox.children.length === 0) {
+        const loading = document.createElement('div');
+        loading.className = 'search-status';
+        loading.textContent = 'Searching...';
+        suggestionsBox.appendChild(loading);
+    }
+
+    const requestSeq = ++latestSearchSeq;
+    searchDebounceTimer = setTimeout(() => {
+        if (activeSearchController) {
+            activeSearchController.abort();
+        }
+        activeSearchController = new AbortController();
+
+        fetch(`/live_search/?q=${encodeURIComponent(query)}`, {
+            signal: activeSearchController.signal
+        })
+            .then(res => {
+                if (!res.ok) throw new Error('Search request failed');
+                return res.json();
+            })
             .then(data => {
+                if (requestSeq !== latestSearchSeq) return;
                 suggestionsBox.replaceChildren();
                 if (data.results && data.results.length > 0) {
                     data.results.forEach(user => {
@@ -161,7 +279,7 @@ searchInput.addEventListener('input', function() {
                             user.user_id,
                             user.full_name,
                             user.profile_picture,
-                            () => saveAndGo(user.user_id, user.full_name, user.profile_picture)
+                            { saveToHistory: true, showArrow: true }
                         ));
                     });
                 } else {
@@ -170,23 +288,18 @@ searchInput.addEventListener('input', function() {
                     emptyMessage.textContent = 'No user found';
                     suggestionsBox.appendChild(emptyMessage);
                 }
+            })
+            .catch(error => {
+                if (error && error.name === 'AbortError') return;
+                if (requestSeq !== latestSearchSeq) return;
+                suggestionsBox.replaceChildren();
+                const errorMessage = document.createElement('div');
+                errorMessage.className = 'search-status';
+                errorMessage.textContent = 'Could not load results. Try again.';
+                suggestionsBox.appendChild(errorMessage);
             });
-    } else {
-        suggestionsBox.style.display = 'none';
-        historyContainer.style.display = 'flex';
-        loadHistory();
-    }
+    }, 180);
 });
-
-// 💾 SAVE & GO (Unique History logic)
-function saveAndGo(uId, name, pic) {
-    let history = getSearchHistory();
-    history = history.filter(u => u.id !== uId); // Duplicate remove
-    history.unshift({ id: uId, name: name, pic: pic }); // Naya top par
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, 10)));
-    
-    window.location.href = `/tm_profile/${encodeURIComponent(uId)}/`;
-}
 
 // 📂 LOAD HISTORY (Only for current user)
 function loadHistory() {
@@ -208,7 +321,7 @@ function loadHistory() {
             user.id,
             user.name,
             user.pic,
-            () => { window.location.href = `/tm_profile/${encodeURIComponent(user.id)}/`; }
+            { saveToHistory: false, showArrow: false }
         );
         const remove = document.createElement('i');
         remove.className = 'fa-solid fa-xmark close-history';
@@ -220,10 +333,15 @@ function loadHistory() {
 
 // ❌ REMOVE ONE
 function removeOne(event, index) {
+    event.preventDefault();
     event.stopPropagation();
     let history = getSearchHistory();
     history.splice(index, 1);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+    } catch (error) {
+        console.error('Could not update search history:', error);
+    }
     loadHistory();
 }
 
