@@ -5,11 +5,12 @@
 
     const STYLE_ID = 'moon-chat-fx-styles';
     const BAR_ID = 'moonChatNavBar';
+    const CURTAIN_ID = 'moonChatPageCurtain';
 
     const CSS = `
         @keyframes moonPageEnter {
-            0% { opacity: 0.78; transform: translateY(10px) scale(0.988); }
-            100% { opacity: 1; transform: none; }
+            0% { opacity: 0.82; }
+            100% { opacity: 1; }
         }
         @keyframes moonFxBarGlow {
             0% { background-position: 0% 50%; }
@@ -33,48 +34,55 @@
         }
         @keyframes moonBackKick {
             0% { transform: translateX(0) scale(1); }
-            42% { transform: translateX(-6px) scale(0.86); color: #5FBDFF; }
+            42% { transform: translateX(-5px) scale(0.9); color: #5FBDFF; }
             100% { transform: translateX(0) scale(1); }
         }
         @keyframes moonIconPop {
             0% { transform: scale(1) rotate(0deg); }
-            40% { transform: scale(1.26) rotate(-8deg); color: #5FBDFF; }
-            72% { transform: scale(0.94) rotate(5deg); color: #ff77c8; }
+            40% { transform: scale(1.22) rotate(-8deg); color: #5FBDFF; }
+            72% { transform: scale(0.95) rotate(5deg); color: #ff77c8; }
             100% { transform: scale(1) rotate(0deg); }
         }
         @keyframes moonModalRise {
-            0% { opacity: 0; transform: translateY(22px) scale(0.94); }
+            0% { opacity: 0; transform: translateY(18px) scale(0.96); }
             100% { opacity: 1; transform: none; }
         }
         @keyframes moonModalDrop {
             0% { opacity: 1; transform: none; }
-            100% { opacity: 0; transform: translateY(18px) scale(0.95); }
+            100% { opacity: 0; transform: translateY(14px) scale(0.96); }
         }
         @keyframes moonPanelPop {
-            0% { opacity: 0; transform: translateY(16px) scale(0.96); }
+            0% { opacity: 0; transform: translateY(12px) scale(0.97); }
             100% { opacity: 1; transform: none; }
         }
         body.moon-fx-enter {
-            animation: moonPageEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+            animation: moonPageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         body.moon-fx-exit-back,
         body.moon-fx-exit-forward,
         body.moon-fx-exit-open {
             pointer-events: none;
-            transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1), opacity 200ms ease, filter 200ms ease !important;
+            opacity: 0.88;
+            transition: opacity 190ms ease !important;
         }
-        body.moon-fx-exit-back {
-            opacity: 0.36;
-            transform: translateX(28px) scale(0.98);
+        #${CURTAIN_ID} {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 99990;
+            opacity: 0;
+            transition: opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
+            background: radial-gradient(circle at center, rgba(95, 189, 255, 0.14), rgba(0, 0, 0, 0.42));
         }
-        body.moon-fx-exit-forward {
-            opacity: 0.42;
-            transform: translateX(-22px) scale(0.982);
+        #${CURTAIN_ID}.active-back {
+            opacity: 1;
+            transform: translateX(0);
+            background: linear-gradient(90deg, rgba(95, 189, 255, 0.16), rgba(0, 0, 0, 0.38));
         }
-        body.moon-fx-exit-open {
-            opacity: 0.45;
-            transform: scale(1.022);
-            filter: saturate(1.15);
+        #${CURTAIN_ID}.active-forward,
+        #${CURTAIN_ID}.active-open {
+            opacity: 1;
+            background: radial-gradient(circle at 50% 40%, rgba(95, 189, 255, 0.18), rgba(255, 20, 147, 0.08) 45%, rgba(0, 0, 0, 0.4));
         }
         #${BAR_ID} {
             position: fixed;
@@ -87,29 +95,43 @@
             background: linear-gradient(90deg, #5FBDFF, #ff1493, #8f7bff, #5FBDFF);
             background-size: 200% 100%;
             box-shadow: 0 0 14px rgba(95, 189, 255, 0.9);
-            transition: width 210ms cubic-bezier(0.22, 1, 0.36, 1);
+            transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1);
         }
         #${BAR_ID}.active {
             width: 88%;
             animation: moonFxBarGlow 900ms linear infinite;
         }
         .moon-fx-tap {
-            position: relative;
-            overflow: hidden;
             touch-action: manipulation;
-            transition: transform 180ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 220ms ease, border-color 220ms ease, filter 180ms ease !important;
+            transition: transform 180ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 220ms ease, border-color 220ms ease, background-color 180ms ease;
         }
-        .moon-fx-tap:active,
-        .moon-fx-tap.is-fx-pressed {
-            transform: scale(0.91) !important;
-            box-shadow: 0 0 22px rgba(95, 189, 255, 0.55), inset 0 0 12px rgba(95, 189, 255, 0.18) !important;
+        .moon-fx-tap > i,
+        .moon-fx-tap > svg {
+            pointer-events: none;
+        }
+        .moon-fx-tap:not(.moon-fx-flat):active,
+        .moon-fx-tap:not(.moon-fx-flat).is-fx-pressed {
+            transform: scale(0.94);
+            box-shadow: 0 0 20px rgba(95, 189, 255, 0.5), inset 0 0 10px rgba(95, 189, 255, 0.16);
+        }
+        .moon-fx-flat:active,
+        .moon-fx-flat.is-fx-pressed {
+            background-color: rgba(95, 189, 255, 0.18) !important;
+            box-shadow: inset 0 0 14px rgba(95, 189, 255, 0.22);
         }
         .moon-fx-tap.is-fx-opening {
-            transform: scale(0.965) !important;
             border-color: #5FBDFF !important;
-            box-shadow: 0 0 26px rgba(95, 189, 255, 0.65), 0 0 42px rgba(255, 20, 147, 0.25) !important;
+            box-shadow: 0 0 24px rgba(95, 189, 255, 0.62), 0 0 38px rgba(255, 20, 147, 0.22) !important;
         }
-        .moon-fx-tap.is-fx-opening::after {
+        .moon-fx-layer {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            border-radius: inherit;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .moon-fx-tap.is-fx-opening > .moon-fx-layer::after {
             content: '';
             position: absolute;
             inset: 0;
@@ -152,6 +174,7 @@
         .moon-orb-btn {
             width: 40px !important;
             height: 40px !important;
+            flex-shrink: 0 !important;
             border-radius: 50% !important;
             border: 1px solid rgba(95, 189, 255, 0.42) !important;
             background: linear-gradient(145deg, rgba(16, 26, 48, 0.88), rgba(7, 10, 20, 0.92)) !important;
@@ -176,13 +199,13 @@
             animation: moonIconPop 320ms cubic-bezier(0.22, 1.35, 0.36, 1);
         }
         .moon-modal-open {
-            animation: moonModalRise 260ms cubic-bezier(0.22, 1.15, 0.36, 1) both !important;
+            animation: moonModalRise 240ms cubic-bezier(0.22, 1.15, 0.36, 1) both !important;
         }
         .moon-modal-close {
-            animation: moonModalDrop 190ms cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
+            animation: moonModalDrop 180ms cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
         }
         .moon-panel-open {
-            animation: moonPanelPop 220ms cubic-bezier(0.22, 1.2, 0.36, 1) both !important;
+            animation: moonPanelPop 210ms cubic-bezier(0.22, 1.2, 0.36, 1) both !important;
         }
     `;
 
@@ -201,11 +224,29 @@
             }
             styleInjected = true;
         }
-        if (document.body && !document.getElementById(BAR_ID)) {
-            const bar = document.createElement('div');
-            bar.id = BAR_ID;
-            document.body.appendChild(bar);
+        if (document.body) {
+            if (!document.getElementById(BAR_ID)) {
+                const bar = document.createElement('div');
+                bar.id = BAR_ID;
+                document.body.appendChild(bar);
+            }
+            if (!document.getElementById(CURTAIN_ID)) {
+                const curtain = document.createElement('div');
+                curtain.id = CURTAIN_ID;
+                document.body.appendChild(curtain);
+            }
         }
+    }
+
+    function ensureTapLayer(el) {
+        let layer = Array.from(el.children).find(child => child.classList && child.classList.contains('moon-fx-layer'));
+        if (!layer) {
+            layer = document.createElement('span');
+            layer.className = 'moon-fx-layer';
+            layer.setAttribute('aria-hidden', 'true');
+            el.appendChild(layer);
+        }
+        return layer;
     }
 
     function getClientPoint(el, event) {
@@ -221,7 +262,7 @@
         };
     }
 
-    function spawnSparks(el, x, y, count) {
+    function spawnSparks(layer, x, y, count) {
         const sparkCount = count || 5;
         for (let i = 0; i < sparkCount; i += 1) {
             const angle = (Math.PI * 2 * i) / sparkCount + (Math.PI / 10);
@@ -232,9 +273,13 @@
             spark.style.top = y + 'px';
             spark.style.setProperty('--dx', Math.round(Math.cos(angle) * dist) + 'px');
             spark.style.setProperty('--dy', Math.round(Math.sin(angle) * dist) + 'px');
-            el.appendChild(spark);
+            layer.appendChild(spark);
             window.setTimeout(() => spark.remove(), 440);
         }
+    }
+
+    function shouldUseFlatFeedback(el) {
+        return el.matches('.menu-item, .context-menu-item, .pinned-store-item, .camera-menu-item, .tab, .tab-btn, .close-btn, .vis-option');
     }
 
     function triggerTap(el, event, options) {
@@ -245,15 +290,18 @@
         const lastTap = Number(el.dataset.moonFxAt || 0);
         if (!opts.force && now - lastTap < 160) return;
         el.dataset.moonFxAt = String(now);
+
         const computed = window.getComputedStyle(el);
         if (computed.position === 'static') el.style.position = 'relative';
-        if (computed.overflow === 'visible') el.style.overflow = 'hidden';
 
         el.classList.add('moon-fx-tap', 'is-fx-pressed');
+        if (shouldUseFlatFeedback(el)) el.classList.add('moon-fx-flat');
         window.setTimeout(() => el.classList.remove('is-fx-pressed'), 190);
 
         const { rect, x, y } = getClientPoint(el, event);
         if (!rect.width || !rect.height) return;
+
+        const layer = ensureTapLayer(el);
 
         const size = Math.max(rect.width, rect.height) * 2.05;
         const ripple = document.createElement('span');
@@ -262,7 +310,7 @@
         ripple.style.height = size + 'px';
         ripple.style.left = x + 'px';
         ripple.style.top = y + 'px';
-        el.appendChild(ripple);
+        layer.appendChild(ripple);
         window.setTimeout(() => ripple.remove(), 480);
 
         const ring = document.createElement('span');
@@ -272,11 +320,11 @@
         ring.style.height = ringSize + 'px';
         ring.style.left = x + 'px';
         ring.style.top = y + 'px';
-        el.appendChild(ring);
+        layer.appendChild(ring);
         window.setTimeout(() => ring.remove(), 440);
 
         if (opts.sparks || el.matches('.moon-orb-btn, .header-icon-btn, .send-btn, .primary-action, .save-btn, .member-trigger, .pipe-card, .mate-item')) {
-            spawnSparks(el, x, y, 5);
+            spawnSparks(layer, x, y, 5);
         }
     }
 
@@ -296,6 +344,8 @@
         }
         const bar = document.getElementById(BAR_ID);
         if (bar) bar.classList.remove('active');
+        const curtain = document.getElementById(CURTAIN_ID);
+        if (curtain) curtain.classList.remove('active-back', 'active-forward', 'active-open');
         if (document.body) {
             document.body.classList.remove('moon-fx-exit-back', 'moon-fx-exit-forward', 'moon-fx-exit-open');
             document.body.classList.remove('moon-fx-enter');
@@ -328,6 +378,11 @@
 
         const bar = document.getElementById(BAR_ID);
         if (bar) bar.classList.add('active');
+
+        const curtain = document.getElementById(CURTAIN_ID);
+        if (curtain) {
+            curtain.classList.add(mode === 'back' ? 'active-back' : (mode === 'open' ? 'active-open' : 'active-forward'));
+        }
 
         if (document.body) {
             document.body.classList.remove('moon-fx-enter');
@@ -399,8 +454,6 @@
             '.primary-action',
             '.leave-cancel',
             '.drawer-close',
-            '.header-left i',
-            'header i',
             '.edit-badge',
             '.camera-menu-item',
             '.bg-btn',

@@ -6,19 +6,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Ⲙ∞Ꮑ Chat</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="{% static 'js/moon_chat_fx.js' %}?v=1"></script>
+    <script src="{% static 'js/moon_chat_fx.js' %}?v=2"></script>
     <style>
         :root { --moon-blue: #5FBDFF; }
         * { margin:0; padding:0; box-sizing:border-box; font-family:'serif'; -webkit-tap-highlight-color:transparent; touch-action: manipulation; }
         body { background:#000; color:#fff; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
-        .moon-chat-anim { position:relative; overflow:hidden; transition:transform .16s cubic-bezier(.22,1.25,.36,1), box-shadow .22s ease, filter .18s ease, background-color .18s ease !important; }
-        .moon-chat-anim:active, .moon-chat-anim.is-pressed { transform:scale(0.88) !important; filter:drop-shadow(0 0 10px rgba(95,189,255,.75)); }
+        .moon-chat-anim { transition:transform .16s cubic-bezier(.22,1.25,.36,1), box-shadow .22s ease, filter .18s ease, background-color .18s ease; }
+        .moon-chat-anim:active, .moon-chat-anim.is-pressed { transform:scale(0.92); filter:drop-shadow(0 0 10px rgba(95,189,255,.75)); }
         .moon-tap-ripple { position:absolute; border-radius:50%; pointer-events:none; transform:translate(-50%,-50%) scale(0); background:radial-gradient(circle, rgba(95,189,255,.6) 0%, rgba(255,20,147,.25) 60%, transparent 100%); animation:moonChatRipple .46s cubic-bezier(.2,.8,.3,1) forwards; }
         @keyframes moonChatRipple { to { transform:translate(-50%,-50%) scale(1); opacity:0; } }
         @keyframes moonSendPop { 0% { transform:scale(1); } 45% { transform:scale(1.24) translate(2px,-2px); color:#fff; } 100% { transform:scale(1); } }
-        .send-btn.is-sending { animation:moonSendPop .34s ease; }
-        .icon-btn { display:inline-flex; align-items:center; justify-content:center; min-width:34px; min-height:34px; border-radius:50%; padding:5px; background:transparent; border:none; }
-        .send-btn { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:50%; }
+        .send-btn.is-sending i { animation:moonSendPop .34s ease; }
+        .icon-btn { display:inline-flex; align-items:center; justify-content:center; min-width:34px; min-height:34px; flex-shrink:0; border-radius:50%; padding:5px; background:transparent; border:none; }
+        .send-btn { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; flex-shrink:0; border-radius:50%; }
         .chat-nav-bar { position:fixed; top:0; left:0; height:3px; width:0; z-index:20000; background:linear-gradient(90deg, #5FBDFF, #ff1493, #5FBDFF); transition:width .22s ease; pointer-events:none; }
         .chat-nav-bar.active { width:85%; box-shadow:0 0 12px var(--moon-blue); }
         
@@ -160,8 +160,8 @@
         #pinnedStoreDropdown {
             display: none;
             position: absolute;
-            top: 75px;
-            right: 15px;
+            top: 52px;
+            right: -46px;
             background: #111;
             border: 1.5px solid var(--moon-blue);
             border-radius: 12px;

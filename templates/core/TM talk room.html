@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Ⲙ∞Ꮑ Chat Mate</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="{% static 'js/moon_chat_fx.js' %}?v=1"></script>
+    <script src="{% static 'js/moon_chat_fx.js' %}?v=2"></script>
     <style>
         :root { --moon-blue: #5FBDFF; --bg-dark: #000000; --moon-pink: #ff1493; }
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -14,16 +14,16 @@
         #chatNavBar { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 20000; background: linear-gradient(90deg, #5FBDFF, #ff1493, #5FBDFF); background-size: 200% 100%; box-shadow: 0 0 12px var(--moon-blue); transition: width .22s ease; pointer-events: none; }
         #chatNavBar.active { width: 85%; animation: moonNavSlide 1s linear infinite; }
         @keyframes moonNavSlide { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
-        .moon-tap-target { position: relative; overflow: hidden; transition: transform .16s cubic-bezier(.22,1.2,.36,1), box-shadow .2s ease, border-color .2s ease, background-color .18s ease !important; }
-        .moon-tap-target:active, .moon-tap-target.is-pressed { transform: scale(0.95) !important; box-shadow: 0 0 18px rgba(95, 189, 255, 0.45) !important; }
+        .moon-tap-target { transition: transform .16s cubic-bezier(.22,1.2,.36,1), box-shadow .2s ease, border-color .2s ease, background-color .18s ease; }
+        .moon-tap-target:active, .moon-tap-target.is-pressed { transform: scale(0.94); box-shadow: 0 0 18px rgba(95, 189, 255, 0.45); }
         .moon-tap-ripple { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%) scale(0); background: radial-gradient(circle, rgba(95,189,255,.55) 0%, rgba(255,20,147,.25) 60%, transparent 100%); animation: moonTapRipple .48s cubic-bezier(.2,.8,.3,1) forwards; }
         @keyframes moonTapRipple { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
         .header-icon-btn { position: absolute; top: 15px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(95,189,255,.48); background: linear-gradient(145deg, rgba(16,26,48,.88), rgba(8,12,24,.92)); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 120; backdrop-filter: blur(10px); box-shadow: 0 6px 18px rgba(0,0,0,.55), 0 0 14px rgba(95,189,255,.22); }
         .header-gp-btn { border-color: rgba(255, 20, 147, 0.55) !important; box-shadow: 0 6px 18px rgba(0,0,0,.55), 0 0 16px rgba(255,20,147,.25); }
-        .pipe-card.is-opening, .mate-item.is-opening { transform: scale(0.97) !important; border-color: var(--moon-blue) !important; box-shadow: 0 0 24px rgba(95,189,255,0.62), 0 0 42px rgba(255,20,147,.22) !important; opacity: .95; }
-        .pipe-card.is-opening .chat-dp { transform: scale(1.08); border-color: var(--moon-blue); box-shadow: 0 0 18px rgba(95,189,255,.85); }
-        .mate-item.is-opening .capsule-dp { transform: scale(1.1); border-color: var(--moon-blue); box-shadow: 0 0 20px rgba(95,189,255,.9), 0 0 32px rgba(255,20,147,.35); }
-        .chat-opening-spinner { margin-left: auto; color: var(--moon-blue); font-size: 14px; }
+        .pipe-card.is-opening, .mate-item.is-opening { transform: scale(0.97); border-color: var(--moon-blue) !important; box-shadow: 0 0 24px rgba(95,189,255,0.62), 0 0 42px rgba(255,20,147,.22) !important; opacity: .95; }
+        .pipe-card.is-opening .chat-dp { transform: scale(1.06); border-color: var(--moon-blue); box-shadow: 0 0 18px rgba(95,189,255,.85); }
+        .mate-item.is-opening .capsule-dp { transform: scale(1.08); border-color: var(--moon-blue); box-shadow: 0 0 20px rgba(95,189,255,.9), 0 0 32px rgba(255,20,147,.35); }
+        .chat-opening-spinner { position: absolute; right: 16px; top: 50%; margin-top: -7px; color: var(--moon-blue); font-size: 14px; pointer-events: none; z-index: 3; }
         .long-press-menu { position: fixed; background: #1a1a1a; border: 1px solid #333; border-radius: 15px; z-index: 9999; display: none; width: 200px; padding: 5px; box-shadow: 0 0 20px rgba(0,0,0,0.8); }
         .menu-item { padding: 14px; color: white; cursor: pointer; border-bottom: 1px solid #222; font-size: 13px; display: flex; align-items: center; justify-content: space-between; }
         .menu-item:hover { background: #222; color: var(--moon-blue); }
@@ -38,7 +38,7 @@
         .hide-chat-buttons button { flex:1; min-height:42px; border:1px solid #ffffff24; border-radius:999px; background:#ffffff0b; color:#dce7f1; font-weight:700; cursor:pointer; }
         .hide-chat-buttons .primary { border-color:transparent; background:linear-gradient(100deg,#5fbdff,#6a7dff); color:#07101b; }
         .scroll-area { flex: 1; overflow-y: auto; margin-bottom: 20px; }
-        .pipe-card { display: flex; align-items: center; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 15px 50px 50px 15px; margin-bottom: 12px; border-left: 5px solid var(--moon-blue); text-decoration: none; color: #fff; transition: 0.3s; cursor: pointer; }
+        .pipe-card { position: relative; display: flex; align-items: center; padding: 12px 42px 12px 12px; background: rgba(255,255,255,0.05); border-radius: 15px 50px 50px 15px; margin-bottom: 12px; border-left: 5px solid var(--moon-blue); text-decoration: none; color: #fff; transition: 0.3s; cursor: pointer; }
         .pipe-card.pinned { border-left: 5px solid var(--moon-pink); }
         .pipe-card.selected { border-left: 5px solid var(--moon-pink); box-shadow: 0 0 15px var(--moon-pink); transform: scale(1.02); }
         .recent-mate-details { min-width: 0; margin-left: 15px; font-weight: bold; }

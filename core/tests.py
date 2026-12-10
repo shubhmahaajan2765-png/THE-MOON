@@ -5700,7 +5700,7 @@ class TalkRoomAndPersonalChatTests(SimpleTestCase):
         from django.contrib.staticfiles import finders
         self.assertIsNotNone(finders.find('js/moon_chat_fx.js'))
         fx_js = (pathlib.Path(settings.BASE_DIR) / 'static' / 'js' / 'moon_chat_fx.js').read_text(encoding='utf-8')
-        for marker in ('MoonChatFX', 'moon-fx-ring', 'moon-fx-spark', 'moon-back-kick', 'moon-icon-pop', 'moon-fx-exit-back', 'moon-fx-exit-open', 'openModal'):
+        for marker in ('MoonChatFX', 'moon-fx-layer', 'moon-fx-flat', 'moon-fx-ring', 'moon-fx-spark', 'moon-back-kick', 'moon-icon-pop', 'openModal'):
             self.assertIn(marker, fx_js)
 
         base = pathlib.Path(settings.BASE_DIR) / 'templates' / 'core'
