@@ -10,7 +10,7 @@
     
     <style>
         :root { --moon-pink: #ff1493; --moon-blue: #5FBDFF; --moon-purple: #2F0D66; }
-        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
         body { font-family: 'Roboto', sans-serif; background: black; color: #fff; overflow-x: hidden; min-height: 100vh; }
         
@@ -86,12 +86,25 @@
         .heart-btn { font-size: 38px !important; color: #555; transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
         
         .heart-btn.liked { 
-            color: #ff0000 !important; 
+            color: #ff1744 !important; 
             transform: scale(1.1); 
-            filter: drop-shadow(0 0 8px #ff0000); 
+            filter: drop-shadow(0 0 10px rgba(255, 23, 68, 0.85)); 
         }
         .heart-btn.like-pop { animation: heartLikePop .65s cubic-bezier(.2,.8,.2,1); }
         .heart-btn.unlike-pop { animation: heartUnlikePop .5s ease-out; }
+        .like-burst-ring {
+            position: absolute; top: 50%; left: 50%; width: 58px; height: 58px;
+            border-radius: 50%; pointer-events: none;
+            border: 2.5px solid #ff2e88;
+            box-shadow: 0 0 18px rgba(255, 46, 136, 0.9), 0 0 28px rgba(95, 189, 255, 0.45);
+            transform: translate(-50%, -50%) scale(0.35);
+            animation: likeBurstRing 560ms cubic-bezier(.16, .85, .3, 1) forwards;
+            z-index: 7;
+        }
+        @keyframes likeBurstRing {
+            0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.35); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1.85); }
+        }
         @keyframes heartLikePop {
             0% { transform:scale(.75) rotate(0); }
             35% { transform:scale(1.65) rotate(-12deg); }
@@ -172,21 +185,80 @@
         .vip-send-btn:active { transform: scale(0.95); }
         .vip-send-btn.sent { background: #222; color: #555; box-shadow: none; cursor: default; }
 
-        /* Balloon Rain (Like) */
-        .heart-balloon { 
-            position: fixed; top:var(--origin-y); left:var(--origin-x); font-size: 2.5rem; color: var(--moon-pink);
-            z-index: 10001; pointer-events: none;
-            animation: flyUpAndFade 3.5s cubic-bezier(.18,.67,.35,1) forwards;
-            filter: drop-shadow(0 0 10px var(--moon-pink));
+        /* Full-Screen Heart Celebration Stage (Profile Posts Only) */
+        #moonFullScreenHeartStage {
+            position: fixed; inset: 0; z-index: 10001;
+            pointer-events: none; overflow: hidden;
         }
-        @keyframes flyUpAndFade { 
-            0% { transform:translate(-50%,0) scale(.4) rotate(0); opacity:0; }
-            12% { opacity:1; }
-            100% { transform:translate(calc(-50% + var(--drift)), -100vh) scale(1.25) rotate(var(--spin)); opacity:0; }
+        .heart-screen-aura {
+            position: absolute; inset: 0; pointer-events: none;
+            background: radial-gradient(circle at var(--aura-x, 50%) var(--aura-y, 65%), rgba(255, 20, 147, 0.22), rgba(95, 189, 255, 0.1) 42%, transparent 74%);
+            animation: heartScreenAura 1.15s cubic-bezier(.22, 1, .36, 1) forwards;
+        }
+        @keyframes heartScreenAura {
+            0% { opacity: 0; transform: scale(0.85); }
+            24% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(1.12); }
+        }
+        .heart-balloon { 
+            position: fixed;
+            top: var(--origin-y); left: var(--origin-x);
+            font-size: var(--heart-size, 2.2rem);
+            color: var(--moon-pink);
+            z-index: 10001; pointer-events: none;
+            will-change: transform, opacity;
+            animation: flyFullScreenHeart var(--dur, 3.6s) cubic-bezier(.18,.68,.32,1) var(--delay, 0ms) both;
+            filter: drop-shadow(0 0 12px currentColor);
+        }
+        .heart-scatter-balloon {
+            position: fixed;
+            top: var(--origin-y); left: var(--origin-x);
+            font-size: var(--heart-size, 2rem);
+            color: var(--moon-pink);
+            z-index: 10002; pointer-events: none;
+            will-change: transform, opacity;
+            animation: scatterFullScreenHeart var(--dur, 2.4s) cubic-bezier(.16,.84,.3,1) var(--delay, 0ms) both;
+            filter: drop-shadow(0 0 14px currentColor);
+        }
+        @keyframes flyFullScreenHeart { 
+            0% {
+                transform: translate3d(-50%, 0, 0) scale(.3) rotate(0deg);
+                opacity: 0;
+            }
+            12% {
+                opacity: 1;
+                transform: translate3d(calc(-50% + var(--sway-1)), -12vh, 0) scale(var(--heart-scale, 1)) rotate(var(--spin-1, -12deg));
+            }
+            50% {
+                opacity: .96;
+                transform: translate3d(calc(-50% + var(--sway-2)), -60vh, 0) scale(calc(var(--heart-scale, 1) * 1.16)) rotate(var(--spin-2, 14deg));
+            }
+            84% {
+                opacity: .72;
+                transform: translate3d(calc(-50% + var(--sway-3)), -102vh, 0) scale(calc(var(--heart-scale, 1) * .96)) rotate(var(--spin-3, -10deg));
+            }
+            100% {
+                transform: translate3d(calc(-50% + var(--sway-end)), -124vh, 0) scale(calc(var(--heart-scale, 1) * .78)) rotate(var(--spin-end, 18deg));
+                opacity: 0;
+            }
+        }
+        @keyframes scatterFullScreenHeart {
+            0% {
+                transform: translate3d(-50%, -50%, 0) scale(.25) rotate(0deg);
+                opacity: 0;
+            }
+            15% {
+                opacity: 1;
+                transform: translate3d(calc(-50% + var(--burst-x) * 0.45), calc(-50% + var(--burst-y) * 0.45), 0) scale(1.25) rotate(var(--spin-1, 14deg));
+            }
+            100% {
+                opacity: 0;
+                transform: translate3d(calc(-50% + var(--burst-x)), calc(-50% + var(--burst-y) - 42vh), 0) scale(.85) rotate(var(--spin-end, -22deg));
+            }
         }
         
         @media (prefers-reduced-motion:reduce) {
-            .heart-balloon, .heart-particle, .heart-btn.like-pop, .heart-btn.unlike-pop {
+            .heart-balloon, .heart-scatter-balloon, .heart-screen-aura, .like-burst-ring, .heart-particle, .heart-btn.like-pop, .heart-btn.unlike-pop {
                 animation-duration:.01ms !important;
             }
             .post-media, .heart-btn { transition:none !important; }
@@ -586,6 +658,53 @@
             document.getElementById('likes-overlay').style.display = 'none';
         }
 
+        function playHeartButtonFeedback(btn, mediaArea, likeContainer, isLiked) {
+            btn.classList.toggle('liked', isLiked);
+            btn.classList.remove('like-pop', 'unlike-pop');
+            void btn.offsetWidth;
+            btn.classList.add(isLiked ? 'like-pop' : 'unlike-pop');
+            window.setTimeout(() => btn.classList.remove('like-pop', 'unlike-pop'), 700);
+
+            if (likeContainer) {
+                if (isLiked) {
+                    const ring = document.createElement('span');
+                    ring.className = 'like-burst-ring';
+                    likeContainer.appendChild(ring);
+                    window.setTimeout(() => ring.remove(), 580);
+                }
+                const particleCount = isLiked ? 10 : 5;
+                for (let index = 0; index < particleCount; index++) {
+                    const particle = document.createElement('span');
+                    const angle = (Math.PI * 2 * index) / particleCount;
+                    const distance = isLiked ? 52 : 32;
+                    particle.className = `heart-particle${isLiked ? '' : ' unlike'}`;
+                    particle.textContent = isLiked ? '♥' : '♡';
+                    particle.style.setProperty('--particle-x', `${Math.cos(angle) * distance}px`);
+                    particle.style.setProperty('--particle-y', `${Math.sin(angle) * distance}px`);
+                    likeContainer.appendChild(particle);
+                    window.setTimeout(() => particle.remove(), 850);
+                }
+            }
+
+            if (isLiked && mediaArea) {
+                mediaArea.classList.remove('post-zoom');
+                void mediaArea.offsetWidth;
+                mediaArea.classList.add('post-zoom');
+                window.setTimeout(() => mediaArea.classList.remove('post-zoom'), 320);
+            }
+        }
+
+        function getHeartStage() {
+            let stage = document.getElementById('moonFullScreenHeartStage');
+            if (!stage) {
+                stage = document.createElement('div');
+                stage.id = 'moonFullScreenHeartStage';
+                stage.setAttribute('aria-hidden', 'true');
+                document.body.appendChild(stage);
+            }
+            return stage;
+        }
+
         function toggleLike(postId) {
             const btn = document.getElementById('btn-' + postId);
             const countSpan = document.getElementById('count-' + postId);
@@ -594,7 +713,13 @@
             const likeContainer = btn.closest('.like-container');
             if (likeContainer?.dataset.pending === 'true') return;
             if (likeContainer) likeContainer.dataset.pending = 'true';
-            
+
+            const wasLiked = btn.classList.contains('liked');
+            const predictedLiked = !wasLiked;
+            const playedRain = predictedLiked;
+            playHeartButtonFeedback(btn, mediaArea, likeContainer, predictedLiked);
+            if (predictedLiked) createBalloonRain(mediaArea, btn);
+
             fetch('/toggle_like/', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
@@ -611,37 +736,17 @@
                 if (countSpan && data.likes_count !== null) {
                     countSpan.innerText = data.likes_count;
                 }
-                btn.classList.toggle('liked', data.liked === true);
-                btn.classList.remove('like-pop', 'unlike-pop');
-                void btn.offsetWidth;
-                btn.classList.add(data.liked ? 'like-pop' : 'unlike-pop');
-                window.setTimeout(
-                    () => btn.classList.remove('like-pop', 'unlike-pop'),
-                    700,
-                );
-
-                if (likeContainer) {
-                    const particleCount = data.liked ? 8 : 5;
-                    for (let index = 0; index < particleCount; index++) {
-                        const particle = document.createElement('span');
-                        const angle = (Math.PI * 2 * index) / particleCount;
-                        const distance = data.liked ? 46 : 32;
-                        particle.className = `heart-particle${data.liked ? '' : ' unlike'}`;
-                        particle.textContent = data.liked ? '♥' : '♡';
-                        particle.style.setProperty('--particle-x', `${Math.cos(angle) * distance}px`);
-                        particle.style.setProperty('--particle-y', `${Math.sin(angle) * distance}px`);
-                        likeContainer.appendChild(particle);
-                        window.setTimeout(() => particle.remove(), 850);
-                    }
+                const serverLiked = data.liked === true;
+                btn.classList.toggle('liked', serverLiked);
+                if (serverLiked && !playedRain) {
+                    playHeartButtonFeedback(btn, mediaArea, likeContainer, true);
+                    createBalloonRain(mediaArea, btn);
+                } else if (!serverLiked && playedRain) {
+                    btn.classList.remove('liked');
                 }
-
-                mediaArea.classList.remove('post-zoom');
-                void mediaArea.offsetWidth;
-                mediaArea.classList.add('post-zoom');
-                window.setTimeout(() => mediaArea.classList.remove('post-zoom'), 320);
-                if (data.liked) createBalloonRain(mediaArea);
             })
             .catch(err => {
+                btn.classList.toggle('liked', wasLiked);
                 console.error('Like Error:', err);
                 alert(err.message || 'Could not update like. Please try again.');
             })
@@ -650,25 +755,88 @@
             });
         }
 
-        function createBalloonRain(origin) {
-            const bounds = origin.getBoundingClientRect();
+        function createBalloonRain(origin, triggerBtn) {
+            const stage = getHeartStage();
+            const sourceEl = triggerBtn || origin;
+            const bounds = sourceEl.getBoundingClientRect();
             const originX = bounds.left + bounds.width / 2;
             const originY = bounds.top + bounds.height / 2;
-            const colors = ['#ff4f91', '#ff6b6b', '#ff9ac5', '#ffd166'];
-            const symbols = ['♥', '💖', '💕', '💗'];
-            for (let index = 0; index < 14; index++) {
+            const vw = Math.max(window.innerWidth || 360, 320);
+            const vh = Math.max(window.innerHeight || 640, 480);
+
+            const aura = document.createElement('div');
+            aura.className = 'heart-screen-aura';
+            aura.style.setProperty('--aura-x', `${Math.round((originX / vw) * 100)}%`);
+            aura.style.setProperty('--aura-y', `${Math.round((originY / vh) * 100)}%`);
+            stage.appendChild(aura);
+            window.setTimeout(() => aura.remove(), 1250);
+
+            const colors = ['#ff1493', '#ff4f91', '#ff2e63', '#ff85b3', '#ffd166', '#5FBDFF', '#d97bff'];
+            const symbols = ['♥', '💖', '💕', '💗', '💓'];
+            const fragment = document.createDocumentFragment();
+            const nodes = [];
+
+            // Wave 1: 28 hearts evenly distributed across the ENTIRE screen width (0vw -> 100vw)
+            const waveCount = 28;
+            for (let index = 0; index < waveCount; index++) {
                 const balloon = document.createElement('span');
                 balloon.className = 'heart-balloon';
+                const colPct = ((index + 0.25 + Math.random() * 0.5) / waveCount) * 96 + 2;
+                const startY = vh * (0.72 + Math.random() * 0.34);
+                const sway = (Math.random() * 140 + 40) * (index % 2 === 0 ? 1 : -1);
+                const duration = (2.6 + Math.random() * 1.4).toFixed(2);
+                const delay = Math.round((index % 14) * 38 + Math.random() * 60);
+                const size = (1.35 + Math.random() * 1.65).toFixed(2);
+
                 balloon.textContent = symbols[index % symbols.length];
-                balloon.style.setProperty('--origin-x', `${originX}px`);
-                balloon.style.setProperty('--origin-y', `${originY}px`);
-                balloon.style.setProperty('--drift', `${Math.random() * 180 - 90}px`);
-                balloon.style.setProperty('--spin', `${Math.random() * 70 - 35}deg`);
                 balloon.style.color = colors[index % colors.length];
-                balloon.style.animationDelay = `${index * 45}ms`;
-                document.body.appendChild(balloon);
-                window.setTimeout(() => balloon.remove(), 4300);
+                balloon.style.setProperty('--origin-x', `${colPct.toFixed(1)}vw`);
+                balloon.style.setProperty('--origin-y', `${startY.toFixed(0)}px`);
+                balloon.style.setProperty('--heart-size', `${size}rem`);
+                balloon.style.setProperty('--heart-scale', (0.8 + Math.random() * 0.65).toFixed(2));
+                balloon.style.setProperty('--sway-1', `${(sway * 0.4).toFixed(0)}px`);
+                balloon.style.setProperty('--sway-2', `${(-sway * 0.65).toFixed(0)}px`);
+                balloon.style.setProperty('--sway-3', `${(sway * 0.8).toFixed(0)}px`);
+                balloon.style.setProperty('--sway-end', `${(Math.random() * 120 - 60).toFixed(0)}px`);
+                balloon.style.setProperty('--spin-1', `${Math.round(Math.random() * 28 - 14)}deg`);
+                balloon.style.setProperty('--spin-2', `${Math.round(Math.random() * 44 - 22)}deg`);
+                balloon.style.setProperty('--spin-3', `${Math.round(Math.random() * 36 - 18)}deg`);
+                balloon.style.setProperty('--spin-end', `${Math.round(Math.random() * 70 - 35)}deg`);
+                balloon.style.setProperty('--dur', `${duration}s`);
+                balloon.style.setProperty('--delay', `${delay}ms`);
+                fragment.appendChild(balloon);
+                nodes.push(balloon);
             }
+
+            // Wave 2: 14 burst hearts shooting outward from the liked heart button to all screen corners
+            const scatterCount = 14;
+            for (let j = 0; j < scatterCount; j++) {
+                const burst = document.createElement('span');
+                burst.className = 'heart-scatter-balloon';
+                const angle = (Math.PI * 2 * j) / scatterCount + (Math.random() * 0.3 - 0.15);
+                const reachX = Math.cos(angle) * (vw * (0.28 + Math.random() * 0.34));
+                const reachY = Math.sin(angle) * (vh * (0.22 + Math.random() * 0.25)) - vh * 0.12;
+                const delay = Math.round(j * 22);
+
+                burst.textContent = symbols[(j + 1) % symbols.length];
+                burst.style.color = colors[(j + 2) % colors.length];
+                burst.style.setProperty('--origin-x', `${originX.toFixed(0)}px`);
+                burst.style.setProperty('--origin-y', `${originY.toFixed(0)}px`);
+                burst.style.setProperty('--heart-size', `${(1.6 + Math.random() * 1.1).toFixed(2)}rem`);
+                burst.style.setProperty('--burst-x', `${reachX.toFixed(0)}px`);
+                burst.style.setProperty('--burst-y', `${reachY.toFixed(0)}px`);
+                burst.style.setProperty('--spin-1', `${Math.round(Math.random() * 30 - 15)}deg`);
+                burst.style.setProperty('--spin-end', `${Math.round(Math.random() * 90 - 45)}deg`);
+                burst.style.setProperty('--dur', `${(1.85 + Math.random() * 0.8).toFixed(2)}s`);
+                burst.style.setProperty('--delay', `${delay}ms`);
+                fragment.appendChild(burst);
+                nodes.push(burst);
+            }
+
+            stage.appendChild(fragment);
+            window.setTimeout(() => {
+                nodes.forEach(node => node.remove());
+            }, 4600);
         }
 
         const selectedPostId = '{{ selected_post_id|default:""|escapejs }}';

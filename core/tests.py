@@ -5745,6 +5745,18 @@ class TalkRoomAndPersonalChatTests(SimpleTestCase):
             self.assertEqual(lock_res.status_code, 200)
             self.assertFalse(json.loads(lock_res.content)['is_protected'])
 
+    def test_profile_posts_template_has_fullscreen_heart_celebration(self):
+        import pathlib
+        show_post_html = (pathlib.Path(settings.BASE_DIR) / 'templates' / 'core' / 'TM show post.html').read_text(encoding='utf-8')
+        for marker in (
+            'moonFullScreenHeartStage',
+            'flyFullScreenHeart',
+            'scatterFullScreenHeart',
+            'heart-screen-aura',
+            'like-burst-ring',
+        ):
+            self.assertIn(marker, show_post_html)
+
 
 
 
