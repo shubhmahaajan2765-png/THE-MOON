@@ -5897,6 +5897,14 @@ def notification_sync_token_api(request):
     })
 
 
+def _coerce_aware_dt(dt, fallback_now):
+    if dt is None:
+        return fallback_now
+    if timezone.is_naive(dt):
+        return timezone.make_aware(dt, timezone.get_current_timezone())
+    return dt
+
+
 def live_notifications_feed_api(request):
     me = _resolve_notification_user(request)
     if not me:
@@ -5915,13 +5923,13 @@ def live_notifications_feed_api(request):
     unread_notifs = [n for n in recent_notifs if not getattr(n, 'is_read', False)]
 
     recent_msgs = list(
-        Message.objects.filter(receiver=me).select_related('sender').order_by('-timestamp')[:20]
+        Message.objects.filter(receiver=me).select_related('sender').order_by('-timestamp')[:25]
     )
     unread_msgs = [m for m in recent_msgs if not getattr(m, 'is_read', False)]
 
     combined = []
     for n in unread_notifs:
-        created = getattr(n, 'created_at', None) or now
+        created = _coerce_aware_dt(getattr(n, 'created_at', None), now)
         sender_label = (getattr(n, 'display_id', None) or '').strip()
         raw_msg = (getattr(n, 'message', None) or '').strip()
         if sender_label and raw_msg and not raw_msg.startswith('@'):
@@ -5949,7 +5957,7 @@ def live_notifications_feed_api(request):
 
     for m in unread_msgs:
         sender_uid = m.sender.user_id if getattr(m, 'sender', None) else 'MoonWay'
-        created = getattr(m, 'timestamp', None) or now
+        created = _coerce_aware_dt(getattr(m, 'timestamp', None), now)
         is_hidden_or_vanish = sender_uid in hidden_partner_ids or bool(getattr(m, 'vanish_on_seen', False))
         if is_hidden_or_vanish:
             body = 'Sent you a new message'
@@ -5961,10 +5969,16 @@ def live_notifications_feed_api(request):
             body = 'Sent media in chat'
         else:
             raw_body = (getattr(m, 'body', None) or '').strip()
-            if raw_body.startswith('moon-post:'):
+            if raw_body.startswith('moon-post:') or raw_body.startswith('/show_user_posts/'):
                 body = 'Shared a post with you'
+            elif raw_body.startswith('moon-story:'):
+                story_parts = raw_body.split('\n', 1)
+                body = (story_parts[1].strip() if len(story_parts) > 1 and story_parts[1].strip() else 'Replied to your story')[:140]
             elif raw_body.startswith('moon-story-reply:'):
                 body = 'Replied to your story'
+            elif raw_body.startswith('moon-profile:'):
+                shared_uid = raw_body.split(':', 1)[1].strip()
+                body = f'Shared @{shared_uid} profile with you' if shared_uid else 'Shared a profile with you'
             else:
                 body = raw_body[:140] or 'Sent you a message'
 
@@ -5981,10 +5995,11 @@ def live_notifications_feed_api(request):
     group_unread_count = 0
     for grp in Group.objects.filter(members=me):
         read_state = GroupReadState.objects.filter(group=grp, user=me).first()
-        last_read_at = (
+        last_read_at = _coerce_aware_dt(
             getattr(read_state, 'last_read_at', None)
             or getattr(grp, 'created_at', None)
-            or (now - timedelta(hours=24))
+            or (now - timedelta(hours=24)),
+            now,
         )
         blocked_ids = set((getattr(grp, 'member_blocks', None) or {}).get(me.user_id, []))
         recent_gmsgs = list(
@@ -5997,8 +6012,8 @@ def live_notifications_feed_api(request):
             gm_uid = gm_sender.user_id if gm_sender else ''
             if not gm_uid or gm_uid == me.user_id or gm_uid in blocked_ids:
                 continue
-            gm_ts = getattr(gm, 'timestamp', None)
-            if gm_ts and last_read_at and gm_ts <= last_read_at:
+            gm_ts = _coerce_aware_dt(getattr(gm, 'timestamp', None), now)
+            if gm_ts <= last_read_at:
                 continue
             group_unread_count += 1
             gm_body = (getattr(gm, 'body', None) or '').strip()
@@ -6018,9 +6033,36 @@ def live_notifications_feed_api(request):
                 'title': f'{grp_name} (@{gm_uid})',
                 'body': gm_body[:160],
                 'target_url': f'/group_chat/{grp.id}/',
-                'age_seconds': max(0, int((now - (gm_ts or now)).total_seconds())),
-                '_sort_ts': gm_ts or now,
+                'age_seconds': max(0, int((now - gm_ts).total_seconds())),
+                '_sort_ts': gm_ts,
             })
+
+    try:
+        open_cutoff = now - timedelta(hours=2)
+        recent_open_msgs = list(
+            OpenMessage.objects.filter(
+                Q(visibility='custom', allowed_users=me)
+                | Q(visibility='tracking', sender__in=me.following.all())
+                | Q(visibility='trackers', sender__in=me.followers.all())
+            ).exclude(sender=me).select_related('sender').distinct().order_by('-timestamp')[:10]
+        )
+        for om in recent_open_msgs:
+            om_ts = _coerce_aware_dt(getattr(om, 'timestamp', None), now)
+            if om_ts < open_cutoff:
+                continue
+            om_sender = getattr(om, 'sender', None)
+            om_uid = om_sender.user_id if om_sender else 'MoonWay'
+            combined.append({
+                'id': f'open:{om.id}',
+                'kind': 'message',
+                'title': f'Open Chat (@{om_uid})',
+                'body': (getattr(om, 'body', None) or 'New Open Chat message').strip()[:140],
+                'target_url': '/open_chat/',
+                'age_seconds': max(0, int((now - om_ts).total_seconds())),
+                '_sort_ts': om_ts,
+            })
+    except Exception:
+        pass
 
     combined.sort(key=lambda item: item['_sort_ts'], reverse=True)
     items = [

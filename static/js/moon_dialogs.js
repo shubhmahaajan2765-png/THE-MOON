@@ -91,7 +91,17 @@
             '.moon-dlg-card.kind-success .moon-dlg-btn.primary{background:linear-gradient(135deg,#00f59b,#38bdf8);color:#031510}',
             '.moon-dlg-card.kind-error .moon-dlg-btn.primary{background:linear-gradient(135deg,#ff4757,#ff6b81);color:#fff}',
             '.moon-dlg-card.kind-confirm .moon-dlg-btn.primary,.moon-dlg-card.kind-prompt .moon-dlg-btn.primary{background:linear-gradient(135deg,#ff2e93,#a855f7);color:#fff}',
-            '.moon-dlg-btn.secondary{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#e2e8f0}'
+            '.moon-dlg-btn.secondary{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#e2e8f0}',
+            '@keyframes moonLiveSlideIn{0%{opacity:0;transform:translate(-50%,-24px) scale(.94)}100%{opacity:1;transform:translate(-50%,0) scale(1)}}',
+            '@keyframes moonLiveSlideOut{0%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-20px) scale(.95)}}',
+            '.moon-live-banner{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translate(-50%,0);z-index:2147483645;width:min(calc(100vw - 24px),410px);padding:12px 14px;border-radius:18px;background:linear-gradient(150deg,rgba(14,22,42,.97),rgba(6,9,20,.98));border:1px solid rgba(95,189,255,.55);box-shadow:0 16px 40px rgba(0,0,0,.78),0 0 24px rgba(95,189,255,.28);color:#fff;display:flex;align-items:center;gap:12px;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;animation:moonLiveSlideIn .28s cubic-bezier(.22,1.2,.36,1) forwards}',
+            '.moon-live-banner.closing{animation:moonLiveSlideOut .2s ease forwards}',
+            '.moon-live-banner.kind-message{border-color:rgba(255,20,147,.62);box-shadow:0 16px 40px rgba(0,0,0,.78),0 0 24px rgba(255,20,147,.26)}',
+            '.moon-live-badge{width:38px;height:38px;flex-shrink:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(95,189,255,.26),rgba(255,20,147,.18));border:1px solid rgba(95,189,255,.5);color:#5FBDFF;font-weight:800;font-size:15px}',
+            '.moon-live-copy{flex:1;min-width:0;text-align:left}',
+            '.moon-live-title{font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+            '.moon-live-body{font-size:12px;color:#cbd5e1;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+            '.moon-live-close{width:26px;height:26px;flex-shrink:0;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:#cbd5e1;font-size:14px;cursor:pointer}'
         ].join('');
         (document.head || document.documentElement).appendChild(style);
     }
@@ -265,10 +275,120 @@
         window.moonAlert(message);
     };
 
-    function syncAndroidNotifications() {
-        if (!window.MoonNotifications || typeof window.MoonNotifications.postMessage !== 'function') {
+    let activeLiveUser = null;
+    let livePollTimer = null;
+    let liveBannerTimer = null;
+
+    function normalizePath(rawUrl) {
+        try {
+            return new URL(rawUrl, window.location.origin).pathname.replace(/\/+$/, '');
+        } catch (e) {
+            return String(rawUrl || '').split('?')[0].replace(/\/+$/, '');
+        }
+    }
+
+    function showLiveDisplayBanner(item) {
+        if (!item || !document.body) return;
+        const targetUrl = item.target_url || '/tm_notify/';
+        if (normalizePath(targetUrl) === normalizePath(window.location.pathname)) {
             return;
         }
+        ensureStyles();
+        const prev = document.getElementById('moon-live-banner');
+        if (prev) prev.remove();
+        if (liveBannerTimer) window.clearTimeout(liveBannerTimer);
+
+        const banner = document.createElement('div');
+        banner.id = 'moon-live-banner';
+        banner.className = 'moon-live-banner ' + (item.kind === 'message' ? 'kind-message' : 'kind-social');
+
+        const badge = document.createElement('div');
+        badge.className = 'moon-live-badge';
+        badge.textContent = item.kind === 'message' ? '💬' : '☾';
+
+        const copy = document.createElement('div');
+        copy.className = 'moon-live-copy';
+        const titleEl = document.createElement('div');
+        titleEl.className = 'moon-live-title';
+        titleEl.textContent = item.title || 'The Moon';
+        const bodyEl = document.createElement('div');
+        bodyEl.className = 'moon-live-body';
+        bodyEl.textContent = item.body || 'New notification';
+        copy.append(titleEl, bodyEl);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'moon-live-close';
+        closeBtn.setAttribute('aria-label', 'Dismiss notification');
+        closeBtn.textContent = '×';
+        closeBtn.onclick = function (ev) {
+            ev.stopPropagation();
+            banner.classList.add('closing');
+            window.setTimeout(() => banner.remove(), 190);
+        };
+
+        banner.onclick = function () {
+            window.location.href = targetUrl;
+        };
+
+        banner.append(badge, copy, closeBtn);
+        document.body.appendChild(banner);
+        liveBannerTimer = window.setTimeout(() => {
+            if (document.body.contains(banner)) {
+                banner.classList.add('closing');
+                window.setTimeout(() => banner.remove(), 190);
+            }
+        }, 5500);
+    }
+
+    function pollLiveBannerFeed() {
+        if (!activeLiveUser || document.hidden) return;
+        fetch('/notifications/live_feed/', { credentials: 'same-origin', cache: 'no-store' })
+            .then(res => (res.ok ? res.json() : null))
+            .then(data => {
+                if (!data || data.status !== 'success' || !Array.isArray(data.items)) return;
+                const uid = data.user_id || activeLiveUser;
+                const storageKey = 'moon_banner_seen_' + uid;
+                const seededKey = 'moon_banner_seeded_' + uid;
+                let seenList = [];
+                try { seenList = JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch (e) {}
+                const seenSet = new Set(seenList);
+                const seeded = localStorage.getItem(seededKey) === '1';
+
+                let latestToShow = null;
+                for (let i = 0; i < data.items.length; i += 1) {
+                    const item = data.items[i];
+                    if (!item || !item.id || seenSet.has(item.id)) continue;
+                    seenList.push(item.id);
+                    seenSet.add(item.id);
+                    if (!latestToShow && (seeded || Number(item.age_seconds || 9999) <= 45)) {
+                        latestToShow = item;
+                    }
+                }
+                try {
+                    localStorage.setItem(seededKey, '1');
+                    localStorage.setItem(storageKey, JSON.stringify(seenList.slice(-150)));
+                } catch (e) {}
+
+                if (latestToShow) {
+                    showLiveDisplayBanner(latestToShow);
+                    if (window.MoonNotifications && typeof window.MoonNotifications.postMessage === 'function') {
+                        try { window.MoonNotifications.postMessage(JSON.stringify({ action: 'poll' })); } catch (e) {}
+                    }
+                }
+            })
+            .catch(() => {});
+    }
+
+    function startLiveBannerPolling(userId) {
+        activeLiveUser = userId;
+        if (livePollTimer) return;
+        pollLiveBannerFeed();
+        livePollTimer = window.setInterval(pollLiveBannerFeed, 8000);
+        window.addEventListener('focus', pollLiveBannerFeed);
+    }
+
+    function syncAndroidNotifications() {
         fetch('/notifications/sync_token/', { credentials: 'same-origin' })
             .then(function (res) {
                 return res.ok ? res.json() : null;
@@ -276,13 +396,23 @@
             .then(function (data) {
                 if (!data) return;
                 if (data.authenticated && data.token && data.user_id) {
-                    window.MoonNotifications.postMessage(JSON.stringify({
-                        action: 'sync',
-                        user_id: data.user_id,
-                        token: data.token,
-                    }));
+                    startLiveBannerPolling(data.user_id);
+                    if (window.MoonNotifications && typeof window.MoonNotifications.postMessage === 'function') {
+                        window.MoonNotifications.postMessage(JSON.stringify({
+                            action: 'sync',
+                            user_id: data.user_id,
+                            token: data.token,
+                        }));
+                    }
                 } else if (data.authenticated === false) {
-                    window.MoonNotifications.postMessage(JSON.stringify({ action: 'clear' }));
+                    activeLiveUser = null;
+                    if (livePollTimer) {
+                        window.clearInterval(livePollTimer);
+                        livePollTimer = null;
+                    }
+                    if (window.MoonNotifications && typeof window.MoonNotifications.postMessage === 'function') {
+                        window.MoonNotifications.postMessage(JSON.stringify({ action: 'clear' }));
+                    }
                 }
             })
             .catch(function () {});

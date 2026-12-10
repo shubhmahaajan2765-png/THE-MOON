@@ -5689,6 +5689,63 @@ class ExternalNotificationFeedTests(SimpleTestCase):
         content = (pathlib.Path(settings.BASE_DIR) / 'static' / 'js' / 'moon_dialogs.js').read_text(encoding='utf-8')
         self.assertIn('window.MoonNotifications', content)
         self.assertIn('/notifications/sync_token/', content)
+        self.assertIn('/notifications/live_feed/', content)
+        self.assertIn('showLiveDisplayBanner', content)
+        self.assertIn('moon-live-banner', content)
+
+    def test_live_feed_formats_story_replies_profile_shares_and_naive_timestamps(self):
+        from datetime import datetime
+        from .views import live_notifications_feed_api, notification_sync_token_api
+        from .models import UserProfile, Notification, Message, HiddenPersonalChat, Group, GroupReadState, GroupMessage
+
+        users_mgr = _MemRadioManager([self.me, self.sender], lambda oid: {'pk': str(oid)}, UserProfile)
+        msgs = [
+            SimpleNamespace(
+                id='ms1',
+                sender=self.sender,
+                receiver=self.me,
+                body='moon-story:67abcdef0123456789abcdef\nReplied to your story: Nice pic!',
+                post_media=None,
+                voice_note=None,
+                video_note=None,
+                vanish_on_seen=False,
+                is_read=False,
+                timestamp=datetime(2026, 12, 10, 12, 5, 0),
+            ),
+            SimpleNamespace(
+                id='mp1',
+                sender=self.sender,
+                receiver=self.me,
+                body='moon-profile:nidhus_1',
+                post_media=None,
+                voice_note=None,
+                video_note=None,
+                vanish_on_seen=False,
+                is_read=False,
+                timestamp=datetime(2026, 12, 10, 12, 0, 0),
+            ),
+        ]
+
+        with patch('core.views.UserProfile.objects', users_mgr), \
+             patch('core.views.Notification.objects', _MemRadioManager([], lambda oid: {}, Notification)), \
+             patch('core.views.Message.objects', _MemRadioManager(msgs, lambda oid: {}, Message)), \
+             patch('core.views.HiddenPersonalChat.objects', _MemRadioManager([], lambda oid: {}, HiddenPersonalChat)), \
+             patch('core.views.Group.objects', _MemRadioManager([], lambda oid: {}, Group)), \
+             patch('core.views.GroupReadState.objects', _MemRadioManager([], lambda oid: {}, GroupReadState)), \
+             patch('core.views.GroupMessage.objects', _MemRadioManager([], lambda oid: {}, GroupMessage)):
+            tok_req = self.factory.get('/notifications/sync_token/')
+            tok_req.session = _FakeSession({'user_id': 'moon_me'})
+            token = json.loads(notification_sync_token_api(tok_req).content)['token']
+
+            feed_req = self.factory.get('/notifications/live_feed/', HTTP_X_MOON_NOTIF_TOKEN=token)
+            feed_req.session = _FakeSession({})
+            feed_res = live_notifications_feed_api(feed_req)
+            self.assertEqual(feed_res.status_code, 200)
+            items = json.loads(feed_res.content)['items']
+            story_item = next(i for i in items if i['id'] == 'msg:ms1')
+            profile_item = next(i for i in items if i['id'] == 'msg:mp1')
+            self.assertEqual(story_item['body'], 'Replied to your story: Nice pic!')
+            self.assertEqual(profile_item['body'], 'Shared @nidhus_1 profile with you')
 
 
 class TalkRoomAndPersonalChatTests(SimpleTestCase):

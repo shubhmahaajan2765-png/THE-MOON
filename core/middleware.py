@@ -33,7 +33,7 @@ class MoonDialogMiddleware:
         static_url = settings.STATIC_URL or '/static/'
         if not static_url.endswith('/'):
             static_url = f'{static_url}/'
-        script_tag = f'<script src="{static_url}js/moon_dialogs.js?v=3"></script>'
+        script_tag = f'<script src="{static_url}js/moon_dialogs.js?v=4"></script>'
 
         updated, count = _HEAD_OPEN_RE.subn(rf'\1\n    {script_tag}', html, count=1)
         if not count:
