@@ -4525,7 +4525,10 @@ class _MemRadioQS:
                 matched = str(cls._get_field_val(obj, key[:-8]) or '').lower() == str(val).lower()
             else:
                 actual = cls._get_field_val(obj, key)
-                if key in ('pk', 'id', '_id') or key.endswith('_id') or hasattr(val, '_id') or hasattr(val, 'pk'):
+                if isinstance(actual, (list, tuple, set)):
+                    target_cmp = str(cls._norm_cmp(val))
+                    matched = any(str(cls._norm_cmp(el)) == target_cmp for el in actual)
+                elif key in ('pk', 'id', '_id') or key.endswith('_id') or hasattr(val, '_id') or hasattr(val, 'pk'):
                     matched = str(cls._norm_cmp(actual)) == str(cls._norm_cmp(val))
                 else:
                     matched = actual == val
@@ -5386,11 +5389,57 @@ class ExternalNotificationFeedTests(SimpleTestCase):
             ),
         ]
         hidden_chats = [SimpleNamespace(owner=self.me, partner=self.hidden_sender)]
+        grp = SimpleNamespace(
+            id='grp1',
+            name='Moon Crew',
+            members=[self.me, self.sender],
+            created_at=timezone.now() - timedelta(hours=2),
+            member_blocks={},
+        )
+        read_states = [SimpleNamespace(group=grp, user=self.me, last_read_at=timezone.now() - timedelta(minutes=5))]
+        gmsgs = [
+            SimpleNamespace(
+                id='gm1',
+                group=grp,
+                sender=self.sender,
+                body='Hey team, live radio starts now!',
+                image=None,
+                voice_note=None,
+                video_note=None,
+                is_system=False,
+                timestamp=timezone.now() - timedelta(seconds=2),
+            ),
+            SimpleNamespace(
+                id='gm2',
+                group=grp,
+                sender=self.sender,
+                body='Old read message',
+                image=None,
+                voice_note=None,
+                video_note=None,
+                is_system=False,
+                timestamp=timezone.now() - timedelta(minutes=10),
+            ),
+            SimpleNamespace(
+                id='gm3',
+                group=grp,
+                sender=self.me,
+                body='My own message',
+                image=None,
+                voice_note=None,
+                video_note=None,
+                is_system=False,
+                timestamp=timezone.now(),
+            ),
+        ]
 
         with patch('core.views.UserProfile.objects', users_mgr), \
              patch('core.views.Notification.objects', _MemRadioManager(notifs, lambda oid: {}, Notification)), \
              patch('core.views.Message.objects', _MemRadioManager(msgs, lambda oid: {}, Message)), \
-             patch('core.views.HiddenPersonalChat.objects', _MemRadioManager(hidden_chats, lambda oid: {}, HiddenPersonalChat)):
+             patch('core.views.HiddenPersonalChat.objects', _MemRadioManager(hidden_chats, lambda oid: {}, HiddenPersonalChat)), \
+             patch('core.views.Group.objects', _MemRadioManager([grp], lambda oid: {}, Group)), \
+             patch('core.views.GroupReadState.objects', _MemRadioManager(read_states, lambda oid: {}, GroupReadState)), \
+             patch('core.views.GroupMessage.objects', _MemRadioManager(gmsgs, lambda oid: {}, GroupMessage)):
             tok_req = self.factory.get('/notifications/sync_token/')
             tok_req.session = _FakeSession({'user_id': 'moon_me'})
             tok_data = json.loads(notification_sync_token_api(tok_req).content)
@@ -5403,12 +5452,19 @@ class ExternalNotificationFeedTests(SimpleTestCase):
             feed_res = live_notifications_feed_api(feed_req)
             self.assertEqual(feed_res.status_code, 200)
             feed_data = json.loads(feed_res.content)
-            self.assertEqual(feed_data['unread_count'], 3)
+            self.assertEqual(feed_data['unread_count'], 4)
             ids = [item['id'] for item in feed_data['items']]
             self.assertIn('notif:n1', ids)
             self.assertNotIn('notif:n2', ids)
             self.assertIn('msg:m1', ids)
             self.assertIn('msg:m2', ids)
+            self.assertIn('grp:gm1', ids)
+            self.assertNotIn('grp:gm2', ids)
+            self.assertNotIn('grp:gm3', ids)
+
+            grp_item = next(item for item in feed_data['items'] if item['id'] == 'grp:gm1')
+            self.assertEqual(grp_item['title'], 'Moon Crew (@moon_friend)')
+            self.assertEqual(grp_item['target_url'], '/group_chat/grp1/')
 
             hidden_item = next(item for item in feed_data['items'] if item['id'] == 'msg:m2')
             self.assertEqual(hidden_item['body'], 'Sent you a new message')

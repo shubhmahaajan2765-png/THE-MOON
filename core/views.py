@@ -5782,6 +5782,50 @@ def live_notifications_feed_api(request):
             '_sort_ts': created,
         })
 
+    group_unread_count = 0
+    for grp in Group.objects.filter(members=me):
+        read_state = GroupReadState.objects.filter(group=grp, user=me).first()
+        last_read_at = (
+            getattr(read_state, 'last_read_at', None)
+            or getattr(grp, 'created_at', None)
+            or (now - timedelta(hours=24))
+        )
+        blocked_ids = set((getattr(grp, 'member_blocks', None) or {}).get(me.user_id, []))
+        recent_gmsgs = list(
+            GroupMessage.objects.filter(group=grp).select_related('sender').order_by('-timestamp')[:15]
+        )
+        for gm in recent_gmsgs:
+            if getattr(gm, 'is_system', False):
+                continue
+            gm_sender = getattr(gm, 'sender', None)
+            gm_uid = gm_sender.user_id if gm_sender else ''
+            if not gm_uid or gm_uid == me.user_id or gm_uid in blocked_ids:
+                continue
+            gm_ts = getattr(gm, 'timestamp', None)
+            if gm_ts and last_read_at and gm_ts <= last_read_at:
+                continue
+            group_unread_count += 1
+            gm_body = (getattr(gm, 'body', None) or '').strip()
+            if not gm_body:
+                if getattr(gm, 'image', None):
+                    gm_body = 'Sent media in group'
+                elif getattr(gm, 'voice_note', None):
+                    gm_body = 'Sent a voice note in group'
+                elif getattr(gm, 'video_note', None):
+                    gm_body = 'Sent a video note in group'
+                else:
+                    gm_body = 'Sent a message in group'
+            grp_name = (getattr(grp, 'name', None) or 'Group').strip()
+            combined.append({
+                'id': f'grp:{gm.id}',
+                'kind': 'message',
+                'title': f'{grp_name} (@{gm_uid})',
+                'body': gm_body[:160],
+                'target_url': f'/group_chat/{grp.id}/',
+                'age_seconds': max(0, int((now - (gm_ts or now)).total_seconds())),
+                '_sort_ts': gm_ts or now,
+            })
+
     combined.sort(key=lambda item: item['_sort_ts'], reverse=True)
     items = [
         {k: v for k, v in item.items() if k != '_sort_ts'}
@@ -5790,7 +5834,7 @@ def live_notifications_feed_api(request):
     return JsonResponse({
         'status': 'success',
         'user_id': me.user_id,
-        'unread_count': len(unread_notifs) + len(unread_msgs),
+        'unread_count': len(unread_notifs) + len(unread_msgs) + group_unread_count,
         'items': items,
     })
 
