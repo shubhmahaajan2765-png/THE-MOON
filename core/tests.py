@@ -125,6 +125,8 @@ from .views import (
     join_radio_session_feed_api,
     voice_recording_status_api,
     join_voice_recording_api,
+    notification_sync_token_api,
+    live_notifications_feed_api,
 )
 
 
@@ -4537,8 +4539,25 @@ class _MemRadioQS:
     def prefetch_related(self, *fields):
         return self
 
-    def filter(self, **kwargs):
-        return _MemRadioQS(self._store, [o for o in self._items if self._matches(o, kwargs, negate=False)])
+    @classmethod
+    def _match_q(cls, obj, q_obj):
+        if not isinstance(q_obj, Q):
+            return True
+        results = []
+        for child in q_obj.children:
+            if isinstance(child, Q):
+                results.append(cls._match_q(obj, child))
+            elif isinstance(child, tuple) and len(child) == 2:
+                results.append(cls._matches(obj, {child[0]: child[1]}, negate=False))
+        matched = any(results) if q_obj.connector == Q.OR else all(results)
+        return (not matched) if q_obj.negated else matched
+
+    def filter(self, *args, **kwargs):
+        matched_items = [
+            o for o in self._items
+            if all(self._match_q(o, arg) for arg in args) and self._matches(o, kwargs, negate=False)
+        ]
+        return _MemRadioQS(self._store, matched_items)
 
     def exclude(self, **kwargs):
         return _MemRadioQS(self._store, [o for o in self._items if self._matches(o, kwargs, negate=True)])
@@ -4625,8 +4644,8 @@ class _MemRadioManager:
     def prefetch_related(self, *fields):
         return self.all().prefetch_related(*fields)
 
-    def filter(self, **kwargs):
-        return self.all().filter(**kwargs)
+    def filter(self, *args, **kwargs):
+        return self.all().filter(*args, **kwargs)
 
     def exclude(self, **kwargs):
         return self.all().exclude(**kwargs)
@@ -5296,6 +5315,111 @@ class HealthzTests(SimpleTestCase):
         res = healthz_view(self.factory.get('/healthz/'))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(json.loads(res.content), {'status': 'ok'})
+
+
+class ExternalNotificationFeedTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.me = SimpleNamespace(pk=1, user_id='moon_me', first_name='Moon', last_name='Me')
+        self.sender = SimpleNamespace(pk=2, user_id='moon_friend', first_name='Friend', last_name='Two')
+        self.hidden_sender = SimpleNamespace(pk=3, user_id='moon_secret', first_name='Secret', last_name='Three')
+
+    def test_sync_token_and_live_feed_support_token_and_privacy(self):
+        anon_req = self.factory.get('/notifications/sync_token/')
+        anon_req.session = _FakeSession({})
+        anon_res = notification_sync_token_api(anon_req)
+        self.assertEqual(anon_res.status_code, 200)
+        self.assertFalse(json.loads(anon_res.content)['authenticated'])
+
+        unauth_req = self.factory.get('/notifications/live_feed/')
+        unauth_req.session = _FakeSession({})
+        unauth_feed = live_notifications_feed_api(unauth_req)
+        self.assertEqual(unauth_feed.status_code, 401)
+
+        users_mgr = _MemRadioManager([self.me, self.sender, self.hidden_sender], lambda oid: {'pk': str(oid)}, UserProfile)
+        notifs = [
+            SimpleNamespace(
+                id='n1',
+                user_id='moon_me',
+                display_id='moon_friend',
+                sender_id=None,
+                notification_type='FOLLOW_ALERT',
+                message='started following you!',
+                is_read=False,
+                created_at=timezone.now(),
+            ),
+            SimpleNamespace(
+                id='n2',
+                user_id='moon_me',
+                display_id='moon_friend',
+                sender_id=None,
+                notification_type='FOLLOW_ALERT',
+                message='old read item',
+                is_read=True,
+                created_at=timezone.now() - timedelta(minutes=10),
+            ),
+        ]
+        msgs = [
+            SimpleNamespace(
+                id='m1',
+                sender=self.sender,
+                receiver=self.me,
+                body='Hello from MoonWay!',
+                voice_note=None,
+                video_note=None,
+                post_media=None,
+                is_read=False,
+                vanish_on_seen=False,
+                timestamp=timezone.now(),
+            ),
+            SimpleNamespace(
+                id='m2',
+                sender=self.hidden_sender,
+                receiver=self.me,
+                body='Top secret text',
+                voice_note=None,
+                video_note=None,
+                post_media=None,
+                is_read=False,
+                vanish_on_seen=False,
+                timestamp=timezone.now() - timedelta(seconds=5),
+            ),
+        ]
+        hidden_chats = [SimpleNamespace(owner=self.me, partner=self.hidden_sender)]
+
+        with patch('core.views.UserProfile.objects', users_mgr), \
+             patch('core.views.Notification.objects', _MemRadioManager(notifs, lambda oid: {}, Notification)), \
+             patch('core.views.Message.objects', _MemRadioManager(msgs, lambda oid: {}, Message)), \
+             patch('core.views.HiddenPersonalChat.objects', _MemRadioManager(hidden_chats, lambda oid: {}, HiddenPersonalChat)):
+            tok_req = self.factory.get('/notifications/sync_token/')
+            tok_req.session = _FakeSession({'user_id': 'moon_me'})
+            tok_data = json.loads(notification_sync_token_api(tok_req).content)
+            self.assertTrue(tok_data['authenticated'])
+            token = tok_data['token']
+
+            # Background Android worker calls live_feed using X-Moon-Notif-Token without WebView cookies
+            feed_req = self.factory.get('/notifications/live_feed/', HTTP_X_MOON_NOTIF_TOKEN=token)
+            feed_req.session = _FakeSession({})
+            feed_res = live_notifications_feed_api(feed_req)
+            self.assertEqual(feed_res.status_code, 200)
+            feed_data = json.loads(feed_res.content)
+            self.assertEqual(feed_data['unread_count'], 3)
+            ids = [item['id'] for item in feed_data['items']]
+            self.assertIn('notif:n1', ids)
+            self.assertNotIn('notif:n2', ids)
+            self.assertIn('msg:m1', ids)
+            self.assertIn('msg:m2', ids)
+
+            hidden_item = next(item for item in feed_data['items'] if item['id'] == 'msg:m2')
+            self.assertEqual(hidden_item['body'], 'Sent you a new message')
+            self.assertNotIn('Top secret text', hidden_item['body'])
+
+    def test_moon_dialogs_syncs_android_notifications_channel(self):
+        import pathlib
+        content = (pathlib.Path(settings.BASE_DIR) / 'static' / 'js' / 'moon_dialogs.js').read_text(encoding='utf-8')
+        self.assertIn('window.MoonNotifications', content)
+        self.assertIn('/notifications/sync_token/', content)
+
 
 
 

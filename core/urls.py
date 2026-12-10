@@ -46,6 +46,8 @@ urlpatterns = [
     # 4. Notifications
     path('tm_notify/', views.notify_view, name='tm_notify'),
     path('notifications/', views.mark_all_read, name='mark_all_read'),
+    path('notifications/sync_token/', views.notification_sync_token_api, name='notification_sync_token'),
+    path('notifications/live_feed/', views.live_notifications_feed_api, name='live_notifications_feed'),
 
     # 5. Post & Story
     path('post_view/', views.create_post_view, name='post_view'),

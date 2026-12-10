@@ -264,4 +264,33 @@
     window.alert = function (message) {
         window.moonAlert(message);
     };
+
+    function syncAndroidNotifications() {
+        if (!window.MoonNotifications || typeof window.MoonNotifications.postMessage !== 'function') {
+            return;
+        }
+        fetch('/notifications/sync_token/', { credentials: 'same-origin' })
+            .then(function (res) {
+                return res.ok ? res.json() : null;
+            })
+            .then(function (data) {
+                if (!data) return;
+                if (data.authenticated && data.token && data.user_id) {
+                    window.MoonNotifications.postMessage(JSON.stringify({
+                        action: 'sync',
+                        user_id: data.user_id,
+                        token: data.token,
+                    }));
+                } else if (data.authenticated === false) {
+                    window.MoonNotifications.postMessage(JSON.stringify({ action: 'clear' }));
+                }
+            })
+            .catch(function () {});
+    }
+
+    if (document.readyState === 'loading') {
+        window.addEventListener('DOMContentLoaded', syncAndroidNotifications, { once: true });
+    } else {
+        syncAndroidNotifications();
+    }
 })();

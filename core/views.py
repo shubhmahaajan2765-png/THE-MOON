@@ -10,6 +10,7 @@ import hashlib
 import random
 import string
 from django.shortcuts import get_object_or_404, redirect, render
+from django.core import signing
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.core.files import File
@@ -5669,6 +5670,129 @@ def reset_password_request_view(request):
 def mark_all_read(request):
     Notification.objects.filter(user_id='user123', is_read=False).update(is_read=True)
     return JsonResponse({'status': 'success'})
+
+
+_NOTIF_SIGNING_SALT = 'moon-notif-sync'
+
+
+def _resolve_notification_user(request):
+    header_token = (request.META.get('HTTP_X_MOON_NOTIF_TOKEN') or '').strip()
+    if header_token:
+        try:
+            payload = signing.loads(header_token, salt=_NOTIF_SIGNING_SALT, max_age=60 * 60 * 24 * 365)
+            uid = str((payload or {}).get('uid') or '').strip()
+            if uid:
+                return UserProfile.objects.filter(user_id=uid).first()
+        except signing.BadSignature:
+            pass
+    session = getattr(request, 'session', None)
+    u_id = session.get('user_id') if session is not None else None
+    if not u_id:
+        return None
+    return UserProfile.objects.filter(user_id=u_id).first()
+
+
+def notification_sync_token_api(request):
+    session = getattr(request, 'session', None)
+    u_id = session.get('user_id') if session is not None else None
+    if not u_id:
+        return JsonResponse({'status': 'anon', 'authenticated': False})
+    me = UserProfile.objects.filter(user_id=u_id).first()
+    if not me:
+        return JsonResponse({'status': 'anon', 'authenticated': False})
+    token = signing.dumps({'uid': me.user_id}, salt=_NOTIF_SIGNING_SALT)
+    return JsonResponse({
+        'status': 'success',
+        'authenticated': True,
+        'user_id': me.user_id,
+        'token': token,
+    })
+
+
+def live_notifications_feed_api(request):
+    me = _resolve_notification_user(request)
+    if not me:
+        return JsonResponse({'status': 'error', 'message': 'Authentication required.'}, status=401)
+
+    now = timezone.now()
+    hidden_partner_ids = set()
+    for hidden_chat in HiddenPersonalChat.objects.filter(Q(owner=me) | Q(partner=me)).select_related('owner', 'partner'):
+        partner = hidden_chat.partner if hidden_chat.owner.user_id == me.user_id else hidden_chat.owner
+        if partner:
+            hidden_partner_ids.add(partner.user_id)
+
+    recent_notifs = list(
+        Notification.objects.filter(user_id=me.user_id).order_by('-created_at')[:30]
+    )
+    unread_notifs = [n for n in recent_notifs if not getattr(n, 'is_read', False)]
+
+    recent_msgs = list(
+        Message.objects.filter(receiver=me).select_related('sender').order_by('-timestamp')[:20]
+    )
+    unread_msgs = [m for m in recent_msgs if not getattr(m, 'is_read', False)]
+
+    combined = []
+    for n in unread_notifs:
+        created = getattr(n, 'created_at', None) or now
+        sender_label = (getattr(n, 'display_id', None) or '').strip()
+        raw_msg = (getattr(n, 'message', None) or '').strip()
+        if sender_label and raw_msg and not raw_msg.startswith('@'):
+            body = f'@{sender_label} {raw_msg}'
+        else:
+            body = raw_msg or 'You have a new MoonWay notification.'
+        title = f'@{sender_label}' if sender_label else 'The Moon'
+        combined.append({
+            'id': f'notif:{n.id}',
+            'kind': 'social',
+            'title': title,
+            'body': body[:180],
+            'target_url': '/tm_notify/',
+            'age_seconds': max(0, int((now - created).total_seconds())),
+            '_sort_ts': created,
+        })
+
+    for m in unread_msgs:
+        sender_uid = m.sender.user_id if getattr(m, 'sender', None) else 'MoonWay'
+        created = getattr(m, 'timestamp', None) or now
+        is_hidden_or_vanish = sender_uid in hidden_partner_ids or bool(getattr(m, 'vanish_on_seen', False))
+        if is_hidden_or_vanish:
+            body = 'Sent you a new message'
+        elif getattr(m, 'voice_note', None):
+            body = 'Sent a voice note'
+        elif getattr(m, 'video_note', None):
+            body = 'Sent a video note'
+        elif getattr(m, 'post_media', None):
+            body = 'Sent media in chat'
+        else:
+            raw_body = (getattr(m, 'body', None) or '').strip()
+            if raw_body.startswith('moon-post:'):
+                body = 'Shared a post with you'
+            elif raw_body.startswith('moon-story-reply:'):
+                body = 'Replied to your story'
+            else:
+                body = raw_body[:140] or 'Sent you a message'
+
+        combined.append({
+            'id': f'msg:{m.id}',
+            'kind': 'message',
+            'title': f'@{sender_uid}',
+            'body': body,
+            'target_url': f'/personal_chat/{sender_uid}/' if sender_uid != 'MoonWay' else '/chat_mate/',
+            'age_seconds': max(0, int((now - created).total_seconds())),
+            '_sort_ts': created,
+        })
+
+    combined.sort(key=lambda item: item['_sort_ts'], reverse=True)
+    items = [
+        {k: v for k, v in item.items() if k != '_sort_ts'}
+        for item in combined[:15]
+    ]
+    return JsonResponse({
+        'status': 'success',
+        'user_id': me.user_id,
+        'unread_count': len(unread_notifs) + len(unread_msgs),
+        'items': items,
+    })
 
 @csrf_exempt
 def toggle_follow_view(request):
