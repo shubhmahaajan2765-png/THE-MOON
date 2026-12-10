@@ -106,6 +106,7 @@ from .views import (
     voice_search_view,
     view_stories,
     watch_view,
+    healthz_view,
     upload_story,
     your_activity_view,
     radio_view,
@@ -5285,6 +5286,16 @@ class ReelMakerCameraTests(SimpleTestCase):
         self.assertIn(b'onclick="switchCamera()"', res.content)
         self.assertIn(b"'environment'", res.content)
         self.assertIn(b'id="retakeBtn"', res.content)
+
+
+class HealthzTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_healthz_returns_ok_json(self):
+        res = healthz_view(self.factory.get('/healthz/'))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(json.loads(res.content), {'status': 'ok'})
 
 
 

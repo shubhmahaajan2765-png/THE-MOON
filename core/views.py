@@ -6515,6 +6515,10 @@ from django.views.decorators.csrf import csrf_exempt
 from .models import UserProfile, UserPost
 
 # 1. Reel Page dikhane ke liye
+def healthz_view(request):
+    return JsonResponse({'status': 'ok'})
+
+
 def make_reel_view(request):
     return render(request, 'core/TM reel maker.html') # Tumhari file ka path
 

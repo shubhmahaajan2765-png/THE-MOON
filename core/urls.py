@@ -3,7 +3,8 @@ from .import views
 
 urlpatterns = [
     # 1. Root & Auth    
-    path('', views.login_signup_page, name='TM loading'), 
+    path('', views.login_signup_page, name='TM loading'),
+    path('healthz/', views.healthz_view, name='healthz'),
     path('user_login/', views.user_login_view, name='user_login'),
     path('signup/', views.user_signup_view, name='signup'),
     path('check_userid/', views.check_userid_view, name='check_userid'),
