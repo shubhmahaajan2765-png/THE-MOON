@@ -8,8 +8,19 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root { --moon-blue: #5FBDFF; --bg-dark: #000000; --moon-pink: #ff1493; }
-        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg-dark); color: white; min-height: 100vh; overflow-x: hidden; }
+        #chatNavBar { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 20000; background: linear-gradient(90deg, #5FBDFF, #ff1493, #5FBDFF); background-size: 200% 100%; box-shadow: 0 0 12px var(--moon-blue); transition: width .22s ease; pointer-events: none; }
+        #chatNavBar.active { width: 85%; animation: moonNavSlide 1s linear infinite; }
+        @keyframes moonNavSlide { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+        .moon-tap-target { position: relative; overflow: hidden; transition: transform .16s cubic-bezier(.22,1.2,.36,1), box-shadow .2s ease, border-color .2s ease, background-color .18s ease !important; }
+        .moon-tap-target:active, .moon-tap-target.is-pressed { transform: scale(0.95) !important; box-shadow: 0 0 18px rgba(95, 189, 255, 0.45) !important; }
+        .moon-tap-ripple { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%) scale(0); background: radial-gradient(circle, rgba(95,189,255,.55) 0%, rgba(255,20,147,.25) 60%, transparent 100%); animation: moonTapRipple .48s cubic-bezier(.2,.8,.3,1) forwards; }
+        @keyframes moonTapRipple { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+        .header-icon-btn { position: absolute; top: 15px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(95,189,255,.35); background: rgba(8,12,26,.65); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 120; backdrop-filter: blur(8px); }
+        .pipe-card.is-opening, .mate-item.is-opening { transform: scale(0.96) !important; border-color: var(--moon-blue) !important; box-shadow: 0 0 20px rgba(95,189,255,0.5) !important; opacity: .92; }
+        .mate-item.is-opening .capsule-dp { border-color: var(--moon-blue); box-shadow: 0 0 16px rgba(95,189,255,.8); }
+        .chat-opening-spinner { margin-left: auto; color: var(--moon-blue); font-size: 14px; }
         .long-press-menu { position: fixed; background: #1a1a1a; border: 1px solid #333; border-radius: 15px; z-index: 9999; display: none; width: 200px; padding: 5px; box-shadow: 0 0 20px rgba(0,0,0,0.8); }
         .menu-item { padding: 14px; color: white; cursor: pointer; border-bottom: 1px solid #222; font-size: 13px; display: flex; align-items: center; justify-content: space-between; }
         .menu-item:hover { background: #222; color: var(--moon-blue); }
@@ -45,15 +56,15 @@
         }
         .recent-unread-label { display: block; margin-top: 5px; color: #ff6573; font-size: 11px; font-weight: 600; }
         .recent-hidden-label { display:block; margin-top:5px; color:#8fd7ff; font-size:11px; font-weight:600; }
-        .header { position: relative; height: 160px; width: 100%; background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); background-size: cover; background-position: center; border-bottom: 2px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .header { position: relative; height: 152px; width: 100%; background-image: url('https://media1.tenor.com/m/LC3fizVwjdQAAAAd/moon.gif'); background-size: cover; background-position: center; border-bottom: 2px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; align-items: center; justify-content: center; }
         .owner-name { font-size: 1.5rem; font-weight: bold; color: var(--moon-blue); text-shadow: 0 0 15px var(--moon-blue); animation: pulse 2s infinite alternate; }
         @keyframes pulse { from { opacity: 0.7; transform: scale(1); } to { opacity: 1; transform: scale(1.05); } }
-        .search-wrapper {margin-bottom:-35px; width: 80%; position: absolute; bottom: -50px; z-index: 100; }
-        .search-input { width: 100%; padding: 8px; border-radius: 50px; border: 2.5px solid var(--moon-blue); background: #0f0c29; color: white; text-align: center; box-shadow: 0 10px 30px #000; }
-        .main-container { padding: 80px 15px 100px; }
-        .tabs {display: flex; justify-content: center; gap: 20px; margin-bottom: 20px; }
-        .tab-btn { background: #222; padding: 8px 20px; border-radius: 20px; cursor: pointer; font-size: 12px; }
-        .tab-btn.active { background: var(--moon-blue); color: black; }
+        .search-wrapper { margin: -22px auto 12px; width: 88%; max-width: 500px; position: relative; z-index: 100; }
+        .search-input { width: 100%; padding: 10px 16px; border-radius: 50px; border: 2px solid var(--moon-blue); background: #0f0c29; color: white; text-align: center; box-shadow: 0 10px 30px #000; outline: none; }
+        .main-container { padding: 8px 15px 100px; }
+        .tabs {display: flex; justify-content: center; gap: 12px; margin-top: 12px; margin-bottom: 8px; }
+        .tab-btn { background: #1d2236; padding: 8px 20px; border-radius: 20px; cursor: pointer; font-size: 12px; font-weight: 700; border: 1px solid rgba(95,189,255,0.2); }
+        .tab-btn.active { background: var(--moon-blue); color: black; box-shadow: 0 0 14px rgba(95,189,255,0.45); }
         .chat-dp { width: 40px; height: 60px; border-radius: 40px; border: 2px solid #fff; background: black; transition: transform 0.3s; }
         .capsule-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 10px; }
         .mate-item { display: flex; flex-direction: column; align-items: center; text-decoration: none; color: inherit; }
@@ -64,6 +75,7 @@
     </style>
 </head>
 <body>
+    <div id="chatNavBar"></div>
     <div id="menuOverlay" class="menu-close-overlay" onclick="closeMenu()"></div>
     <div id="longPressMenu" class="long-press-menu">
         <div class="menu-item" onclick="handleAction('delete')" style="color:var(--moon-pink)">Delete</div>
@@ -124,19 +136,19 @@
         </form>
     </div>
     <header class="header">
-        <i class="fa-solid fa-chevron-left" style="position:absolute; top:15px; left:15px;" onclick="location.href='/tm_feed_area/'"></i>
-        <i class="fa-solid fa-comments" style="position:absolute; top:15px; right:45px;" onclick="location.href='/open_chat/'"></i>
-        <i class="fa-solid fa-users" style="position:absolute; top:15px; right:15px;" onclick="toggleModal(true)"></i>
+        <button type="button" class="header-icon-btn moon-tap-target" style="left:15px;" onclick="navigateChatUrl('/tm_feed_area/', this)" aria-label="Back to Feed"><i class="fa-solid fa-chevron-left"></i></button>
+        <button type="button" class="header-icon-btn moon-tap-target" style="right:62px;" onclick="navigateChatUrl('/open_chat/', this)" aria-label="Open Chat"><i class="fa-solid fa-comments"></i></button>
+        <button type="button" class="header-icon-btn moon-tap-target" style="right:15px;" onclick="toggleModal(true)" aria-label="Create Group"><i class="fa-solid fa-users"></i></button>
         <div class="owner-name">@{{ my_id }}</div>
-        <div class="search-wrapper">
-            <input type="text" id="mSearch" class="search-input" placeholder="Search..." onkeyup="filterMates()">
-            <div class="tabs" style="margin-top:15px;">
-                <div class="tab-btn active" onclick="filterTab('all', this)">All</div>
-                <div class="tab-btn" onclick="filterTab('personal', this)">Personal</div>
-                <div class="tab-btn" onclick="filterTab('group', this)">Groups</div>
-            </div>
-        </div>
     </header>
+    <div class="search-wrapper">
+        <input type="text" id="mSearch" class="search-input" placeholder="Search..." onkeyup="filterMates()">
+        <div class="tabs">
+            <div class="tab-btn active moon-tap-target" onclick="filterTab('all', this)">All</div>
+            <div class="tab-btn moon-tap-target" onclick="filterTab('personal', this)">Personal</div>
+            <div class="tab-btn moon-tap-target" onclick="filterTab('group', this)">Groups</div>
+        </div>
+    </div>
     <div class="main-container">
         <p class="section-label">Your Conversations</p>
         <div id="recentList">
@@ -251,7 +263,72 @@
             });
         }
         let menuPressTimer;
+        let navigatingToChat = false;
+
+        function spawnTapRipple(el, event) {
+            if (!el) return;
+            el.classList.add('moon-tap-target', 'is-pressed');
+            window.setTimeout(() => el.classList.remove('is-pressed'), 180);
+            const rect = el.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const size = Math.max(rect.width, rect.height) * 1.9;
+            const cx = (event && event.touches ? event.touches[0].clientX : event?.clientX) || (rect.left + rect.width / 2);
+            const cy = (event && event.touches ? event.touches[0].clientY : event?.clientY) || (rect.top + rect.height / 2);
+            const ripple = document.createElement('span');
+            ripple.className = 'moon-tap-ripple';
+            ripple.style.width = size + 'px';
+            ripple.style.height = size + 'px';
+            ripple.style.left = (cx - rect.left) + 'px';
+            ripple.style.top = (cy - rect.top) + 'px';
+            el.appendChild(ripple);
+            window.setTimeout(() => ripple.remove(), 520);
+        }
+
+        function navigateChatUrl(url, el, event) {
+            if (!url || navigatingToChat) return;
+            navigatingToChat = true;
+            spawnTapRipple(el, event);
+            if (el) {
+                el.classList.add('is-opening');
+                if (el.classList.contains('pipe-card') && !el.querySelector('.chat-opening-spinner')) {
+                    const spin = document.createElement('i');
+                    spin.className = 'fa-solid fa-circle-notch fa-spin chat-opening-spinner';
+                    el.appendChild(spin);
+                }
+            }
+            const bar = document.getElementById('chatNavBar');
+            if (bar) bar.classList.add('active');
+            window.requestAnimationFrame(() => {
+                window.location.href = url;
+            });
+        }
+
+        window.addEventListener('pageshow', () => {
+            navigatingToChat = false;
+            const bar = document.getElementById('chatNavBar');
+            if (bar) bar.classList.remove('active');
+            document.querySelectorAll('.is-opening').forEach(el => {
+                el.classList.remove('is-opening');
+                el.querySelectorAll('.chat-opening-spinner').forEach(s => s.remove());
+            });
+        });
+
+        document.addEventListener('pointerdown', event => {
+            const target = event.target.closest('button, .tab-btn, .menu-item, .pipe-card, .mate-item');
+            if (target) spawnTapRipple(target, event);
+        }, true);
+
+        document.querySelectorAll('.mate-item').forEach(el => {
+            el.classList.add('moon-tap-target');
+            el.addEventListener('click', event => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                navigateChatUrl(el.getAttribute('href'), el, event);
+            });
+        });
+
         document.querySelectorAll('.recent-item').forEach(el => {
+            el.classList.add('moon-tap-target');
             let didLongPress = false;
             el.addEventListener('touchstart', event => {
                 if (el.classList.contains('group')) return;
@@ -269,14 +346,19 @@
                     document.getElementById('menuOverlay').style.display = 'block';
                     window.setTimeout(() => { didLongPress = false; }, 700);
                 }, 800);
-            });
-            el.addEventListener('touchend', () => clearTimeout(menuPressTimer));
-            el.addEventListener('touchmove', () => clearTimeout(menuPressTimer));
+            }, { passive: true });
+            el.addEventListener('touchend', () => clearTimeout(menuPressTimer), { passive: true });
+            el.addEventListener('touchmove', () => clearTimeout(menuPressTimer), { passive: true });
             el.addEventListener('click', event => {
-                if (!didLongPress) return;
+                if (didLongPress) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    didLongPress = false;
+                    return;
+                }
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                 event.preventDefault();
-                event.stopPropagation();
-                didLongPress = false;
+                navigateChatUrl(el.getAttribute('href'), el, event);
             });
             el.addEventListener('contextmenu', event => {
                 if (el.classList.contains('group')) return;

@@ -8,8 +8,18 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root { --moon-blue: #5FBDFF; }
-        * { margin:0; padding:0; box-sizing:border-box; font-family:'serif'; -webkit-tap-highlight-color:transparent; }
+        * { margin:0; padding:0; box-sizing:border-box; font-family:'serif'; -webkit-tap-highlight-color:transparent; touch-action: manipulation; }
         body { background:#000; color:#fff; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+        .moon-chat-anim { position:relative; overflow:hidden; transition:transform .16s cubic-bezier(.22,1.25,.36,1), box-shadow .22s ease, filter .18s ease, background-color .18s ease !important; }
+        .moon-chat-anim:active, .moon-chat-anim.is-pressed { transform:scale(0.88) !important; filter:drop-shadow(0 0 10px rgba(95,189,255,.75)); }
+        .moon-tap-ripple { position:absolute; border-radius:50%; pointer-events:none; transform:translate(-50%,-50%) scale(0); background:radial-gradient(circle, rgba(95,189,255,.6) 0%, rgba(255,20,147,.25) 60%, transparent 100%); animation:moonChatRipple .46s cubic-bezier(.2,.8,.3,1) forwards; }
+        @keyframes moonChatRipple { to { transform:translate(-50%,-50%) scale(1); opacity:0; } }
+        @keyframes moonSendPop { 0% { transform:scale(1); } 45% { transform:scale(1.24) translate(2px,-2px); color:#fff; } 100% { transform:scale(1); } }
+        .send-btn.is-sending { animation:moonSendPop .34s ease; }
+        .icon-btn { display:inline-flex; align-items:center; justify-content:center; min-width:34px; min-height:34px; border-radius:50%; padding:5px; background:transparent; border:none; }
+        .send-btn { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:50%; }
+        .chat-nav-bar { position:fixed; top:0; left:0; height:3px; width:0; z-index:20000; background:linear-gradient(90deg, #5FBDFF, #ff1493, #5FBDFF); transition:width .22s ease; pointer-events:none; }
+        .chat-nav-bar.active { width:85%; box-shadow:0 0 12px var(--moon-blue); }
         
         header { height:85px; padding:0 15px; display:flex; align-items:center; border-bottom:1px solid #111; z-index:100; justify-content:space-between; }
         .dp-capsule { width:45px; height:60px; border-radius:22px; border:2.5px solid var(--moon-blue); object-fit:cover; cursor:pointer; }
@@ -88,8 +98,8 @@
         .footer-area { padding:10px; background:#000; border-top:1px solid #111; z-index:1000; }
         .input-container { position:relative; flex:1; display:flex; align-items:center; }
         .msg-input { width:100%; background:#0a0a0a; border:1.5px solid var(--moon-blue); border-radius:25px; padding:14px 50px 14px 15px; color:#fff; outline:none; }
-        .send-btn { position:absolute; right:15px; background:none; border:none; color:var(--moon-blue); font-size:20px; cursor:pointer; }
-        .icon-btn { font-size:22px; color:var(--moon-blue); cursor:pointer; margin:0 5px; }
+        .send-btn { position:absolute; right:10px; background:none; border:none; color:var(--moon-blue); font-size:20px; cursor:pointer; }
+        .icon-btn { font-size:22px; color:var(--moon-blue); cursor:pointer; margin:0 3px; }
         
         .panel { display:none; position:absolute; bottom:80px; left:10px; right:10px; background:#111; border:1px solid var(--moon-blue); border-radius:20px; padding:15px; z-index:9999; height:220px; }
         .tabs { display:flex; gap:15px; margin-bottom:10px; border-bottom:1px solid #333; }
@@ -194,10 +204,10 @@
     </style>
 </head>
 <body>
-
+    <div id="chatNavBar" class="chat-nav-bar"></div>
     <header>
         <div style="display:flex; align-items:center; gap:12px;">
-            <i class="fa-solid fa-chevron-left icon-btn" onclick="location.href='/chat_mate/'"></i>
+            <i class="fa-solid fa-chevron-left icon-btn moon-chat-anim" onclick="navigateFromChat('/chat_mate/')"></i>
             <img src="{% if receiver.profile_picture %}{{ receiver.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" class="dp-capsule">
             <div><div style="font-weight:bold;">{{ receiver.first_name }}</div><div style="font-size:11px; color:var(--moon-blue);">@{{ receiver.user_id }}</div></div>
         </div>
@@ -227,7 +237,7 @@
             </div>
 
             <!-- Existing Settings Icon Button -->
-            <i class="fa-solid fa-circle-chevron-down icon-btn" onclick="location.href='/personal_chat_settings/{{ receiver.user_id }}/'"></i>
+            <i class="fa-solid fa-circle-chevron-down icon-btn moon-chat-anim" onclick="navigateFromChat('/personal_chat_settings/{{ receiver.user_id }}/')"></i>
         </div>
     </header>
 
@@ -892,6 +902,46 @@
             const bubble = localStorage.getItem(`bubble_${r_id}`);
             if (bubble) document.querySelectorAll('.bubble').forEach(b => b.style.setProperty('background-color', bubble, 'important'));
         }, { once: true });
+
+        function navigateFromChat(url) {
+            const bar = document.getElementById('chatNavBar');
+            if (bar) bar.classList.add('active');
+            window.requestAnimationFrame(() => { window.location.href = url; });
+        }
+
+        function triggerChatTapEffect(el, event) {
+            if (!el) return;
+            if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+            if (getComputedStyle(el).overflow === 'visible') el.style.overflow = 'hidden';
+            el.classList.add('moon-chat-anim', 'is-pressed');
+            window.setTimeout(() => el.classList.remove('is-pressed'), 180);
+            const rect = el.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const size = Math.max(rect.width, rect.height) * 1.9;
+            const cx = (event && event.touches ? event.touches[0].clientX : event?.clientX) || (rect.left + rect.width / 2);
+            const cy = (event && event.touches ? event.touches[0].clientY : event?.clientY) || (rect.top + rect.height / 2);
+            const ripple = document.createElement('span');
+            ripple.className = 'moon-tap-ripple';
+            ripple.style.width = size + 'px';
+            ripple.style.height = size + 'px';
+            ripple.style.left = (cx - rect.left) + 'px';
+            ripple.style.top = (cy - rect.top) + 'px';
+            el.appendChild(ripple);
+            window.setTimeout(() => ripple.remove(), 480);
+        }
+
+        document.addEventListener('pointerdown', event => {
+            const target = event.target.closest('button, .icon-btn, .tab, .close-btn, .context-menu-item, .pinned-store-item, .share-card, .story-share-card, #mediaContent img');
+            if (target) triggerChatTapEffect(target, event);
+        }, true);
+
+        const chatFormEl = document.getElementById('chatForm');
+        if (chatFormEl) {
+            chatFormEl.addEventListener('submit', () => {
+                const sendBtn = chatFormEl.querySelector('.send-btn');
+                if (sendBtn) sendBtn.classList.add('is-sending');
+            });
+        }
     </script>
 </body>
 </html>

@@ -13,8 +13,12 @@
             --panel-bg: #111;
             --border-color: #222;
         }
-        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         body { background: var(--bg-dark); color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; display: flex; flex-direction: column; height: 100vh; margin: 0; overflow: hidden; }
+        .moon-gp-anim { position: relative; overflow: hidden; transition: transform .16s cubic-bezier(.22,1.25,.36,1), box-shadow .22s ease, filter .18s ease !important; }
+        .moon-gp-anim:active, .moon-gp-anim.is-pressed { transform: scale(0.92) !important; filter: drop-shadow(0 0 10px rgba(95,189,255,.7)); }
+        .moon-tap-ripple { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%,-50%) scale(0); background: radial-gradient(circle, rgba(95,189,255,.55) 0%, rgba(255,20,147,.25) 60%, transparent 100%); animation: moonGpRipple .46s cubic-bezier(.2,.8,.3,1) forwards; }
+        @keyframes moonGpRipple { to { transform: translate(-50%,-50%) scale(1); opacity: 0; } }
         
         /* Premium Header */
         header { 
@@ -410,6 +414,25 @@
                 window.location.href = data.redirect_url || '/chat_mate/';
             } catch (error) { alert(error.message); }
         }
+        document.addEventListener('pointerdown', event => {
+            const target = event.target.closest('button, .icon-btn, .tab, .close-btn, .member-trigger, .header-left i, .grid-content img');
+            if (!target) return;
+            if (getComputedStyle(target).position === 'static') target.style.position = 'relative';
+            if (getComputedStyle(target).overflow === 'visible') target.style.overflow = 'hidden';
+            target.classList.add('moon-gp-anim', 'is-pressed');
+            window.setTimeout(() => target.classList.remove('is-pressed'), 180);
+            const rect = target.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const size = Math.max(rect.width, rect.height) * 1.9;
+            const ripple = document.createElement('span');
+            ripple.className = 'moon-tap-ripple';
+            ripple.style.width = size + 'px';
+            ripple.style.height = size + 'px';
+            ripple.style.left = ((event.clientX || (rect.left + rect.width / 2)) - rect.left) + 'px';
+            ripple.style.top = ((event.clientY || (rect.top + rect.height / 2)) - rect.top) + 'px';
+            target.appendChild(ripple);
+            window.setTimeout(() => ripple.remove(), 480);
+        }, true);
     </script>
 </body>
 </html>

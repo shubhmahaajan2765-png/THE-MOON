@@ -1743,8 +1743,8 @@ function submitComment(postId) {
         <input type="password" id="orbitPinInput" placeholder="ENTER KEY" style="width: 100%; text-align: center; font-size: 24px; letter-spacing: 8px; background: #111; border: 2px solid #5FBDFF; padding: 20px; border-radius: 20px; color: white; margin-bottom: 30px; outline: none;">
         
         <div style="display: flex; gap: 15px; width: 100%;">
-            <button onclick="unlockTalkRoom()" style="flex: 1; padding: 18px; border-radius: 15px; border: none; font-weight: 800; background: #5FBDFF; color: #000;">UNLOCK</button>
-            <button onclick="closeOrbitLock()" style="flex: 1; padding: 18px; border-radius: 15px; border: none; font-weight: 800; background: #222; color: #fff;">BACK</button>
+            <button id="orbitUnlockBtn" onclick="unlockTalkRoom()" style="flex: 1; padding: 18px; border-radius: 15px; border: none; font-weight: 800; background: #5FBDFF; color: #000; cursor: pointer; transition: transform .15s ease;">UNLOCK</button>
+            <button onclick="closeOrbitLock()" style="flex: 1; padding: 18px; border-radius: 15px; border: none; font-weight: 800; background: #222; color: #fff; cursor: pointer; transition: transform .15s ease;">BACK</button>
         </div>
     </div>
 </div>
@@ -1765,7 +1765,13 @@ function openLockedChat(url) {
 }
 
 function unlockTalkRoom() {
-    const pin = document.getElementById('orbitPinInput').value;
+    const pinInput = document.getElementById('orbitPinInput');
+    const unlockBtn = document.getElementById('orbitUnlockBtn');
+    const pin = pinInput ? pinInput.value : '';
+    if (unlockBtn) {
+        unlockBtn.disabled = true;
+        unlockBtn.textContent = 'UNLOCKING...';
+    }
     fetch('/verify_chat_lock/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
@@ -1774,12 +1780,28 @@ function unlockTalkRoom() {
     .then(res => res.json())
     .then(data => {
         if (data.status === 'unlocked') {
-            // Unlock hote hi redirect, session save nahi hoga
-            window.location.href = nextTargetUrl;
+            navigateFast(nextTargetUrl);
         } else {
-            alert("Orbit Denied: " + data.message);
-            document.getElementById('orbitPinInput').value = "";
+            alert("Orbit Denied: " + (data.message || "Incorrect key"));
+            if (pinInput) pinInput.value = "";
+            if (unlockBtn) {
+                unlockBtn.disabled = false;
+                unlockBtn.textContent = 'UNLOCK';
+            }
         }
+    })
+    .catch(() => {
+        if (unlockBtn) {
+            unlockBtn.disabled = false;
+            unlockBtn.textContent = 'UNLOCK';
+        }
+        alert("Could not verify Orbit Key. Please try again.");
+    });
+}
+const orbitPinEl = document.getElementById('orbitPinInput');
+if (orbitPinEl) {
+    orbitPinEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') unlockTalkRoom();
     });
 }
 

@@ -5691,6 +5691,45 @@ class ExternalNotificationFeedTests(SimpleTestCase):
         self.assertIn('/notifications/sync_token/', content)
 
 
+class TalkRoomAndPersonalChatTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_chat_templates_include_animated_clicks_and_fast_navigation(self):
+        import pathlib
+        base = pathlib.Path(settings.BASE_DIR) / 'templates' / 'core'
+        talk_html = (base / 'TM talk room.html').read_text(encoding='utf-8')
+        personal_html = (base / 'TM personal_chat.html').read_text(encoding='utf-8')
+        group_html = (base / 'group_chat.html').read_text(encoding='utf-8')
+
+        for html in (talk_html, personal_html, group_html):
+            self.assertIn('touch-action: manipulation', html)
+            self.assertIn('moon-tap-ripple', html)
+
+        self.assertIn('navigateChatUrl', talk_html)
+        self.assertIn('pageshow', talk_html)
+        self.assertIn('triggerChatTapEffect', personal_html)
+        self.assertIn('is-sending', personal_html)
+
+    def test_missing_chat_partner_redirects_cleanly_and_null_lock_stays_unlocked(self):
+        from .views import verify_chat_lock
+        me = SimpleNamespace(pk=1, user_id='me_user', chat_lock_type=None, chat_lock_value=None)
+        users_mgr = _MemRadioManager([me], lambda oid: {'pk': str(oid)}, UserProfile)
+
+        with patch('core.views.UserProfile.objects', users_mgr):
+            req = self.factory.get('/personal_chat/missing_user/')
+            req.session = _FakeSession({'user_id': 'me_user'})
+            res = personal_chat(req, 'missing_user')
+            self.assertEqual(res.status_code, 302)
+
+            lock_req = self.factory.get('/verify_chat_lock/')
+            lock_req.session = _FakeSession({'user_id': 'me_user'})
+            lock_res = verify_chat_lock(lock_req)
+            self.assertEqual(lock_res.status_code, 200)
+            self.assertFalse(json.loads(lock_res.content)['is_protected'])
+
+
+
 
 
 

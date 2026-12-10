@@ -45,16 +45,19 @@ def _valid_market_contact_phone(value):
     )
 
 
-def _unread_group_message_count(group, user):
-    read_state = GroupReadState.objects.filter(group=group, user=user).first()
-    last_read_at = read_state.last_read_at if read_state else group.created_at
+def _unread_group_message_count(group, user, read_state_map=None):
+    if read_state_map is not None:
+        last_read_at = read_state_map.get(str(group.id)) or group.created_at
+    else:
+        read_state = GroupReadState.objects.filter(group=group, user=user).first()
+        last_read_at = read_state.last_read_at if read_state else group.created_at
     blocked_ids = (group.member_blocks or {}).get(user.user_id, [])
     return sum(
         not message.is_system
         and message.sender.user_id != user.user_id
         and message.sender.user_id not in blocked_ids
         and message.timestamp > last_read_at
-        for message in GroupMessage.objects.filter(group=group)
+        for message in GroupMessage.objects.filter(group=group).select_related('sender')
     )
 
 
@@ -448,7 +451,9 @@ def talk_view(request):
 
     me = UserProfile.objects.get(user_id=u_id)
     hidden_chats = list(
-        HiddenPersonalChat.objects.filter(Q(owner=me) | Q(partner=me))
+        HiddenPersonalChat.objects.filter(
+            Q(owner=me) | Q(partner=me)
+        ).select_related('owner', 'partner')
     )
     hidden_by_partner = {}
     for hidden_chat in hidden_chats:
@@ -459,20 +464,27 @@ def talk_view(request):
         )
         hidden_by_partner[hidden_partner.user_id] = hidden_chat
 
-    # 1. Personal Chats logic
-    all_msgs = Message.objects.filter(Q(sender=me) | Q(receiver=me)).order_by('-timestamp')
+    # 1. Personal Chats logic (preloaded sender/receiver avoids N+1 roundtrips)
+    all_msgs = list(
+        Message.objects.filter(
+            Q(sender=me) | Q(receiver=me)
+        ).select_related('sender', 'receiver').order_by('-timestamp')
+    )
     recent_mates = []
-    partner_ids = []
+    partner_ids = set()
     unread_by_partner = {}
 
     for msg in all_msgs:
-        partner = msg.receiver if msg.sender == me else msg.sender
-        hidden_chat = hidden_by_partner.get(partner.user_id)
+        partner = msg.receiver if msg.sender_id == me.pk else msg.sender
+        if not partner:
+            continue
+        p_uid = partner.user_id
+        hidden_chat = hidden_by_partner.get(p_uid)
         chat_locked = hidden_chat is not None
-        if msg.receiver == me and not msg.is_read and not chat_locked:
-            unread_by_partner[partner.user_id] = unread_by_partner.get(partner.user_id, 0) + 1
-        if partner.user_id not in partner_ids:
-            partner_ids.append(partner.user_id)
+        if msg.receiver_id == me.pk and not msg.is_read and not chat_locked:
+            unread_by_partner[p_uid] = unread_by_partner.get(p_uid, 0) + 1
+        if p_uid not in partner_ids:
+            partner_ids.add(p_uid)
             recent_mates.append({
                 'type': 'personal',
                 'profile': partner,
@@ -496,7 +508,7 @@ def talk_view(request):
             else hidden_chat.owner
         )
         chat_locked = True
-        partner_ids.append(partner_id)
+        partner_ids.add(partner_id)
         recent_mates.append({
             'type': 'personal',
             'profile': partner,
@@ -513,8 +525,12 @@ def talk_view(request):
         if mate['type'] == 'personal':
             mate['unread_count'] = unread_by_partner.get(mate['profile'].user_id, 0)
 
-    # 2. Group Chats logic (bahar Your Conversations mein)
-    my_groups = Group.objects.filter(members=me).order_by('-created_at')
+    # 2. Group Chats logic (batched read states)
+    my_groups = list(Group.objects.filter(members=me).order_by('-created_at'))
+    read_states_by_group = {
+        str(rs.group_id): rs.last_read_at
+        for rs in GroupReadState.objects.filter(user=me)
+    } if my_groups else {}
     for gp in my_groups:
         recent_mates.append({
             'type': 'group',
@@ -522,26 +538,22 @@ def talk_view(request):
             'first_name': gp.name,
             'last_msg': "Group Chat",
             'time': gp.created_at,
-            'unread_count': _unread_group_message_count(gp, me),
+            'unread_count': _unread_group_message_count(gp, me, read_state_map=read_states_by_group),
         })
 
     recent_mates.sort(key=lambda x: x['time'], reverse=True)
 
-    # 3. Following upar, Other Users niche (Explore aur Group modal dono ke liye)
+    # 3. Single UserProfile fetch split into Following + Other Users in memory
     i_follow_ids = list(
         follower_following.objects.filter(follower_id=u_id).values_list('following_id', flat=True)
     )
     i_follow_set = set(i_follow_ids)
-
-    following_mates = list(
-        UserProfile.objects.filter(user_id__in=i_follow_set).exclude(user_id=u_id)
-    )
     follow_order = {uid: idx for idx, uid in enumerate(i_follow_ids)}
-    following_mates.sort(key=lambda user: follow_order.get(user.user_id, 999999))
 
-    other_mates = list(
-        UserProfile.objects.exclude(user_id=u_id).exclude(user_id__in=i_follow_set)
-    )
+    all_other_users = list(UserProfile.objects.exclude(user_id=u_id))
+    following_mates = [user for user in all_other_users if user.user_id in i_follow_set]
+    following_mates.sort(key=lambda user: follow_order.get(user.user_id, 999999))
+    other_mates = [user for user in all_other_users if user.user_id not in i_follow_set]
 
     group_following_mates = following_mates
     group_other_mates = other_mates
@@ -652,8 +664,12 @@ def personal_chat(request, receiver_id):
     if not u_id: 
         return redirect('tm_enters')
     
-    me = UserProfile.objects.get(user_id=u_id)
-    partner = UserProfile.objects.get(user_id=receiver_id)
+    me = UserProfile.objects.filter(user_id=u_id).first()
+    if not me:
+        return redirect('tm_enters')
+    partner = UserProfile.objects.filter(user_id=receiver_id).first()
+    if not partner:
+        return redirect('chat_mate')
     hidden_pair_key = _hidden_chat_pair_key(me.user_id, partner.user_id)
     hidden_chat = HiddenPersonalChat.objects.filter(pair_key=hidden_pair_key).first()
     if hidden_chat:
@@ -705,16 +721,44 @@ def personal_chat(request, receiver_id):
                 'error_message': error_message,
             })
     
-    # Check block status
-    i_have_blocked = BlockList.objects.filter(blocker=me, blocked=partner).exists()
-    they_have_blocked = BlockList.objects.filter(blocker=partner, blocked=me).exists()
-    
-    # UI ke liye combine status
-    is_blocked = i_have_blocked or they_have_blocked
-    can_message = _can_message_user(me, partner)
+    # Batched block check
+    block_rows = list(
+        BlockList.objects.filter(
+            Q(blocker=me, blocked=partner) | Q(blocker=partner, blocked=me)
+        ).select_related('blocker', 'blocked')
+    )
+    i_have_blocked = any(getattr(b, 'blocker_id', None) == me.pk for b in block_rows)
+    they_have_blocked = any(getattr(b, 'blocker_id', None) == partner.pk for b in block_rows)
+    m2m_blocked = (
+        me.pk != partner.pk
+        and (
+            partner.blocked_users.filter(pk=me.pk).exists()
+            or me.blocked_users.filter(pk=partner.pk).exists()
+        )
+    )
+    is_blocked = i_have_blocked or they_have_blocked or m2m_blocked
+
+    if is_blocked or me.pk == partner.pk:
+        can_message = False
+    else:
+        setting = getattr(partner, 'who_can_message', 'all_over')
+        if setting not in PRIVACY_CHOICES or setting == 'no_one':
+            can_message = False
+        elif setting == 'all_over':
+            can_message = True
+        else:
+            can_message = (
+                follower_following.objects.filter(
+                    follower_id=partner.user_id,
+                    following_id=me.user_id,
+                ).exists()
+                and follower_following.objects.filter(
+                    follower_id=me.user_id,
+                    following_id=partner.user_id,
+                ).exists()
+            )
 
     if request.method == "POST":
-        # Blocked hone par msg send na ho
         if is_blocked or not can_message:
             return JsonResponse(
                 {'status': 'error', 'message': 'Messaging unavailable by this user.'},
@@ -734,14 +778,21 @@ def personal_chat(request, receiver_id):
                 request.session.modified = True
             return redirect(f'/personal_chat/{receiver_id}/')
 
-    Message.objects.filter(
-        sender=partner,
-        receiver=me,
-    ).update(is_read=True, is_seen=True)
+    messages = list(
+        Message.objects.filter(
+            Q(sender=me, receiver=partner) | Q(sender=partner, receiver=me)
+        ).select_related('sender', 'receiver').order_by('timestamp')
+    )
+    if any(
+        getattr(msg, 'sender_id', None) == partner.pk
+        and (not getattr(msg, 'is_read', False) or not getattr(msg, 'is_seen', False))
+        for msg in messages
+    ):
+        Message.objects.filter(
+            sender=partner,
+            receiver=me,
+        ).update(is_read=True, is_seen=True)
 
-    messages = list(Message.objects.filter(
-        Q(sender=me, receiver=partner) | Q(sender=partner, receiver=me)
-    ).order_by('timestamp'))
     saved_message_ids = {
         str(message_id)
         for message_id in SavedChatMessage.objects.filter(user=me).values_list(
@@ -749,6 +800,13 @@ def personal_chat(request, receiver_id):
             flat=True,
         )
     }
+
+    story_cache = {}
+    post_cache = {}
+    profile_cache = {}
+    access_cache = {}
+    now_dt = timezone.now()
+    story_cutoff = now_dt - timedelta(hours=24)
 
     for msg in messages:
         body = msg.body or ''
@@ -764,22 +822,28 @@ def personal_chat(request, receiver_id):
             body,
         )
         if story_match:
+            sid = story_match.group(1)
             msg.story_reply_text = story_match.group(2)
-            try:
-                shared_story = _get_story_or_404(story_match.group(1))
-            except Http404:
-                shared_story = None
+            if sid not in story_cache:
+                try:
+                    story_cache[sid] = _get_story_or_404(sid)
+                except Http404:
+                    story_cache[sid] = None
+            shared_story = story_cache[sid]
             if (
                 shared_story
-                and shared_story.created_at > timezone.now() - timedelta(hours=24)
-                and _can_view_story(me, shared_story)
+                and shared_story.created_at > story_cutoff
+                and _can_view_story(me, shared_story, cache=access_cache)
             ):
                 msg.shared_story = shared_story
             else:
                 msg.shared_story_unavailable = True
         elif post_match:
-            shared_post = _get_post_by_id(post_match.group(1))
-            if shared_post and _can_access_owner_setting(me, shared_post.author, 'who_can_read'):
+            pid = post_match.group(1)
+            if pid not in post_cache:
+                post_cache[pid] = _get_post_by_id(pid)
+            shared_post = post_cache[pid]
+            if shared_post and _can_access_owner_setting(me, shared_post.author, 'who_can_read', cache=access_cache):
                 msg.shared_post = shared_post
             else:
                 msg.shared_item_unavailable = True
@@ -788,34 +852,59 @@ def personal_chat(request, receiver_id):
                 (value for value in profile_match.groups() if value),
                 None,
             )
-            shared_profile = UserProfile.objects.filter(user_id=shared_user_id).first()
+            if shared_user_id not in profile_cache:
+                profile_cache[shared_user_id] = UserProfile.objects.filter(user_id=shared_user_id).first()
+            shared_profile = profile_cache[shared_user_id]
             if shared_profile:
                 msg.shared_profile = shared_profile
             else:
                 msg.shared_item_unavailable = True
     
     # Pinned messages ke liye simple filter (Djongo ke liye safe approach)
-    pinned_messages = []
-    for msg in messages:
-        if getattr(msg, 'is_pinned', False):
-            pinned_messages.append(msg)
+    pinned_messages = [msg for msg in messages if getattr(msg, 'is_pinned', False)]
 
-    forward_recipients = []
-    seen_recipient_ids = {partner.user_id}
-    for existing_message in Message.objects.filter(
-        Q(sender=me) | Q(receiver=me)
-    ).select_related('sender', 'receiver').order_by('-timestamp'):
+    # Batched forward recipients lookup (avoids O(N * 8) Atlas round-trips)
+    recent_chat_msgs = list(
+        Message.objects.filter(
+            Q(sender=me) | Q(receiver=me)
+        ).select_related('sender', 'receiver').order_by('-timestamp')[:150]
+    )
+    candidate_recipients = []
+    seen_recipient_ids = {partner.user_id, me.user_id}
+    for existing_message in recent_chat_msgs:
         recipient = (
             existing_message.receiver
-            if existing_message.sender == me
+            if existing_message.sender_id == me.pk
             else existing_message.sender
         )
-        if (
-            recipient.user_id not in seen_recipient_ids
-            and _can_message_user(me, recipient)
-        ):
+        if recipient and recipient.user_id not in seen_recipient_ids:
             seen_recipient_ids.add(recipient.user_id)
-            forward_recipients.append(recipient)
+            candidate_recipients.append(recipient)
+
+    forward_recipients = []
+    if candidate_recipients:
+        blocked_uids = set(me.blocked_users.values_list('user_id', flat=True))
+        blocked_uids.update(me.blocked_by_me.values_list('user_id', flat=True))
+        for b in BlockList.objects.filter(Q(blocker=me) | Q(blocked=me)).select_related('blocker', 'blocked'):
+            if getattr(b, 'blocker_id', None) == me.pk and b.blocked:
+                blocked_uids.add(b.blocked.user_id)
+            elif b.blocker:
+                blocked_uids.add(b.blocker.user_id)
+        my_following_uids = set(
+            follower_following.objects.filter(follower_id=me.user_id).values_list('following_id', flat=True)
+        )
+        my_follower_uids = set(
+            follower_following.objects.filter(following_id=me.user_id).values_list('follower_id', flat=True)
+        )
+        for recipient in candidate_recipients:
+            ruid = recipient.user_id
+            if ruid in blocked_uids:
+                continue
+            r_setting = getattr(recipient, 'who_can_message', 'all_over')
+            if r_setting == 'all_over':
+                forward_recipients.append(recipient)
+            elif r_setting == 'trackers' and ruid in my_following_uids and ruid in my_follower_uids:
+                forward_recipients.append(recipient)
 
     response = render(request, 'core/TM personal_chat.html', {
         'receiver': partner, 
@@ -1244,7 +1333,10 @@ def tm_feed_area_view(request):
             'saved_post_ids': user_saved_post_ids,
             'user_liked_post_ids': user_liked_post_ids,
             'my_friends': my_friends, # 👈 Ab share sheet mein IDs dikhengi
-            'chat_is_protected': getattr(user_data, 'chat_lock_type', 'unlocked') != 'unlocked',
+            'chat_is_protected': (
+                (getattr(user_data, 'chat_lock_type', None) or 'unlocked') in {'pin', 'pattern'}
+                and bool(getattr(user_data, 'chat_lock_value', ''))
+            ),
             'unread_count': unread_notifications,
             'unread_message_count': unread_dm + unread_group,
         })
@@ -3717,7 +3809,7 @@ def verify_chat_lock(request):
     user = UserProfile.objects.get(user_id=u_id)
     
     # Check if lock is disabled in settings
-    if user.chat_lock_type == 'unlocked':
+    if (user.chat_lock_type or 'unlocked') == 'unlocked' or not user.chat_lock_value:
         return JsonResponse({'is_protected': False})
 
     if request.method == 'POST':
@@ -5838,11 +5930,13 @@ def live_notifications_feed_api(request):
             body = raw_msg or 'You have a new MoonWay notification.'
         title = f'@{sender_label}' if sender_label else 'The Moon'
         notif_type = getattr(n, 'notification_type', '') or ''
-        target_url = (
-            f'/tm_profile/{sender_label}/'
-            if notif_type == 'TRACK_ACCEPTED' and sender_label
-            else '/tm_notify/'
-        )
+        related_sid = (getattr(n, 'sender_id', None) or '').strip()
+        if notif_type == 'TRACK_ACCEPTED' and sender_label:
+            target_url = f'/tm_profile/{sender_label}/'
+        elif notif_type == 'LOGIN_APPROVAL' and related_sid:
+            target_url = f'/login_approval/{related_sid}/'
+        else:
+            target_url = '/tm_notify/'
         combined.append({
             'id': f'notif:{n.id}',
             'kind': 'social',
@@ -7141,7 +7235,7 @@ def group_chat_view(request, group_id):
         member_ids = {member.user_id for member in members}
         available_users = [user for user in UserProfile.objects.all() if user.user_id not in member_ids][:150]
         messages = [
-            message for message in GroupMessage.objects.filter(group=group).order_by('timestamp')
+            message for message in GroupMessage.objects.filter(group=group).select_related('sender').order_by('timestamp')
             if message.is_system or message.sender.user_id not in blocked_ids
         ]
         read_state = GroupReadState.objects.filter(group=group, user=current_user).first()
