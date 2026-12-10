@@ -24,7 +24,7 @@ from django.db import models
 from django.http import Http404, HttpResponseNotAllowed, JsonResponse, FileResponse
 from django.db.models import Q
 from django.contrib.auth.hashers import check_password, make_password
-from .models import ActiveVoiceRecording, BlockList, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LoginApprovalRequest, MarketOrderUpdate, PasswordChangeHistory, PostLike, PostStar, PostView, Report,MarketOrder,Product,Message, PostComment, PostShare, QA_Answer, QA_Session, Report, SavedChatMessage, SavedPost, SearchHistory, follower_following, UserPost,UserProfile,Notification,Story,StoryComment,StoryView,VoiceNote, MemoryFolder, StoryMemory, ProfileCard
+from .models import ActiveVoiceRecording, BlockList, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LoginApprovalRequest, MarketOrderUpdate, PasswordChangeHistory, PostLike, PostStar, PostView, Report,MarketOrder,Product,Message, PostComment, PostShare, QA_Answer, QA_Session, Report, SavedChatMessage, SavedPost, SearchHistory, TrackRequest, follower_following, UserPost,UserProfile,Notification,Story,StoryComment,StoryView,VoiceNote, MemoryFolder, StoryMemory, ProfileCard
 from django.contrib import messages
 import re
 import os
@@ -157,6 +157,50 @@ def _remove_follow_relationships(first_user_id, second_user_id):
         Q(follower_id=first_user_id, following_id=second_user_id)
         | Q(follower_id=second_user_id, following_id=first_user_id)
     ).delete()
+    TrackRequest.objects.filter(
+        Q(requester_id=first_user_id, target_id=second_user_id)
+        | Q(requester_id=second_user_id, target_id=first_user_id)
+    ).delete()
+
+
+def _pending_track_requests_for(owner_user_id):
+    pending_rows = [
+        req for req in TrackRequest.objects.filter(target_id=owner_user_id).order_by('-created_at')
+        if getattr(req, 'status', 'pending') == 'pending'
+    ]
+    if not pending_rows:
+        return []
+    req_ids = [req.requester_id for req in pending_rows]
+    profiles = {
+        profile.user_id: profile
+        for profile in UserProfile.objects.filter(user_id__in=req_ids)
+    }
+    i_follow_set = set(
+        follower_following.objects.filter(
+            follower_id=owner_user_id,
+            following_id__in=req_ids,
+        ).values_list('following_id', flat=True)
+    )
+    i_requested_set = {
+        req.target_id
+        for req in TrackRequest.objects.filter(
+            requester_id=owner_user_id,
+            target_id__in=req_ids,
+        )
+        if getattr(req, 'status', 'pending') == 'pending'
+    }
+    enriched = []
+    for req in pending_rows:
+        prof = profiles.get(req.requester_id)
+        enriched.append({
+            'requester_id': req.requester_id,
+            'profile': prof,
+            'i_follow': req.requester_id in i_follow_set,
+            'i_requested': req.requester_id in i_requested_set,
+            'is_private': bool(getattr(prof, 'is_private', False)) if prof else False,
+            'created_at': req.created_at,
+        })
+    return enriched
 
 
 def _can_access_owner_setting(viewer, owner, setting_name, cache=None):
@@ -191,7 +235,7 @@ def _can_access_owner_setting(viewer, owner, setting_name, cache=None):
         follows_back = _is_follower(owner, viewer)
         if cache is not None:
             cache[follow_key] = (is_follower, follows_back)
-    if owner.is_private and not (is_follower and follows_back):
+    if owner.is_private and not is_follower:
         return False
     if setting == 'trackers':
         return is_follower
@@ -1998,6 +2042,9 @@ def profile_view(request, u_id=None):
         is_blocked_by_target = False
         is_following = False
         is_follower_of_me = False
+        is_outgoing_request = False
+        incoming_request_from_target = False
+        pending_track_requests = _pending_track_requests_for(my_id)
         can_view_content = True
         show_real_stats = True
         can_pick_chat = False
@@ -2013,6 +2060,9 @@ def profile_view(request, u_id=None):
 
         is_following = follower_following.objects.filter(follower_id=my_id, following_id=u_id).exists()
         is_follower_of_me = follower_following.objects.filter(follower_id=u_id, following_id=my_id).exists()
+        is_outgoing_request = TrackRequest.objects.filter(requester_id=my_id, target_id=u_id).exists()
+        incoming_request_from_target = TrackRequest.objects.filter(requester_id=u_id, target_id=my_id).exists()
+        pending_track_requests = []
 
         can_view_content = True
         show_real_stats = True
@@ -2066,6 +2116,9 @@ def profile_view(request, u_id=None):
         'following_count': fg_count,
         'is_following': is_following,
         'is_follower_of_me': is_follower_of_me,
+        'is_outgoing_request': is_outgoing_request,
+        'incoming_request_from_target': incoming_request_from_target,
+        'pending_track_requests': pending_track_requests,
         'can_view_content': can_view_content,
         'can_pick_chat': can_pick_chat, # 🟢 Passed to template
         'share_users': list(UserProfile.objects.exclude(user_id=my_id)[:50]) if (can_view_content or is_own_profile) else [],
@@ -2557,15 +2610,32 @@ def notify_view(request):
         if unread_ids:
             Notification.objects.filter(id__in=unread_ids).update(is_read=True)
 
+    incoming_requests = _pending_track_requests_for(u_id)
+    my_following_ids = set(
+        follower_following.objects.filter(follower_id=u_id).values_list('following_id', flat=True)
+    )
+    my_outgoing_request_ids = set(
+        TrackRequest.objects.filter(requester_id=u_id).values_list('target_id', flat=True)
+    )
+
     return render(request, 'core/TM notify.html', {
         'notifications': notifications_list,
         'unread_count': unread_count,
+        'incoming_requests': incoming_requests,
+        'my_following_ids': my_following_ids,
+        'my_outgoing_request_ids': my_outgoing_request_ids,
     })
 
 def user_list_view(request, list_type, u_id):
     try:
-        target_user = UserProfile.objects.get(user_id=u_id)
         logged_in_user = request.session.get('user_id')
+        if not logged_in_user:
+            return redirect('tm_enters')
+        target_user = UserProfile.objects.get(user_id=u_id)
+        if target_user.user_id != logged_in_user:
+            viewer = UserProfile.objects.filter(user_id=logged_in_user).first()
+            if not viewer or not _can_access_owner_setting(viewer, target_user, 'who_can_read'):
+                return redirect('tm_profile', u_id=u_id)
 
         if list_type == 'followers':
             ids = follower_following.objects.filter(following_id=u_id).values_list('follower_id', flat=True)
@@ -2864,6 +2934,12 @@ def _update_user_id_references(old_user_id, new_user_id, user):
     )
     follower_following.objects.filter(following_id=old_user_id).update(
         following_id=new_user_id,
+    )
+    TrackRequest.objects.filter(requester_id=old_user_id).update(
+        requester_id=new_user_id,
+    )
+    TrackRequest.objects.filter(target_id=old_user_id).update(
+        target_id=new_user_id,
     )
     Notification.objects.filter(user_id=old_user_id).update(user_id=new_user_id)
     Notification.objects.filter(sender_id=old_user_id).update(sender_id=new_user_id)
@@ -3395,6 +3471,26 @@ def privacy_view(request):
                 user.custom_privacy_users = request.POST['custom_users']
             
             user.save()
+            if not user.is_private:
+                pending_reqs = list(TrackRequest.objects.filter(target_id=user.user_id))
+                for pending_req in pending_reqs:
+                    follower_following.objects.get_or_create(
+                        follower_id=pending_req.requester_id,
+                        following_id=user.user_id,
+                    )
+                    _create_notification(
+                        user_id=pending_req.requester_id,
+                        display_id=user.user_id,
+                        related_id=user.user_id,
+                        notification_type='TRACK_ACCEPTED',
+                        message='confirmed your track request! You can now view everything.',
+                    )
+                if pending_reqs:
+                    TrackRequest.objects.filter(target_id=user.user_id).delete()
+                    Notification.objects.filter(
+                        user_id=user.user_id,
+                        notification_type='TRACK_REQUEST',
+                    ).delete()
             return JsonResponse({'status': 'success'})
 
     # 📸 FOLLOWERS FETCH LOGIC (Error Solved)
@@ -5741,12 +5837,18 @@ def live_notifications_feed_api(request):
         else:
             body = raw_msg or 'You have a new MoonWay notification.'
         title = f'@{sender_label}' if sender_label else 'The Moon'
+        notif_type = getattr(n, 'notification_type', '') or ''
+        target_url = (
+            f'/tm_profile/{sender_label}/'
+            if notif_type == 'TRACK_ACCEPTED' and sender_label
+            else '/tm_notify/'
+        )
         combined.append({
             'id': f'notif:{n.id}',
             'kind': 'social',
             'title': title,
             'body': body[:180],
-            'target_url': '/tm_notify/',
+            'target_url': target_url,
             'age_seconds': max(0, int((now - created).total_seconds())),
             '_sort_ts': created,
         })
@@ -5845,23 +5947,56 @@ def toggle_follow_view(request):
 
     try:
         data = json.loads(request.body.decode('utf-8'))
-        target_id = data.get('target_user_id')
+        target_id = (data.get('target_user_id') or '').strip()
         my_id = request.session.get('user_id')
 
         if not my_id:
             return JsonResponse({'status': 'error', 'message': 'Login required'}, status=401)
+        if not target_id or target_id == my_id:
+            return JsonResponse({'status': 'error', 'message': 'Invalid target user.'}, status=400)
+
+        me = UserProfile.objects.filter(user_id=my_id).first()
+        target_user = UserProfile.objects.filter(user_id=target_id).first()
+        if not me or not target_user:
+            return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+        is_blocked = (
+            target_user in me.blocked_users.all()
+            or me in target_user.blocked_users.all()
+            or BlockList.objects.filter(
+                Q(blocker=me, blocked=target_user) | Q(blocker=target_user, blocked=me)
+            ).exists()
+        )
+        if is_blocked:
+            return JsonResponse({'status': 'error', 'message': 'Action unavailable.'}, status=403)
 
         follow_query = follower_following.objects.filter(follower_id=my_id, following_id=target_id)
+        pending_req_query = TrackRequest.objects.filter(requester_id=my_id, target_id=target_id)
 
         if follow_query.exists():
-            follow_query.delete() 
+            follow_query.delete()
+            pending_req_query.delete()
             action = 'unfollowed'
+        elif pending_req_query.exists():
+            pending_req_query.delete()
+            action = 'cancelled'
+        elif getattr(target_user, 'is_private', False):
+            TrackRequest.objects.create(
+                requester_id=my_id,
+                target_id=target_id,
+                status='pending',
+            )
+            action = 'requested'
         else:
             follower_following.objects.create(follower_id=my_id, following_id=target_id)
             action = 'followed'
 
         try:
-            Notification.objects.filter(user_id=target_id, display_id=my_id, notification_type='FOLLOW_ALERT').delete()
+            Notification.objects.filter(
+                user_id=target_id,
+                display_id=my_id,
+                notification_type__in=['FOLLOW_ALERT', 'TRACK_REQUEST'],
+            ).delete()
             if action == 'followed':
                 _create_notification(
                     user_id=target_id,
@@ -5869,7 +6004,15 @@ def toggle_follow_view(request):
                     notification_type='FOLLOW_ALERT',
                     message='started following you!',
                 )
-            else:
+            elif action == 'requested':
+                _create_notification(
+                    user_id=target_id,
+                    display_id=my_id,
+                    related_id=my_id,
+                    notification_type='TRACK_REQUEST',
+                    message='wants to track your private orbit! Tap Track Confirm to approve.',
+                )
+            elif action == 'unfollowed':
                 _create_notification(
                     user_id=target_id,
                     display_id=my_id,
@@ -5880,17 +6023,100 @@ def toggle_follow_view(request):
             print(f"Notification error: {e}")
 
         is_follower_of_me = follower_following.objects.filter(follower_id=target_id, following_id=my_id).exists()
+        incoming_request_pending = TrackRequest.objects.filter(requester_id=target_id, target_id=my_id).exists()
         new_count = follower_following.objects.filter(following_id=target_id).count()
+        can_view_stats = (not bool(getattr(target_user, 'is_private', False))) or (action == 'followed')
 
         return JsonResponse({
-            'status': 'success', 
-            'action': action, 
+            'status': 'success',
+            'action': action,
             'count': new_count,
-            'is_follower_of_me': is_follower_of_me
+            'is_follower_of_me': is_follower_of_me,
+            'incoming_request_pending': incoming_request_pending,
+            'is_target_private': bool(getattr(target_user, 'is_private', False)),
+            'can_view_stats': can_view_stats,
         })
 
     except Exception as e:
         return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+
+@csrf_exempt
+def respond_track_request_view(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Invalid Method'}, status=405)
+
+    my_id = request.session.get('user_id')
+    if not my_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required'}, status=401)
+
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+        requester_id = (data.get('requester_id') or '').strip()
+        decision = (data.get('decision') or 'confirm').strip().lower()
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({'status': 'error', 'message': 'Invalid request.'}, status=400)
+
+    if not requester_id or requester_id == my_id or decision not in {'confirm', 'decline'}:
+        return JsonResponse({'status': 'error', 'message': 'Invalid decision or user.'}, status=400)
+
+    requester = UserProfile.objects.filter(user_id=requester_id).first()
+    if not requester:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+    pending_qs = TrackRequest.objects.filter(requester_id=requester_id, target_id=my_id)
+    already_following = follower_following.objects.filter(follower_id=requester_id, following_id=my_id).exists()
+
+    if decision == 'decline':
+        pending_qs.delete()
+        Notification.objects.filter(
+            user_id=my_id,
+            display_id=requester_id,
+            notification_type='TRACK_REQUEST',
+        ).delete()
+        return JsonResponse({
+            'status': 'success',
+            'action': 'declined',
+            'followers_count': follower_following.objects.filter(following_id=my_id).count(),
+        })
+
+    if not pending_qs.exists() and not already_following:
+        return JsonResponse({'status': 'error', 'message': 'Track request not found.'}, status=404)
+
+    pending_qs.delete()
+    if not already_following:
+        follower_following.objects.create(follower_id=requester_id, following_id=my_id)
+
+    Notification.objects.filter(
+        user_id=my_id,
+        display_id=requester_id,
+        notification_type='TRACK_REQUEST',
+    ).delete()
+    Notification.objects.filter(
+        user_id=requester_id,
+        display_id=my_id,
+        notification_type='TRACK_ACCEPTED',
+    ).delete()
+    _create_notification(
+        user_id=requester_id,
+        display_id=my_id,
+        related_id=my_id,
+        notification_type='TRACK_ACCEPTED',
+        message='confirmed your track request! You can now view everything.',
+    )
+
+    i_follow_requester = follower_following.objects.filter(follower_id=my_id, following_id=requester_id).exists()
+    i_requested_requester = TrackRequest.objects.filter(requester_id=my_id, target_id=requester_id).exists()
+    followers_count = follower_following.objects.filter(following_id=my_id).count()
+
+    return JsonResponse({
+        'status': 'success',
+        'action': 'confirmed',
+        'i_follow_requester': i_follow_requester,
+        'i_requested_requester': i_requested_requester,
+        'requester_is_private': bool(getattr(requester, 'is_private', False)),
+        'followers_count': followers_count,
+    })
     
 # views.py mein live_search function ko isse badlein
 from django.http import JsonResponse

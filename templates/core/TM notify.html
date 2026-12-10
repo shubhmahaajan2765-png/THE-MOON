@@ -71,6 +71,42 @@
 		width: 35px; height: 55px; border-radius: 40px; 
 		border: 2px solid #fff; object-fit: cover;
 	}
+    .track-requests-panel {
+        margin-bottom: 2rem;
+        padding: 1.5rem;
+        border-radius: 1.6rem;
+        background: rgba(95, 189, 255, 0.08);
+        border: 1px solid rgba(95, 189, 255, 0.35);
+    }
+    .track-requests-title {
+        font-size: 1.4rem;
+        font-weight: 800;
+        color: var(--accent-cyan);
+        margin-bottom: 1.2rem;
+        letter-spacing: 0.4px;
+    }
+    .req-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 1.2rem;
+        padding: 1.2rem;
+        border-radius: 1.3rem;
+        background: rgba(15, 12, 41, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        margin-bottom: 1rem;
+        cursor: pointer;
+    }
+    .req-card:last-child { margin-bottom: 0; }
+    .req-actions { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 0.9rem; }
+    .req-btn {
+        border: none; border-radius: 0.9rem; padding: 0.65rem 1.2rem;
+        font-size: 1.2rem; font-weight: 700; cursor: pointer;
+    }
+    .req-btn-confirm { background: linear-gradient(135deg, #2ecc71, #10b981); color: #03150d; }
+    .req-btn-retrack { background: rgba(95, 189, 255, 0.18); border: 1px solid rgba(95, 189, 255, 0.55); color: #7dd3fc; }
+    .req-btn-retrack.is-waiting { background: rgba(245, 158, 11, 0.2); border-color: rgba(251, 191, 36, 0.65); color: #fde68a; }
+    .req-btn-retrack.is-tracking { background: rgba(46, 204, 113, 0.2); border-color: rgba(46, 204, 113, 0.55); color: #86efac; }
+    .req-btn-decline { background: rgba(255, 76, 76, 0.16); border: 1px solid rgba(255, 76, 76, 0.45); color: #fda4af; }
 
 	/* 🔄 Pull to Refresh Moon Styling */
 #pull-to-refresh {
@@ -127,6 +163,48 @@
 		{% endif %}
 	</header>
 
+	{% if incoming_requests %}
+	<section id="track-requests-section" class="track-requests-panel">
+		<div class="track-requests-title"><i class="fa-solid fa-user-clock"></i> Track Requests ({{ incoming_requests|length }})</div>
+		{% for req in incoming_requests %}
+		<article id="notify-req-{{ req.requester_id }}" class="req-card" onclick="location.href='/tm_profile/{{ req.requester_id }}/'">
+			<div>
+				{% if req.profile and req.profile.profile_picture %}
+					<img src="{{ req.profile.profile_picture.url }}" class="profile-image" />
+				{% else %}
+					<img src="{% static 'TMimage1/dd.png' %}" class="profile-image" />
+				{% endif %}
+			</div>
+			<div style="flex:1; min-width:0;">
+				<p class="text" style="font-size:1.35rem; color:#fff;">
+					<b>@{{ req.requester_id }}</b> wants to track your private orbit.
+				</p>
+				<p id="notify-req-status-{{ req.requester_id }}" style="font-size:1.15rem; color:#94a3b8; margin-top:0.35rem;">
+					Pending approval
+				</p>
+				<div class="req-actions">
+					<button type="button" class="req-btn req-btn-confirm" onclick="handleNotifyTrackRespond(event, '{{ req.requester_id }}', 'confirm', this)">
+						<i class="fa-solid fa-check"></i> Track Confirm
+					</button>
+					<button type="button" class="req-btn req-btn-retrack {% if req.i_requested %}is-waiting{% elif req.i_follow %}is-tracking{% endif %}" onclick="handleNotifyReTrack(event, '{{ req.requester_id }}', this)">
+						{% if req.i_follow %}
+							<i class="fa-solid fa-check"></i> Tracking
+						{% elif req.i_requested %}
+							<i class="fa-regular fa-clock"></i> Waiting
+						{% else %}
+							<i class="fa-solid fa-rotate-left"></i> Re-Track
+						{% endif %}
+					</button>
+					<button type="button" class="req-btn req-btn-decline" onclick="handleNotifyTrackRespond(event, '{{ req.requester_id }}', 'decline', this)">
+						Decline
+					</button>
+				</div>
+			</div>
+		</article>
+		{% endfor %}
+	</section>
+	{% endif %}
+
 	<section class="notifications">
 		{% for n in notifications %}
 		<article class="notifi{% if n.is_read %} is-seen{% endif %}"
@@ -170,6 +248,61 @@
   </div>
 
   <script>
+    function getCsrfToken() {
+        const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return match ? decodeURIComponent(match[1]) : '';
+    }
+
+    function handleNotifyTrackRespond(ev, requesterId, decision, btn) {
+        if (ev) ev.stopPropagation();
+        fetch('/track_request/respond/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+            body: JSON.stringify({ requester_id: requesterId, decision: decision })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status !== 'success') return;
+            const card = document.getElementById('notify-req-' + requesterId);
+            const statusEl = document.getElementById('notify-req-status-' + requesterId);
+            if (decision === 'decline') {
+                if (card) card.remove();
+                return;
+            }
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirmed';
+            }
+            if (statusEl) {
+                statusEl.style.color = '#86efac';
+                statusEl.textContent = 'Confirmed — added to your Trackers';
+            }
+        });
+    }
+
+    function handleNotifyReTrack(ev, targetUserId, btn) {
+        if (ev) ev.stopPropagation();
+        fetch('/toggle_follow/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+            body: JSON.stringify({ target_user_id: targetUserId })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status !== 'success' || !btn) return;
+            btn.classList.remove('is-waiting', 'is-tracking');
+            if (data.action === 'followed') {
+                btn.classList.add('is-tracking');
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Tracking';
+            } else if (data.action === 'requested') {
+                btn.classList.add('is-waiting');
+                btn.innerHTML = '<i class="fa-regular fa-clock"></i> Waiting';
+            } else {
+                btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i> Re-Track';
+            }
+        });
+    }
+
     /* 🟢 Back Logic Fix */
     function goBackWithRefresh() {
         if (document.referrer && document.referrer.includes(window.location.hostname)) {

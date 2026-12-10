@@ -78,6 +78,7 @@ urlpatterns = [
     
      # 6. Footer & Actions
     path('toggle_follow/', views.toggle_follow_view, name='toggle_follow'),
+    path('track_request/respond/', views.respond_track_request_view, name='respond_track_request'),
     path('watch_show/', views.watch_view, name='watch_show'),
     path('join_radio_session/', views.join_radio_session, name='join_radio_session'),
     path('join_radio_session/feed/', views.join_radio_session_feed_api, name='join_radio_session_feed'),

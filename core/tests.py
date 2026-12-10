@@ -13,7 +13,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import ActiveVoiceRecording, BlockList, DPHistory, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LoginApprovalRequest, MarketOrder, MarketOrderUpdate, MemoryFolder, Message, Notification, PasswordChangeHistory, PostComment, PostLike, PostShare, PostStar, PostView, Product, ProfileCard, Report, SavedChatMessage, SavedPost, SearchHistory, Story, StoryMemory, StoryView, UserPost, UserProfile, VoiceNote, follower_following
+from .models import ActiveVoiceRecording, BlockList, DPHistory, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LoginApprovalRequest, MarketOrder, MarketOrderUpdate, MemoryFolder, Message, Notification, PasswordChangeHistory, PostComment, PostLike, PostShare, PostStar, PostView, Product, ProfileCard, QA_Session, Report, SavedChatMessage, SavedPost, SearchHistory, Story, StoryMemory, StoryView, TrackRequest, UserPost, UserProfile, VoiceNote, follower_following
 from .storage import MongoGridFSStorage, serve_media
 from .views import (
     add_comment_view,
@@ -127,6 +127,9 @@ from .views import (
     join_voice_recording_api,
     notification_sync_token_api,
     live_notifications_feed_api,
+    respond_track_request_view,
+    user_list_view,
+    _is_follower,
 )
 
 
@@ -897,20 +900,15 @@ class PrivacyAccessTests(TestCase):
             _can_access_owner_setting(self.viewer, self.owner, 'who_can_read'),
         )
 
+        # Confirmed one-way follower CAN view private owner's content without mutual follow-back
         follower_following.objects.create(
             follower_id=self.viewer.user_id,
             following_id=self.owner.user_id,
         )
-        self.assertFalse(
-            _can_access_owner_setting(self.viewer, self.owner, 'who_can_read'),
-        )
-        follower_following.objects.create(
-            follower_id=self.owner.user_id,
-            following_id=self.viewer.user_id,
-        )
         self.assertTrue(
             _can_access_owner_setting(self.viewer, self.owner, 'who_can_read'),
         )
+        # Blocked accounts remain denied even when following
         self.owner.blocked_users.add(self.viewer)
         self.assertFalse(
             _can_access_owner_setting(self.viewer, self.owner, 'who_can_read'),
@@ -1075,32 +1073,32 @@ class PrivacyAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
 
-    def test_private_posts_require_mutual_tracking(self):
+    def test_private_posts_require_confirmed_tracker(self):
         self.owner.is_private = True
         self.owner.save()
         post = UserPost.objects.create(
             author=self.owner,
             post_caption='Private post content',
         )
-        follower_following.objects.create(
-            follower_id=self.viewer.user_id,
-            following_id=self.owner.user_id,
+        TrackRequest.objects.create(
+            requester_id=self.viewer.user_id,
+            target_id=self.owner.user_id,
         )
         request = self.factory.get(
             reverse('show_user_posts', args=[self.owner.user_id]),
         )
         request.session = {'user_id': self.viewer.user_id}
 
-        one_way_response = show_user_posts(request, self.owner.user_id)
+        pending_response = show_user_posts(request, self.owner.user_id)
         follower_following.objects.create(
-            follower_id=self.owner.user_id,
-            following_id=self.viewer.user_id,
+            follower_id=self.viewer.user_id,
+            following_id=self.owner.user_id,
         )
-        mutual_response = show_user_posts(request, self.owner.user_id)
+        approved_response = show_user_posts(request, self.owner.user_id)
 
-        self.assertEqual(one_way_response.status_code, 302)
-        self.assertEqual(mutual_response.status_code, 200)
-        self.assertContains(mutual_response, post.post_caption)
+        self.assertEqual(pending_response.status_code, 302)
+        self.assertEqual(approved_response.status_code, 200)
+        self.assertContains(approved_response, post.post_caption)
 
     def test_edit_profile_updates_saved_account_identity_and_references(self):
         follower_following.objects.create(
@@ -4438,6 +4436,7 @@ class ProfileExternalLinkTests(SimpleTestCase):
              patch('core.views.QA_Session.objects.filter', side_effect=empty_filter), \
              patch('core.views.VoiceNote.objects.filter', side_effect=empty_filter), \
              patch('core.views.follower_following.objects.filter', side_effect=empty_filter), \
+             patch('core.views.TrackRequest.objects.filter', side_effect=empty_filter), \
              patch('core.views.MemoryFolder.objects.filter', side_effect=empty_filter):
             req = self.factory.get('/tm_profile/')
             req.session = _FakeSession({'user_id': 'moon_one1'})
@@ -5318,6 +5317,221 @@ class HealthzTests(SimpleTestCase):
         res = healthz_view(self.factory.get('/healthz/'))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(json.loads(res.content), {'status': 'ok'})
+
+
+class PrivateOrbitTrackRequestTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.public_user = SimpleNamespace(
+            pk=1,
+            user_id='orbit_public',
+            first_name='Public',
+            last_name='User',
+            profile_picture=None,
+            is_private=False,
+            is_verified=False,
+            who_can_read='all_over',
+            who_can_message='all_over',
+            who_can_radio='all_over',
+            who_can_like='all_over',
+            who_can_see_like='all_over',
+            who_can_comment='all_over',
+            who_can_share='all_over',
+            who_can_story='all_over',
+            blocked_users=_MemRadioManager([], lambda oid: {}),
+        )
+        self.private_a = SimpleNamespace(
+            pk=2,
+            user_id='private_alpha',
+            first_name='Alpha',
+            last_name='Moon',
+            profile_picture=None,
+            is_private=True,
+            is_verified=False,
+            who_can_read='all_over',
+            who_can_message='all_over',
+            who_can_radio='all_over',
+            who_can_like='all_over',
+            who_can_see_like='all_over',
+            who_can_comment='all_over',
+            who_can_share='all_over',
+            who_can_story='all_over',
+            blocked_users=_MemRadioManager([], lambda oid: {}),
+        )
+        self.private_b = SimpleNamespace(
+            pk=3,
+            user_id='private_beta',
+            first_name='Beta',
+            last_name='Moon',
+            profile_picture=None,
+            is_private=True,
+            is_verified=False,
+            who_can_read='all_over',
+            who_can_message='all_over',
+            who_can_radio='all_over',
+            who_can_like='all_over',
+            who_can_see_like='all_over',
+            who_can_comment='all_over',
+            who_can_share='all_over',
+            who_can_story='all_over',
+            blocked_users=_MemRadioManager([], lambda oid: {}),
+        )
+        self.users = [self.public_user, self.private_a, self.private_b]
+        self.follows = []
+        self.requests = []
+        self.notifications = []
+        self.blocks = []
+        self.posts = [
+            SimpleNamespace(
+                id='post-beta',
+                pk='post-beta',
+                author=self.private_b,
+                post_caption='Secret Beta Post',
+                post_image=SimpleNamespace(url='/media/beta.jpg'),
+                media_type='image',
+                created_at=timezone.now(),
+            ),
+            SimpleNamespace(
+                id='post-alpha',
+                pk='post-alpha',
+                author=self.private_a,
+                post_caption='Secret Alpha Post',
+                post_image=SimpleNamespace(url='/media/alpha.jpg'),
+                media_type='image',
+                created_at=timezone.now(),
+            ),
+        ]
+
+    def _patch_env(self):
+        from contextlib import ExitStack
+        now = timezone.now()
+        stack = ExitStack()
+        stack.enter_context(patch('core.views.get_object_or_404', side_effect=lambda cls, **kw: cls.objects.get(**kw)))
+        stack.enter_context(patch('core.views.UserProfile.objects', _MemRadioManager(self.users, lambda oid: {'pk': str(oid)}, UserProfile)))
+        stack.enter_context(patch('core.views.follower_following.objects', _MemRadioManager(self.follows, lambda oid: {'is_close_friends': False}, follower_following)))
+        stack.enter_context(patch('core.views.TrackRequest.objects', _MemRadioManager(self.requests, lambda oid: {'status': 'pending', 'created_at': now}, TrackRequest)))
+        stack.enter_context(patch('core.views.Notification.objects', _MemRadioManager(self.notifications, lambda oid: {'id': str(oid), 'is_read': False, 'created_at': now}, Notification)))
+        stack.enter_context(patch('core.views.BlockList.objects', _MemRadioManager(self.blocks, lambda oid: {}, BlockList)))
+        stack.enter_context(patch('core.views.UserPost.objects', _MemRadioManager(self.posts, lambda oid: {}, UserPost)))
+        stack.enter_context(patch('core.views.Product.objects', _MemRadioManager([], lambda oid: {}, Product)))
+        stack.enter_context(patch('core.views.QA_Session.objects', _MemRadioManager([], lambda oid: {}, QA_Session)))
+        stack.enter_context(patch('core.views.VoiceNote.objects', _MemRadioManager([], lambda oid: {}, VoiceNote)))
+        stack.enter_context(patch('core.views.MemoryFolder.objects', _MemRadioManager([], lambda oid: {}, MemoryFolder)))
+        stack.enter_context(patch('core.views.StoryMemory.objects', _MemRadioManager([], lambda oid: {}, StoryMemory)))
+        stack.enter_context(patch('core.views.Message.objects', _MemRadioManager([], lambda oid: {}, Message)))
+        return stack
+
+    def test_private_orbit_request_waiting_confirm_retrack_and_dual_private(self):
+        with self._patch_env():
+            # 1. Public user requests private_beta -> pending/waiting, NOT in followers yet
+            req = self.factory.post(
+                '/toggle_follow/',
+                data=json.dumps({'target_user_id': 'private_beta'}),
+                content_type='application/json',
+            )
+            req.session = _FakeSession({'user_id': 'orbit_public'})
+            res = toggle_follow_view(req)
+            self.assertEqual(res.status_code, 200)
+            data = json.loads(res.content)
+            self.assertEqual(data['action'], 'requested')
+            self.assertEqual(len(self.requests), 1)
+            self.assertEqual(len(self.follows), 0)
+            self.assertFalse(_can_access_owner_setting(self.public_user, self.private_b, 'who_can_read'))
+
+            # Requester profile view shows Waiting, not Tracking, and content remains hidden
+            p_req = self.factory.get('/tm_profile/private_beta/')
+            p_req.session = _FakeSession({'user_id': 'orbit_public'})
+            p_res = profile_view(p_req, 'private_beta')
+            self.assertContains(p_res, 'Waiting')
+            self.assertContains(p_res, 'Waiting for Confirmation')
+            self.assertNotContains(p_res, 'Secret Beta Post')
+
+            # Cancel pending request by toggling again, then re-send
+            cancel_res = json.loads(toggle_follow_view(req).content)
+            self.assertEqual(cancel_res['action'], 'cancelled')
+            self.assertEqual(len(self.requests), 0)
+            re_res = json.loads(toggle_follow_view(req).content)
+            self.assertEqual(re_res['action'], 'requested')
+
+            # Owner notify_view & profile_view show Track Confirm & Re-Track options
+            n_req = self.factory.get('/tm_notify/')
+            n_req.session = _FakeSession({'user_id': 'private_beta'})
+            n_res = notify_view(n_req)
+            self.assertContains(n_res, 'Track Confirm')
+            self.assertContains(n_res, 'Re-Track')
+
+            bp_req = self.factory.get('/tm_profile/orbit_public/')
+            bp_req.session = _FakeSession({'user_id': 'private_beta'})
+            bp_res = profile_view(bp_req, 'orbit_public')
+            self.assertContains(bp_res, 'Track Confirm')
+            self.assertContains(bp_res, 'Re-Track')
+
+            # 2. Private_beta taps Track Confirm -> requester added ONLY to followers (NOT following!), yet sees everything
+            conf_req = self.factory.post(
+                '/track_request/respond/',
+                data=json.dumps({'requester_id': 'orbit_public', 'decision': 'confirm'}),
+                content_type='application/json',
+            )
+            conf_req.session = _FakeSession({'user_id': 'private_beta'})
+            conf_data = json.loads(respond_track_request_view(conf_req).content)
+            self.assertEqual(conf_data['action'], 'confirmed')
+            self.assertFalse(conf_data['i_follow_requester'])
+            self.assertTrue(_is_follower(self.public_user, self.private_b))
+            self.assertFalse(_is_follower(self.private_b, self.public_user))
+            self.assertTrue(_can_access_owner_setting(self.public_user, self.private_b, 'who_can_read'))
+
+            # Requester now sees private_beta's profile stats and posts
+            p_after = profile_view(p_req, 'private_beta')
+            self.assertContains(p_after, 'Tracking')
+            self.assertNotContains(p_after, 'Orbit is Invisible')
+
+            # 3. Dual Private IDs: private_alpha & private_beta BOTH require independent Track Confirm!
+            a_to_b = self.factory.post(
+                '/toggle_follow/',
+                data=json.dumps({'target_user_id': 'private_beta'}),
+                content_type='application/json',
+            )
+            a_to_b.session = _FakeSession({'user_id': 'private_alpha'})
+            self.assertEqual(json.loads(toggle_follow_view(a_to_b).content)['action'], 'requested')
+
+            b_conf_a = self.factory.post(
+                '/track_request/respond/',
+                data=json.dumps({'requester_id': 'private_alpha', 'decision': 'confirm'}),
+                content_type='application/json',
+            )
+            b_conf_a.session = _FakeSession({'user_id': 'private_beta'})
+            self.assertEqual(json.loads(respond_track_request_view(b_conf_a).content)['action'], 'confirmed')
+
+            # Alpha can now see Beta, but Beta STILL cannot see Alpha until Beta Re-Tracks & Alpha confirms!
+            self.assertTrue(_can_access_owner_setting(self.private_a, self.private_b, 'who_can_read'))
+            self.assertFalse(_can_access_owner_setting(self.private_b, self.private_a, 'who_can_read'))
+
+            b_retrack_a = self.factory.post(
+                '/toggle_follow/',
+                data=json.dumps({'target_user_id': 'private_alpha'}),
+                content_type='application/json',
+            )
+            b_retrack_a.session = _FakeSession({'user_id': 'private_beta'})
+            self.assertEqual(json.loads(toggle_follow_view(b_retrack_a).content)['action'], 'requested')
+            self.assertFalse(_can_access_owner_setting(self.private_b, self.private_a, 'who_can_read'))
+
+            a_conf_b = self.factory.post(
+                '/track_request/respond/',
+                data=json.dumps({'requester_id': 'private_beta', 'decision': 'confirm'}),
+                content_type='application/json',
+            )
+            a_conf_b.session = _FakeSession({'user_id': 'private_alpha'})
+            self.assertEqual(json.loads(respond_track_request_view(a_conf_b).content)['action'], 'confirmed')
+            self.assertTrue(_can_access_owner_setting(self.private_b, self.private_a, 'who_can_read'))
+
+            # Public account tracking stays immediate
+            a_to_pub = self.factory.post(
+                '/toggle_follow/',
+                data=json.dumps({'target_user_id': 'orbit_public'}),
+                content_type='application/json',
+            )
+            a_to_pub.session = _FakeSession({'user_id': 'private_alpha'})
+            self.assertEqual(json.loads(toggle_follow_view(a_to_pub).content)['action'], 'followed')
 
 
 class ExternalNotificationFeedTests(SimpleTestCase):

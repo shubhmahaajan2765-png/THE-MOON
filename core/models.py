@@ -128,6 +128,16 @@ class follower_following(MongoModel):
     class Meta:
         unique_together = ('follower_id', 'following_id')
 
+
+class TrackRequest(MongoModel):
+    requester_id = models.CharField(max_length=50)
+    target_id = models.CharField(max_length=50)
+    status = models.CharField(max_length=20, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('requester_id', 'target_id')
+
 class UserPost(MongoModel):
     author = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='user_posts')
     post_caption = models.TextField(null=True, blank=True)
