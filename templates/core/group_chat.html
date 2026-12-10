@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>{{ group.name }} - The Ⲙ∞Ꮑ</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{% static 'js/moon_chat_fx.js' %}?v=1"></script>
     <style>
         :root { 
             --moon-blue: #5FBDFF; 
@@ -27,7 +28,10 @@
             border-bottom: 1px solid var(--border-color); z-index: 10;
         }
         .header-left { display: flex; align-items: center; gap: 12px; }
-        .header-left i { font-size: 18px; cursor: pointer; color: #aaa; }
+        @keyframes moonGpSendPop { 0% { transform: scale(1); } 45% { transform: scale(1.24) translate(2px,-2px); } 100% { transform: scale(1); } }
+        .send-btn.is-sending { animation: moonGpSendPop .34s ease; }
+        .group-header-actions { display: flex; align-items: center; gap: 8px; }
+        .header-left i { font-size: 16px; cursor: pointer; color: inherit; }
 		.group-dp { 
 			margin-left:15px; width: 50px; height: 70px; border-radius: 40px; border: 2px solid #fff; background: black; transition: transform 0.3s;  
 		}
@@ -120,17 +124,19 @@
     <!-- Header -->
     <header>
         <div class="header-left">
-            <i class="fa-solid fa-chevron-left" onclick="location.href='/tm_feed_area/'"></i>
+            <button type="button" class="moon-orb-btn moon-gp-anim" onclick="navigateGroupUrl('/tm_feed_area/', this, event, 'back')" aria-label="Back to Feed"><i class="fa-solid fa-chevron-left"></i></button>
             <img src="{% if group.dp %}{{ group.dp.url }}{% else %}{% static 'TMimage1/gpdef.png' %}{% endif %}" class="group-dp">
             <div class="header-info" onclick="toggleMembers(true)" style="cursor:pointer">
                 <h2>{{ group.name }}</h2>
                 <span>{{ members|length }} members · Tap for group info</span>
             </div>
         </div>
-        <button class="member-trigger" onclick="toggleMembers(true)" aria-label="Open group members"><i class="fa-solid fa-users"></i><span>{{ members|length }}</span></button>
-        {% if is_admin %}
-        <i class="fa-solid fa-ellipsis-vertical" onclick="location.href='/group_chat_settings/{{ group.id }}/'" style="cursor:pointer; color:var(--moon-blue); font-size: 18px; padding: 5px;"></i>
-        {% endif %}
+        <div class="group-header-actions">
+            <button type="button" class="member-trigger moon-gp-anim" onclick="toggleMembers(true)" aria-label="Open group members"><i class="fa-solid fa-users"></i><span>{{ members|length }}</span></button>
+            {% if is_admin %}
+            <button type="button" class="moon-orb-btn moon-gp-anim" onclick="navigateGroupUrl('/group_chat_settings/{{ group.id }}/', this, event, 'forward')" aria-label="Group Settings"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+            {% endif %}
+        </div>
     </header>
 
     <!-- Chat Messages Flow -->
@@ -227,7 +233,7 @@
 
     <!-- Media / Sticker / Emoji Panel Drawer -->
     <div id="mediaPanel" class="panel">
-        <span class="close-btn" onclick="document.getElementById('mediaPanel').style.display='none'"><i class="fa-solid fa-xmark"></i></span>
+        <span class="close-btn" onclick="togglePanel('mediaPanel')"><i class="fa-solid fa-xmark"></i></span>
         <div class="tabs">
             <div class="tab active" onclick="loadMedia('emoji', this)">Emojis</div>
             <div class="tab" onclick="loadMedia('seens', this)">Seens</div>
@@ -246,11 +252,15 @@
 
         function togglePanel(id) {
             const p = document.getElementById(id);
-            if(p) {
-                p.style.display = p.style.display === 'block' ? 'none' : 'block';
-                if(p.style.display === 'block') {
-                    loadMedia('emoji');
-                }
+            if (!p) return;
+            const isOpen = getComputedStyle(p).display !== 'none';
+            if (!isOpen) {
+                if (window.MoonChatFX) window.MoonChatFX.openPanel(p, 'block');
+                else p.style.display = 'block';
+                loadMedia('emoji');
+            } else {
+                if (window.MoonChatFX) window.MoonChatFX.closeModal(p);
+                else p.style.display = 'none';
             }
         }
 
@@ -329,9 +339,11 @@
 
         // Send Text Message Logic
         document.getElementById('sendBtn').onclick = async () => {
+            const sendBtn = document.getElementById('sendBtn');
             const bodyInput = document.getElementById('msgInput');
             const body = bodyInput.value.trim();
             if(!body) return;
+            if (sendBtn) sendBtn.classList.add('is-sending');
 
             try {
                 let response = await fetch('/send_group_msg/{{ group.id }}/', {
@@ -411,28 +423,20 @@
             if (!reason || (reason === 'Other' && !otherReason)) return alert('Choose or enter a reason.');
             try {
                 const data = await postGroupAction('leave', '', { reason, other_reason: otherReason });
-                window.location.href = data.redirect_url || '/chat_mate/';
+                navigateGroupUrl(data.redirect_url || '/chat_mate/', null, null, 'back');
             } catch (error) { alert(error.message); }
         }
-        document.addEventListener('pointerdown', event => {
-            const target = event.target.closest('button, .icon-btn, .tab, .close-btn, .member-trigger, .header-left i, .grid-content img');
-            if (!target) return;
-            if (getComputedStyle(target).position === 'static') target.style.position = 'relative';
-            if (getComputedStyle(target).overflow === 'visible') target.style.overflow = 'hidden';
-            target.classList.add('moon-gp-anim', 'is-pressed');
-            window.setTimeout(() => target.classList.remove('is-pressed'), 180);
-            const rect = target.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-            const size = Math.max(rect.width, rect.height) * 1.9;
-            const ripple = document.createElement('span');
-            ripple.className = 'moon-tap-ripple';
-            ripple.style.width = size + 'px';
-            ripple.style.height = size + 'px';
-            ripple.style.left = ((event.clientX || (rect.left + rect.width / 2)) - rect.left) + 'px';
-            ripple.style.top = ((event.clientY || (rect.top + rect.height / 2)) - rect.top) + 'px';
-            target.appendChild(ripple);
-            window.setTimeout(() => ripple.remove(), 480);
-        }, true);
+        function navigateGroupUrl(url, el, event, direction) {
+            if (!url) return;
+            if (window.MoonChatFX) {
+                window.MoonChatFX.navigate(url, direction || 'forward', el, event);
+                return;
+            }
+            window.location.href = url;
+        }
+        if (window.MoonChatFX) {
+            window.MoonChatFX.attachDelegatedTaps('button, .moon-orb-btn, .icon-btn, .send-btn, .tab, .close-btn, .member-trigger, .header-info, .group-dp, .drawer-close, .mini-action, .primary-action, .leave-cancel, .request-admin-menu summary, .grid-content img');
+        }
     </script>
 </body>
 </html>

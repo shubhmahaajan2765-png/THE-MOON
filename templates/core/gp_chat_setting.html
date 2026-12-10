@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Group Settings - The Ⲙ∞Ꮑ</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{% static 'js/moon_chat_fx.js' %}?v=1"></script>
     <style>
         :root { 
             --moon-blue: #5FBDFF; 
@@ -13,7 +14,7 @@
             --panel-bg: #111;
             --border-color: #222;
         }
-        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         body { 
             background: var(--bg-dark); 
             color: #fff; 
@@ -374,7 +375,7 @@
 
     <!-- Header with Moon Background Glow Animation -->
     <header>
-        <i class="fa-solid fa-chevron-left" onclick="location.href='/group_chat/{{ group.id }}/'"></i>
+        <button type="button" class="moon-orb-btn" onclick="navigateGroupSettings('/group_chat/{{ group.id }}/', this, event, 'back')" aria-label="Back to Group Chat"><i class="fa-solid fa-chevron-left"></i></button>
         <h2>Group Settings</h2>
     </header>
 
@@ -493,6 +494,18 @@
             } catch (error) { alert(error.message); }
         });
         
+        function navigateGroupSettings(url, el, event, direction) {
+            if (window.MoonChatFX) {
+                window.MoonChatFX.navigate(url, direction || 'back', el, event);
+                return;
+            }
+            window.location.href = url;
+        }
+
+        if (window.MoonChatFX) {
+            window.MoonChatFX.attachDelegatedTaps('button, .moon-orb-btn, .edit-badge, .camera-menu-item, .save-btn, .member-admin-actions button');
+        }
+
         document.getElementById('settingsForm').onsubmit = async (e) => {
             e.preventDefault();
             const formData = new FormData(e.target);
@@ -502,7 +515,7 @@
                     body: formData 
                 });
                 if(res.ok) {
-                    location.href = '/group_chat/{{ group.id }}/';
+                    navigateGroupSettings('/group_chat/{{ group.id }}/', document.querySelector('.save-btn'), null, 'back');
                 } else {
                     alert("Failed to update settings.");
                 }

@@ -6,9 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Chat Settings</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{% static 'js/moon_chat_fx.js' %}?v=1"></script>
     <style>
         :root { --moon-blue: #5FBDFF; --glass: rgba(255,255,255,0.08); --danger: #FF4D4D; }
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'serif'; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'serif'; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         body { background: #000; color: #fff; min-height: 100vh; transition: 0.6s cubic-bezier(0.85, 0, 0.15, 1); overflow-x: hidden; }
         body.sliding-down { transform: translateY(100%); opacity: 0; }
 
@@ -38,7 +39,7 @@
 
     <div class="header">
         <h3 style="color:var(--moon-blue)">Settings</h3>
-        <i class="fa-solid fa-circle-chevron-up" onclick="goBack()" style="font-size: 30px; color: var(--moon-blue); cursor: pointer;"></i>
+        <button type="button" class="moon-orb-btn" onclick="goBack(this, event)" aria-label="Back to Personal Chat"><i class="fa-solid fa-circle-chevron-up" style="font-size: 20px; color: var(--moon-blue);"></i></button>
     </div>
 
     <div class="hero">
@@ -134,21 +135,53 @@
 <script>
     function toggleBubbleHub() { 
         const hub = document.getElementById('bubbleHub');
-        hub.style.display = hub.style.display === 'block' ? 'none' : 'block';
+        const hidden = getComputedStyle(hub).display === 'none';
+        if (hidden) {
+            if (window.MoonChatFX) window.MoonChatFX.openPanel(hub, 'block');
+            else hub.style.display = 'block';
+        } else {
+            if (window.MoonChatFX) window.MoonChatFX.closeModal(hub);
+            else hub.style.display = 'none';
+        }
     }
 </script>
     <script>
         const r_id = "{{ receiver.user_id }}";
 
-        function goBack() {
+        function goBack(el, event) {
+            const url = `/personal_chat/${r_id}/`;
+            if (window.MoonChatFX) {
+                window.MoonChatFX.navigate(url, 'back', el, event);
+                return;
+            }
             document.body.classList.add('sliding-down');
-            setTimeout(() => { window.location.href = `/personal_chat/${r_id}/`; }, 550);
+            setTimeout(() => { window.location.href = url; }, 220);
         }
 
         function toggleWPHub() { 
             const hub = document.getElementById('wpHub');
-            hub.style.display = hub.style.display === 'block' ? 'none' : 'block';
+            const hidden = getComputedStyle(hub).display === 'none';
+            if (hidden) {
+                if (window.MoonChatFX) window.MoonChatFX.openPanel(hub, 'block');
+                else hub.style.display = 'block';
+            } else {
+                if (window.MoonChatFX) window.MoonChatFX.closeModal(hub);
+                else hub.style.display = 'none';
+            }
         }
+
+        if (window.MoonChatFX) {
+            window.MoonChatFX.attachDelegatedTaps('button, .moon-orb-btn, .menu-item, .bg-btn, .stored-message, .dp-capsule');
+        }
+
+        document.querySelectorAll('.stored-message').forEach(link => {
+            link.addEventListener('click', event => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                if (window.MoonChatFX) window.MoonChatFX.navigate(link.getAttribute('href'), 'open', link, event);
+                else window.location.href = link.getAttribute('href');
+            });
+        });
 
         function setBG(val) {
             localStorage.setItem(`bg_${r_id}`, val);

@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Ⲙ∞Ꮑ Chat Mate</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{% static 'js/moon_chat_fx.js' %}?v=1"></script>
     <style>
         :root { --moon-blue: #5FBDFF; --bg-dark: #000000; --moon-pink: #ff1493; }
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -17,9 +18,11 @@
         .moon-tap-target:active, .moon-tap-target.is-pressed { transform: scale(0.95) !important; box-shadow: 0 0 18px rgba(95, 189, 255, 0.45) !important; }
         .moon-tap-ripple { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%) scale(0); background: radial-gradient(circle, rgba(95,189,255,.55) 0%, rgba(255,20,147,.25) 60%, transparent 100%); animation: moonTapRipple .48s cubic-bezier(.2,.8,.3,1) forwards; }
         @keyframes moonTapRipple { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
-        .header-icon-btn { position: absolute; top: 15px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(95,189,255,.35); background: rgba(8,12,26,.65); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 120; backdrop-filter: blur(8px); }
-        .pipe-card.is-opening, .mate-item.is-opening { transform: scale(0.96) !important; border-color: var(--moon-blue) !important; box-shadow: 0 0 20px rgba(95,189,255,0.5) !important; opacity: .92; }
-        .mate-item.is-opening .capsule-dp { border-color: var(--moon-blue); box-shadow: 0 0 16px rgba(95,189,255,.8); }
+        .header-icon-btn { position: absolute; top: 15px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(95,189,255,.48); background: linear-gradient(145deg, rgba(16,26,48,.88), rgba(8,12,24,.92)); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 120; backdrop-filter: blur(10px); box-shadow: 0 6px 18px rgba(0,0,0,.55), 0 0 14px rgba(95,189,255,.22); }
+        .header-gp-btn { border-color: rgba(255, 20, 147, 0.55) !important; box-shadow: 0 6px 18px rgba(0,0,0,.55), 0 0 16px rgba(255,20,147,.25); }
+        .pipe-card.is-opening, .mate-item.is-opening { transform: scale(0.97) !important; border-color: var(--moon-blue) !important; box-shadow: 0 0 24px rgba(95,189,255,0.62), 0 0 42px rgba(255,20,147,.22) !important; opacity: .95; }
+        .pipe-card.is-opening .chat-dp { transform: scale(1.08); border-color: var(--moon-blue); box-shadow: 0 0 18px rgba(95,189,255,.85); }
+        .mate-item.is-opening .capsule-dp { transform: scale(1.1); border-color: var(--moon-blue); box-shadow: 0 0 20px rgba(95,189,255,.9), 0 0 32px rgba(255,20,147,.35); }
         .chat-opening-spinner { margin-left: auto; color: var(--moon-blue); font-size: 14px; }
         .long-press-menu { position: fixed; background: #1a1a1a; border: 1px solid #333; border-radius: 15px; z-index: 9999; display: none; width: 200px; padding: 5px; box-shadow: 0 0 20px rgba(0,0,0,0.8); }
         .menu-item { padding: 14px; color: white; cursor: pointer; border-bottom: 1px solid #222; font-size: 13px; display: flex; align-items: center; justify-content: space-between; }
@@ -120,7 +123,7 @@
             {% endif %}
         </div>
         <button id="doneBtn" disabled onclick="createGroup()" style="width:100%; padding:15px; background:var(--moon-blue); color:#000; font-weight:bold; border:none; border-radius:10px; cursor:pointer;">Done</button>
-        <button onclick="toggleModal(false)" style="width:100%; padding:10px; margin-top:6px; background:transparent; border:none; color:red; cursor:pointer;">Close</button>
+        <button onclick="toggleModal(false)" style="width:100%; padding:10px; margin-top:6px; background:transparent; border:none; color:#ff5e7a; font-weight:700; cursor:pointer; border-radius:10px;">Close</button>
     </div>
     <div id="hideChatModal" onclick="if(event.target === this) closeHideChatModal()">
         <form id="hideChatForm" class="hide-chat-card">
@@ -136,9 +139,9 @@
         </form>
     </div>
     <header class="header">
-        <button type="button" class="header-icon-btn moon-tap-target" style="left:15px;" onclick="navigateChatUrl('/tm_feed_area/', this)" aria-label="Back to Feed"><i class="fa-solid fa-chevron-left"></i></button>
-        <button type="button" class="header-icon-btn moon-tap-target" style="right:62px;" onclick="navigateChatUrl('/open_chat/', this)" aria-label="Open Chat"><i class="fa-solid fa-comments"></i></button>
-        <button type="button" class="header-icon-btn moon-tap-target" style="right:15px;" onclick="toggleModal(true)" aria-label="Create Group"><i class="fa-solid fa-users"></i></button>
+        <button type="button" class="header-icon-btn moon-orb-btn moon-tap-target" style="left:15px;" onclick="navigateChatUrl('/tm_feed_area/', this, event, 'back')" aria-label="Back to Feed"><i class="fa-solid fa-chevron-left"></i></button>
+        <button type="button" class="header-icon-btn moon-orb-btn moon-tap-target" style="right:62px;" onclick="navigateChatUrl('/open_chat/', this, event, 'open')" aria-label="Open Chat"><i class="fa-solid fa-comments"></i></button>
+        <button type="button" class="header-icon-btn moon-orb-btn header-gp-btn moon-tap-target" style="right:15px;" onclick="openGroupModalAnimated(this, event)" aria-label="Create Group"><i class="fa-solid fa-users"></i></button>
         <div class="owner-name">@{{ my_id }}</div>
     </header>
     <div class="search-wrapper">
@@ -201,7 +204,6 @@
         let pinnedUsers = JSON.parse(localStorage.getItem('pinnedUsers') || '[]');
         function toggleModal(show) {
             const modal = document.getElementById('groupModal');
-            modal.style.display = show ? 'flex' : 'none';
             document.body.style.overflow = show ? 'hidden' : 'auto';
             if (show) {
                 const gpSearch = document.getElementById('gpMemberSearch');
@@ -209,7 +211,19 @@
                     gpSearch.value = '';
                     filterGroupMembers();
                 }
+                if (window.MoonChatFX) window.MoonChatFX.openModal(modal, 'flex');
+                else modal.style.display = 'flex';
+            } else {
+                if (window.MoonChatFX) window.MoonChatFX.closeModal(modal);
+                else modal.style.display = 'none';
             }
+        }
+        function openGroupModalAnimated(btn, event) {
+            if (window.MoonChatFX) {
+                window.MoonChatFX.triggerTap(btn, event, { sparks: true, force: true });
+                window.MoonChatFX.animateIcon(btn, 'moon-icon-pop');
+            }
+            window.setTimeout(() => toggleModal(true), 120);
         }
         function checkVal() { const checked = document.querySelectorAll('.user-check:checked'); document.getElementById('doneBtn').disabled = (checked.length === 0 || !document.getElementById('gpName').value); }
         function toggleSelect(el) {
@@ -239,7 +253,11 @@
             });
         }
         function closeMenu() { document.getElementById('longPressMenu').style.display = 'none'; document.getElementById('menuOverlay').style.display = 'none'; }
-        function closeHideChatModal() { document.getElementById('hideChatModal').style.display = 'none'; }
+        function closeHideChatModal() {
+            const modal = document.getElementById('hideChatModal');
+            if (window.MoonChatFX) window.MoonChatFX.closeModal(modal);
+            else modal.style.display = 'none';
+        }
         function filterTab(type, btn) { document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); document.querySelectorAll('.recent-item').forEach(el => { el.style.display = (type === 'all' || el.classList.contains(type)) ? "flex" : "none"; }); }
         document.getElementById('gpName').addEventListener('input', checkVal);
         window.onload = () => { const list = document.getElementById('recentList'); const items = Array.from(list.querySelectorAll('.recent-item')); items.sort((a,b) => pinnedUsers.includes(b.dataset.id) - pinnedUsers.includes(a.dataset.id)); items.forEach(el => { if(pinnedUsers.includes(el.dataset.id)) el.classList.add('pinned'); list.appendChild(el); }); };
@@ -263,48 +281,22 @@
             });
         }
         let menuPressTimer;
-        let navigatingToChat = false;
 
-        function spawnTapRipple(el, event) {
-            if (!el) return;
-            el.classList.add('moon-tap-target', 'is-pressed');
-            window.setTimeout(() => el.classList.remove('is-pressed'), 180);
-            const rect = el.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-            const size = Math.max(rect.width, rect.height) * 1.9;
-            const cx = (event && event.touches ? event.touches[0].clientX : event?.clientX) || (rect.left + rect.width / 2);
-            const cy = (event && event.touches ? event.touches[0].clientY : event?.clientY) || (rect.top + rect.height / 2);
-            const ripple = document.createElement('span');
-            ripple.className = 'moon-tap-ripple';
-            ripple.style.width = size + 'px';
-            ripple.style.height = size + 'px';
-            ripple.style.left = (cx - rect.left) + 'px';
-            ripple.style.top = (cy - rect.top) + 'px';
-            el.appendChild(ripple);
-            window.setTimeout(() => ripple.remove(), 520);
+        function navigateChatUrl(url, el, event, direction) {
+            if (!url) return;
+            if (window.MoonChatFX) {
+                window.MoonChatFX.navigate(url, direction || 'open', el, event);
+                return;
+            }
+            window.location.href = url;
         }
 
-        function navigateChatUrl(url, el, event) {
-            if (!url || navigatingToChat) return;
-            navigatingToChat = true;
-            spawnTapRipple(el, event);
-            if (el) {
-                el.classList.add('is-opening');
-                if (el.classList.contains('pipe-card') && !el.querySelector('.chat-opening-spinner')) {
-                    const spin = document.createElement('i');
-                    spin.className = 'fa-solid fa-circle-notch fa-spin chat-opening-spinner';
-                    el.appendChild(spin);
-                }
-            }
-            const bar = document.getElementById('chatNavBar');
-            if (bar) bar.classList.add('active');
-            window.requestAnimationFrame(() => {
-                window.location.href = url;
-            });
+        if (window.MoonChatFX) {
+            window.MoonChatFX.attachDelegatedTaps('button, .moon-orb-btn, .tab-btn, .menu-item, .pipe-card, .mate-item');
         }
 
         window.addEventListener('pageshow', () => {
-            navigatingToChat = false;
+            if (window.MoonChatFX) window.MoonChatFX.resetNavigationState();
             const bar = document.getElementById('chatNavBar');
             if (bar) bar.classList.remove('active');
             document.querySelectorAll('.is-opening').forEach(el => {
@@ -313,17 +305,12 @@
             });
         });
 
-        document.addEventListener('pointerdown', event => {
-            const target = event.target.closest('button, .tab-btn, .menu-item, .pipe-card, .mate-item');
-            if (target) spawnTapRipple(target, event);
-        }, true);
-
         document.querySelectorAll('.mate-item').forEach(el => {
             el.classList.add('moon-tap-target');
             el.addEventListener('click', event => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                 event.preventDefault();
-                navigateChatUrl(el.getAttribute('href'), el, event);
+                navigateChatUrl(el.getAttribute('href'), el, event, 'open');
             });
         });
 
@@ -358,7 +345,7 @@
                 }
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                 event.preventDefault();
-                navigateChatUrl(el.getAttribute('href'), el, event);
+                navigateChatUrl(el.getAttribute('href'), el, event, 'open');
             });
             el.addEventListener('contextmenu', event => {
                 if (el.classList.contains('group')) return;
@@ -414,12 +401,12 @@
                 if (!response.ok || data.status !== 'success') {
                     throw new Error(data.message || 'Could not create group.');
                 }
-                window.location.href = `/group_chat/${data.group_id}/`;
+                navigateChatUrl(`/group_chat/${data.group_id}/`, document.getElementById('doneBtn'), null, 'open');
             } catch (error) {
                 alert(error.message || 'Could not create group.');
             }
         }
-        async function handleAction(type) { closeMenu(); if(type === 'hide') { if (!activeCanHide) { alert('This chat is already hidden.'); return; } document.getElementById('hideChatForm').reset(); document.getElementById('hideChatModal').style.display = 'flex'; return; } if(type === 'pin') { const isPinned = pinnedUsers.includes(activeUser); if (!isPinned && pinnedUsers.length >= 3) alert("You can pin a maximum of 3 chats."); else { pinnedUsers = isPinned ? pinnedUsers.filter(id => id !== activeUser) : [...pinnedUsers, activeUser]; localStorage.setItem('pinnedUsers', JSON.stringify(pinnedUsers)); location.reload(); } } else if(type === 'delete') { if (await moonConfirm("Delete this conversation?")) { await fetch(`/chat_actions/${activeUser}/?action=delete`); location.reload(); } } }
+        async function handleAction(type) { closeMenu(); if(type === 'hide') { if (!activeCanHide) { alert('This chat is already hidden.'); return; } document.getElementById('hideChatForm').reset(); const hideModal = document.getElementById('hideChatModal'); if (window.MoonChatFX) window.MoonChatFX.openModal(hideModal, 'flex'); else hideModal.style.display = 'flex'; return; } if(type === 'pin') { const isPinned = pinnedUsers.includes(activeUser); if (!isPinned && pinnedUsers.length >= 3) alert("You can pin a maximum of 3 chats."); else { pinnedUsers = isPinned ? pinnedUsers.filter(id => id !== activeUser) : [...pinnedUsers, activeUser]; localStorage.setItem('pinnedUsers', JSON.stringify(pinnedUsers)); location.reload(); } } else if(type === 'delete') { if (await moonConfirm("Delete this conversation?")) { await fetch(`/chat_actions/${activeUser}/?action=delete`); location.reload(); } } }
     </script>
 </body>
 </html>

@@ -5697,19 +5697,36 @@ class TalkRoomAndPersonalChatTests(SimpleTestCase):
 
     def test_chat_templates_include_animated_clicks_and_fast_navigation(self):
         import pathlib
+        from django.contrib.staticfiles import finders
+        self.assertIsNotNone(finders.find('js/moon_chat_fx.js'))
+        fx_js = (pathlib.Path(settings.BASE_DIR) / 'static' / 'js' / 'moon_chat_fx.js').read_text(encoding='utf-8')
+        for marker in ('MoonChatFX', 'moon-fx-ring', 'moon-fx-spark', 'moon-back-kick', 'moon-icon-pop', 'moon-fx-exit-back', 'moon-fx-exit-open', 'openModal'):
+            self.assertIn(marker, fx_js)
+
         base = pathlib.Path(settings.BASE_DIR) / 'templates' / 'core'
         talk_html = (base / 'TM talk room.html').read_text(encoding='utf-8')
         personal_html = (base / 'TM personal_chat.html').read_text(encoding='utf-8')
         group_html = (base / 'group_chat.html').read_text(encoding='utf-8')
+        open_chat_html = (base / 'TM open_chat.html').read_text(encoding='utf-8')
+        personal_setting_html = (base / 'TM persoanl chat setting.html').read_text(encoding='utf-8')
+        group_setting_html = (base / 'gp_chat_setting.html').read_text(encoding='utf-8')
 
         for html in (talk_html, personal_html, group_html):
             self.assertIn('touch-action: manipulation', html)
             self.assertIn('moon-tap-ripple', html)
 
+        for html in (talk_html, personal_html, group_html, open_chat_html, personal_setting_html, group_setting_html):
+            self.assertIn('js/moon_chat_fx.js', html)
+            self.assertIn('moon-orb-btn', html)
+            self.assertIn('attachDelegatedTaps', html)
+
         self.assertIn('navigateChatUrl', talk_html)
+        self.assertIn("navigateChatUrl('/open_chat/', this, event, 'open')", talk_html)
+        self.assertIn('openGroupModalAnimated', talk_html)
         self.assertIn('pageshow', talk_html)
         self.assertIn('triggerChatTapEffect', personal_html)
         self.assertIn('is-sending', personal_html)
+        self.assertIn('navigateGroupUrl', group_html)
 
     def test_missing_chat_partner_redirects_cleanly_and_null_lock_stays_unlocked(self):
         from .views import verify_chat_lock

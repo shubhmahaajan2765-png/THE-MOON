@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Ⲙ∞Ꮑ Chat</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{% static 'js/moon_chat_fx.js' %}?v=1"></script>
     <style>
         :root { --moon-blue: #5FBDFF; }
         * { margin:0; padding:0; box-sizing:border-box; font-family:'serif'; -webkit-tap-highlight-color:transparent; touch-action: manipulation; }
@@ -207,21 +208,21 @@
     <div id="chatNavBar" class="chat-nav-bar"></div>
     <header>
         <div style="display:flex; align-items:center; gap:12px;">
-            <i class="fa-solid fa-chevron-left icon-btn moon-chat-anim" onclick="navigateFromChat('/chat_mate/')"></i>
+            <button type="button" class="icon-btn moon-orb-btn moon-chat-anim" onclick="navigateFromChat('/chat_mate/', this, event, 'back')" aria-label="Back to Talk Room"><i class="fa-solid fa-chevron-left"></i></button>
             <img src="{% if receiver.profile_picture %}{{ receiver.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" class="dp-capsule">
             <div><div style="font-weight:bold;">{{ receiver.first_name }}</div><div style="font-size:11px; color:var(--moon-blue);">@{{ receiver.user_id }}</div></div>
         </div>
         
         <!-- Header ke right side buttons (Pinned Store Button + Settings Icon) -->
-        <div style="display:flex; align-items:center; gap:5px; position:relative;">
+        <div style="display:flex; align-items:center; gap:8px; position:relative;">
             {% if hidden_chat and hidden_chat.owner == me %}
-                <button type="button" class="icon-btn" onclick="unhideHiddenChat()" title="Unhide this chat" aria-label="Unhide this chat" style="border:0; background:none;">
+                <button type="button" class="icon-btn moon-orb-btn moon-chat-anim" onclick="unhideHiddenChat()" title="Unhide this chat" aria-label="Unhide this chat">
                     <i class="fa-solid fa-eye"></i>
                 </button>
             {% endif %}
             <!-- Pinned Store Button -->
             <div style="position:relative;">
-                <i class="fa-solid fa-thumbtack icon-btn" onclick="togglePinnedStoreDropdown(event)" title="Pinned Messages"></i>
+                <button type="button" class="icon-btn moon-orb-btn moon-chat-anim" onclick="togglePinnedStoreDropdown(event)" title="Pinned Messages" aria-label="Pinned Messages"><i class="fa-solid fa-thumbtack"></i></button>
                 <div id="pinnedStoreDropdown">
                     {% if pinned_messages %}
                         {% for p_msg in pinned_messages %}
@@ -237,7 +238,7 @@
             </div>
 
             <!-- Existing Settings Icon Button -->
-            <i class="fa-solid fa-circle-chevron-down icon-btn moon-chat-anim" onclick="navigateFromChat('/personal_chat_settings/{{ receiver.user_id }}/')"></i>
+            <button type="button" class="icon-btn moon-orb-btn moon-chat-anim" onclick="navigateFromChat('/personal_chat_settings/{{ receiver.user_id }}/', this, event, 'forward')" aria-label="Chat Settings"><i class="fa-solid fa-circle-chevron-down"></i></button>
         </div>
     </header>
 
@@ -390,7 +391,7 @@
     </div>
 
     <div id="mediaPanel" class="panel">
-        <span class="close-btn" onclick="this.parentElement.style.display='none'"><i class="fa-solid fa-xmark"></i></span>
+        <span class="close-btn" onclick="window.MoonChatFX ? window.MoonChatFX.closeModal(this.parentElement) : (this.parentElement.style.display='none')"><i class="fa-solid fa-xmark"></i></span>
         <div class="tabs">
             <div class="tab active" onclick="loadMedia('emoji', this)">Emojis</div>
             <div class="tab" onclick="loadMedia('gif', this)">GIFs</div>
@@ -404,7 +405,14 @@
             e.stopPropagation();
             const dropdown = document.getElementById('pinnedStoreDropdown');
             if(dropdown) {
-                dropdown.style.display = dropdown.style.display === 'block' ? 'none' : 'block';
+                const isHidden = getComputedStyle(dropdown).display === 'none';
+                if (isHidden) {
+                    if (window.MoonChatFX) window.MoonChatFX.openPanel(dropdown, 'block');
+                    else dropdown.style.display = 'block';
+                } else {
+                    if (window.MoonChatFX) window.MoonChatFX.closeModal(dropdown);
+                    else dropdown.style.display = 'none';
+                }
             }
         }
 
@@ -775,9 +783,14 @@
         };
 
         function togglePanel(id) {
-            document.querySelectorAll('.panel').forEach(p => p.style.display = 'none');
             const p = document.getElementById(id);
-            if(p) { p.style.display = 'block'; loadMedia('emoji'); }
+            const wasOpen = p && getComputedStyle(p).display !== 'none';
+            document.querySelectorAll('.panel').forEach(panel => { panel.style.display = 'none'; });
+            if(p && !wasOpen) {
+                if (window.MoonChatFX) window.MoonChatFX.openPanel(p, 'block');
+                else p.style.display = 'block';
+                loadMedia('emoji');
+            }
         }
 
         function loadMedia(type, element) {
@@ -903,43 +916,47 @@
             if (bubble) document.querySelectorAll('.bubble').forEach(b => b.style.setProperty('background-color', bubble, 'important'));
         }, { once: true });
 
-        function navigateFromChat(url) {
+        function navigateFromChat(url, el, event, direction) {
+            if (!url) return;
+            if (window.MoonChatFX) {
+                window.MoonChatFX.navigate(url, direction || 'forward', el, event);
+                return;
+            }
             const bar = document.getElementById('chatNavBar');
             if (bar) bar.classList.add('active');
-            window.requestAnimationFrame(() => { window.location.href = url; });
+            window.setTimeout(() => { window.location.href = url; }, 190);
         }
 
         function triggerChatTapEffect(el, event) {
             if (!el) return;
-            if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
-            if (getComputedStyle(el).overflow === 'visible') el.style.overflow = 'hidden';
-            el.classList.add('moon-chat-anim', 'is-pressed');
-            window.setTimeout(() => el.classList.remove('is-pressed'), 180);
-            const rect = el.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-            const size = Math.max(rect.width, rect.height) * 1.9;
-            const cx = (event && event.touches ? event.touches[0].clientX : event?.clientX) || (rect.left + rect.width / 2);
-            const cy = (event && event.touches ? event.touches[0].clientY : event?.clientY) || (rect.top + rect.height / 2);
-            const ripple = document.createElement('span');
-            ripple.className = 'moon-tap-ripple';
-            ripple.style.width = size + 'px';
-            ripple.style.height = size + 'px';
-            ripple.style.left = (cx - rect.left) + 'px';
-            ripple.style.top = (cy - rect.top) + 'px';
-            el.appendChild(ripple);
-            window.setTimeout(() => ripple.remove(), 480);
+            if (window.MoonChatFX) {
+                window.MoonChatFX.triggerTap(el, event);
+                return;
+            }
         }
 
-        document.addEventListener('pointerdown', event => {
-            const target = event.target.closest('button, .icon-btn, .tab, .close-btn, .context-menu-item, .pinned-store-item, .share-card, .story-share-card, #mediaContent img');
-            if (target) triggerChatTapEffect(target, event);
-        }, true);
+        if (window.MoonChatFX) {
+            window.MoonChatFX.attachDelegatedTaps('button, .moon-orb-btn, .icon-btn, .tab, .close-btn, .context-menu-item, .pinned-store-item, .share-card, .story-share-card, .send-btn, .dp-capsule, #mediaContent img');
+        }
+
+        document.querySelectorAll('#chatBox .share-card, #chatBox .story-share-card').forEach(card => {
+            card.addEventListener('click', event => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                const href = card.getAttribute('href');
+                if (!href) return;
+                event.preventDefault();
+                navigateFromChat(href, card, event, 'open');
+            });
+        });
 
         const chatFormEl = document.getElementById('chatForm');
         if (chatFormEl) {
             chatFormEl.addEventListener('submit', () => {
                 const sendBtn = chatFormEl.querySelector('.send-btn');
-                if (sendBtn) sendBtn.classList.add('is-sending');
+                if (sendBtn) {
+                    sendBtn.classList.add('is-sending');
+                    if (window.MoonChatFX) window.MoonChatFX.triggerTap(sendBtn, null, { sparks: true, force: true });
+                }
             });
         }
     </script>
