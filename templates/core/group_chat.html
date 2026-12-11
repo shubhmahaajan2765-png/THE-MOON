@@ -192,6 +192,18 @@
                         {% endif %}
                         <a href="/listen_voice/#voice-{{ msg.shared_voice.id }}" style="display:inline-block; margin-top:8px; font-size:11.5px; color:#5FBDFF; font-weight:700; text-decoration:underline;">Open in Listen Voice →</a>
                     </div>
+                {% elif msg.shared_radio %}
+                    <a class="share-card moon-gp-anim" href="{{ msg.shared_radio.open_url }}" style="border-color:rgba(168,85,247,0.55); background:linear-gradient(145deg, rgba(47,13,102,0.55), rgba(12,18,36,0.9));">
+                        <span class="share-card-copy">
+                            <span style="display:inline-flex; align-items:center; gap:6px; font-size:10.5px; font-weight:800; letter-spacing:0.7px; padding:3px 9px; border-radius:999px; margin-bottom:6px; {% if msg.shared_radio.is_live %}background:rgba(0,245,155,0.18); color:#6ee7b7; border:1px solid rgba(0,245,155,0.5);{% else %}background:rgba(168,85,247,0.24); color:#e9d5ff; border:1px solid rgba(168,85,247,0.5);{% endif %}">
+                                <i class="fa-solid fa-tower-broadcast"></i> {{ msg.shared_radio.status_label }}
+                            </span>
+                            <span class="share-card-title">{{ msg.shared_radio.title }}</span>
+                            <span class="share-card-subtitle">@{{ msg.shared_radio.host.user_id }}</span>
+                            {% if msg.shared_radio.description %}<span class="shared-post-caption">{{ msg.shared_radio.description|truncatechars:120 }}</span>{% endif %}
+                            <span style="display:inline-block; margin-top:7px; font-size:12px; color:#38bdf8; font-weight:700;">{% if msg.shared_radio.is_live %}Tune In Live →{% else %}Open &amp; Listen Show →{% endif %}</span>
+                        </span>
+                    </a>
                 {% elif msg.shared_item_unavailable %}
                     <div style="font-size: 0.9rem; color: #cbd5e1;">This shared post or profile is no longer available.</div>
                 {% elif msg.body %}

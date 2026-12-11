@@ -25,7 +25,7 @@ from django.db import models
 from django.http import Http404, HttpResponseNotAllowed, JsonResponse, FileResponse
 from django.db.models import Q
 from django.contrib.auth.hashers import check_password, make_password
-from .models import ActiveVoiceRecording, BlockList, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LoginApprovalRequest, MarketOrderUpdate, PasswordChangeHistory, PostLike, PostStar, PostView, Report,MarketOrder,Product,Message, PostComment, PostShare, QA_Answer, QA_Session, Report, SavedChatMessage, SavedPost, SearchHistory, TrackRequest, follower_following, UserPost,UserProfile,Notification,Story,StoryComment,StoryView,VoiceNote, VoiceNoteComment, VoiceNoteLike, MemoryFolder, StoryMemory, ProfileCard
+from .models import ActiveVoiceRecording, BlockList, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LiveRadioShowLike, LiveRadioVoiceComment, LoginApprovalRequest, MarketOrderUpdate, PasswordChangeHistory, PostLike, PostStar, PostView, Report,MarketOrder,Product,Message, PostComment, PostShare, QA_Answer, QA_Session, Report, SavedChatMessage, SavedPost, SearchHistory, TrackRequest, follower_following, UserPost,UserProfile,Notification,Story,StoryComment,StoryView,VoiceNote, VoiceNoteComment, VoiceNoteLike, MemoryFolder, StoryMemory, ProfileCard
 from django.contrib import messages
 import re
 import os
@@ -450,6 +450,7 @@ def _attach_shared_item_cards(messages, viewer, include_stories=True):
     post_cache = {}
     profile_cache = {}
     voice_cache = {}
+    radio_cache = {}
     access_cache = {}
     now_dt = timezone.now()
     story_cutoff = now_dt - timedelta(hours=24)
@@ -468,6 +469,7 @@ def _attach_shared_item_cards(messages, viewer, include_stories=True):
             body,
         )
         voice_match = re.search(r'moon-voice:([a-fA-F0-9]{24})', body)
+        radio_match = re.search(r'moon-radio:([a-fA-F0-9]{24})', body)
         profile_match = re.search(
             r'moon-profile:([^/?\s]+)|/tm_profile/([^/?]+)|[?&]u_id=([^&\s]+)',
             body,
@@ -520,6 +522,36 @@ def _attach_shared_item_cards(messages, viewer, include_stories=True):
                 msg.shared_voice = shared_voice
             else:
                 msg.shared_item_unavailable = True
+        elif radio_match:
+            rid = radio_match.group(1)
+            if rid not in radio_cache:
+                try:
+                    radio_cache[rid] = LiveRadioRoom.objects.select_related('host').filter(pk=ObjectId(rid)).first()
+                except Exception:
+                    radio_cache[rid] = None
+            shared_radio = radio_cache[rid]
+            if (
+                shared_radio
+                and _can_access_owner_setting(
+                    viewer,
+                    shared_radio.host,
+                    'who_can_radio',
+                    cache=access_cache,
+                )
+                and not _user_is_radio_blocked(shared_radio, viewer)
+            ):
+                is_live_show = getattr(shared_radio, 'status', '') == LiveRadioRoom.STATUS_LIVE
+                msg.shared_radio = {
+                    'id': str(shared_radio.id),
+                    'title': shared_radio.title,
+                    'description': shared_radio.description or '',
+                    'host': shared_radio.host,
+                    'is_live': is_live_show,
+                    'open_url': f'/radio/open/{shared_radio.id}/',
+                    'status_label': 'LIVE SHOW ON AIR' if is_live_show else 'RADIO SHOW',
+                }
+            else:
+                msg.shared_item_unavailable = True
         elif profile_match or body.strip().startswith('moon-profile:'):
             stripped_body = body.strip()
             if stripped_body.startswith('moon-profile:'):
@@ -553,7 +585,7 @@ def _is_plain_text_chat_message(message):
     ):
         return False
     return not (
-        body.startswith(('moon-story:', 'moon-post:', 'moon-profile:', 'moon-voice:'))
+        body.startswith(('moon-story:', 'moon-post:', 'moon-profile:', 'moon-voice:', 'moon-radio:'))
         or '/show_user_posts/' in body
         or '/tm_profile/' in body
     )
@@ -782,7 +814,10 @@ def talk_view(request):
                 'first_name': partner.first_name,
                 'last_msg': 'Hidden chat · Tap to enter passcode' if chat_locked else (
                     'Shared a voice recording' if (msg.body or '').strip().startswith('moon-voice:')
-                    else (msg.body[:25] if msg.body else "Media")
+                    else (
+                        'Shared a live radio show' if (msg.body or '').strip().startswith('moon-radio:')
+                        else (msg.body[:25] if msg.body else "Media")
+                    )
                 ),
                 'time': msg.timestamp,
                 'unread_count': 0,
@@ -5505,6 +5540,52 @@ def _build_live_lobby_payload(viewer):
     }
 
 
+def _serialize_radio_show_card(room, me, access_cache, like_counts, liked_room_ids, comment_counts):
+    segments = list(
+        LiveRadioSegment.objects.filter(room=room).select_related('speaker').order_by('seq')
+    )
+    audio_clips = [
+        _serialize_radio_segment(seg)
+        for seg in segments
+        if seg.segment_type == LiveRadioSegment.TYPE_AUDIO and seg.audio_file
+    ]
+    chat_notes = [
+        _serialize_radio_segment(seg)
+        for seg in segments
+        if seg.segment_type == LiveRadioSegment.TYPE_TEXT and seg.message_text
+    ]
+    speaker_ids = []
+    seen_speakers = set()
+    for seg in segments:
+        if seg.segment_type == LiveRadioSegment.TYPE_AUDIO and seg.speaker.user_id not in seen_speakers:
+            seen_speakers.add(seg.speaker.user_id)
+            speaker_ids.append(seg.speaker.user_id)
+    participant_count = LiveRadioParticipant.objects.filter(room=room).count()
+    rid = str(room.id)
+    return {
+        'id': rid,
+        'title': room.title,
+        'description': room.description or '',
+        'host': room.host,
+        'host_avatar': _avatar_url_for_profile(room.host),
+        'is_host': room.host.user_id == me.user_id,
+        'is_live': room.status == LiveRadioRoom.STATUS_LIVE,
+        'posted_at': room.posted_at or room.created_at,
+        'participant_count': max(participant_count, len(speaker_ids), 1),
+        'clip_count': len(audio_clips),
+        'speakers': speaker_ids,
+        'audio_clips_json': json.dumps(audio_clips),
+        'chat_notes': chat_notes[-10:],
+        'like_count': like_counts.get(rid, 0),
+        'is_liked': rid in liked_room_ids,
+        'comment_count': comment_counts.get(rid, 0),
+        'can_like': _can_access_owner_setting(me, room.host, 'who_can_like', cache=access_cache),
+        'can_comment': _can_access_owner_setting(me, room.host, 'who_can_comment', cache=access_cache),
+        'can_share': _can_access_owner_setting(me, room.host, 'who_can_share', cache=access_cache),
+        'live_join_url': f'/radio/?room={rid}',
+    }
+
+
 def start_radio_view(request):
     user_id = request.session.get('user_id')
     if not user_id:
@@ -5513,46 +5594,84 @@ def start_radio_view(request):
     if not me:
         return redirect('tm_enters')
 
-    posted_shows = []
-    rooms = list(
+    live_rooms_raw = list(
+        LiveRadioRoom.objects.filter(status=LiveRadioRoom.STATUS_LIVE)
+        .select_related('host')
+        .order_by('-created_at')[:15]
+    )
+    posted_rooms_raw = list(
         LiveRadioRoom.objects.filter(status=LiveRadioRoom.STATUS_POSTED)
         .select_related('host')
         .order_by('-posted_at', '-created_at')[:30]
     )
+
     access_cache = {}
-    for room in rooms:
-        if not _can_access_owner_setting(me, room.host, 'who_can_radio', cache=access_cache):
-            continue
-        segments = list(
-            LiveRadioSegment.objects.filter(room=room).select_related('speaker').order_by('seq')
-        )
-        audio_clips = [_serialize_radio_segment(seg) for seg in segments if seg.segment_type == LiveRadioSegment.TYPE_AUDIO and seg.audio_file]
-        chat_notes = [_serialize_radio_segment(seg) for seg in segments if seg.segment_type == LiveRadioSegment.TYPE_TEXT and seg.message_text]
-        speaker_ids = []
-        seen_speakers = set()
-        for seg in segments:
-            if seg.segment_type == LiveRadioSegment.TYPE_AUDIO and seg.speaker.user_id not in seen_speakers:
-                seen_speakers.add(seg.speaker.user_id)
-                speaker_ids.append(seg.speaker.user_id)
-        participant_count = LiveRadioParticipant.objects.filter(room=room).count()
-        posted_shows.append({
-            'id': str(room.id),
-            'title': room.title,
-            'description': room.description or '',
-            'host': room.host,
-            'host_avatar': _avatar_url_for_profile(room.host),
-            'is_host': room.host.user_id == me.user_id,
-            'posted_at': room.posted_at or room.created_at,
-            'participant_count': max(participant_count, len(speaker_ids), 1),
-            'clip_count': len(audio_clips),
-            'speakers': speaker_ids,
-            'audio_clips_json': json.dumps(audio_clips),
-            'chat_notes': chat_notes[-10:],
-        })
+    visible_live_rooms = [
+        room for room in live_rooms_raw
+        if _can_access_owner_setting(me, room.host, 'who_can_radio', cache=access_cache)
+        and not _user_is_radio_blocked(room, me)
+    ]
+    visible_posted_rooms = [
+        room for room in posted_rooms_raw
+        if _can_access_owner_setting(me, room.host, 'who_can_radio', cache=access_cache)
+    ]
+
+    valid_room_oids = []
+    for room in visible_live_rooms + visible_posted_rooms:
+        try:
+            valid_room_oids.append(ObjectId(str(room.id)))
+        except (InvalidId, TypeError, ValueError):
+            pass
+
+    like_counts = {}
+    liked_room_ids = set()
+    comment_counts = {}
+    if valid_room_oids:
+        try:
+            for like in LiveRadioShowLike.objects.filter(room_id__in=valid_room_oids):
+                rid = str(getattr(like, 'room_id', getattr(getattr(like, 'room', None), 'id', '')))
+                if not rid:
+                    continue
+                like_counts[rid] = like_counts.get(rid, 0) + 1
+                like_uid = getattr(like, 'user_id', None)
+                if like_uid == me.pk or getattr(getattr(like, 'user', None), 'user_id', None) == user_id:
+                    liked_room_ids.add(rid)
+        except Exception:
+            pass
+        try:
+            for vc in LiveRadioVoiceComment.objects.filter(room_id__in=valid_room_oids):
+                rid = str(getattr(vc, 'room_id', getattr(getattr(vc, 'room', None), 'id', '')))
+                if rid:
+                    comment_counts[rid] = comment_counts.get(rid, 0) + 1
+        except Exception:
+            pass
+
+    live_shows = [
+        _serialize_radio_show_card(room, me, access_cache, like_counts, liked_room_ids, comment_counts)
+        for room in visible_live_rooms
+    ]
+    posted_shows = [
+        _serialize_radio_show_card(room, me, access_cache, like_counts, liked_room_ids, comment_counts)
+        for room in visible_posted_rooms
+    ]
+
+    try:
+        my_friends = _get_moon_mates_for_user(me, limit=60, include_public_fallback=False)
+    except Exception:
+        my_friends = []
+    my_groups = _get_user_groups_for_share(me)
+
+    highlighted_show_id = (request.GET.get('show') or '').strip()
+    autoplay_show = (request.GET.get('autoplay') or '').strip().lower() in ('1', 'true', 'yes')
 
     response = render(request, 'core/TM start_radio.html', {
         'user': me,
+        'live_shows': live_shows,
         'posted_shows': posted_shows,
+        'my_friends': my_friends,
+        'my_groups': my_groups,
+        'highlighted_show_id': highlighted_show_id,
+        'autoplay_show': autoplay_show,
     })
     response['Cache-Control'] = 'private, no-store'
     return response
@@ -6012,8 +6131,283 @@ def delete_posted_radio_api(request, room_id):
                 pass
     LiveRadioSegment.objects.filter(room=room).delete()
     LiveRadioParticipant.objects.filter(room=room).delete()
+    try:
+        LiveRadioShowLike.objects.filter(room=room).delete()
+        LiveRadioVoiceComment.objects.filter(room=room).delete()
+    except Exception:
+        pass
     room.delete()
     return JsonResponse({'status': 'success'})
+
+
+def _serialize_radio_voice_comment(comment):
+    audio_url = ''
+    if getattr(comment, 'audio_file', None) and getattr(comment.audio_file, 'name', None):
+        try:
+            audio_url = comment.audio_file.url
+        except Exception:
+            audio_url = ''
+    created = getattr(comment, 'created_at', None)
+    return {
+        'id': str(getattr(comment, 'id', '')),
+        'user': getattr(getattr(comment, 'user', None), 'user_id', 'moon_user'),
+        'avatar': _avatar_url_for_profile(getattr(comment, 'user', None)),
+        'audio_url': audio_url,
+        'duration_seconds': float(getattr(comment, 'duration_seconds', 0.0) or 0.0),
+        'time_ago': _format_relative_time_ago(created) if created else 'Just now',
+    }
+
+
+def open_radio_show_view(request, room_id):
+    u_id = request.session.get('user_id')
+    if not u_id:
+        return redirect('tm_enters')
+    try:
+        room = _get_radio_room_or_404(room_id)
+    except Http404:
+        return redirect('/start_radio/')
+    if room.status == LiveRadioRoom.STATUS_LIVE:
+        return redirect(f'/radio/?room={room.id}')
+    return redirect(f'/start_radio/?show={room.id}&autoplay=1#show-{room.id}')
+
+
+def toggle_radio_show_like_api(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'POST required.'}, status=405)
+    u_id = request.session.get('user_id')
+    if not u_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+    user = UserProfile.objects.filter(user_id=u_id).first()
+    if not user:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+    try:
+        data = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'status': 'error', 'message': 'Invalid JSON payload.'}, status=400)
+
+    try:
+        room = _get_radio_room_or_404(data.get('room_id'))
+    except Http404:
+        return JsonResponse({'status': 'error', 'message': 'Radio show not found.'}, status=404)
+
+    access_cache = {}
+    if not _can_access_owner_setting(user, room.host, 'who_can_radio', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'You cannot access this radio show.'}, status=403)
+    if _user_is_radio_blocked(room, user):
+        return JsonResponse({'status': 'error', 'message': 'You are blocked from this radio show.'}, status=403)
+    if not _can_access_owner_setting(user, room.host, 'who_can_like', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'Likes are restricted on this radio show.'}, status=403)
+
+    existing = LiveRadioShowLike.objects.filter(room=room, user=user).first()
+    if existing:
+        existing.delete()
+        liked = False
+    else:
+        LiveRadioShowLike.objects.create(room=room, user=user)
+        liked = True
+        if room.host.user_id != user.user_id:
+            try:
+                _create_notification(
+                    user_id=room.host.user_id,
+                    display_id=user.user_id,
+                    related_id=str(room.id),
+                    notification_type='POST_LIKE',
+                    message=f'liked your radio show "{room.title[:40]}".',
+                )
+            except Exception:
+                pass
+
+    likes_count = LiveRadioShowLike.objects.filter(room=room).count()
+    return JsonResponse({
+        'status': 'success',
+        'liked': liked,
+        'likes_count': likes_count,
+    })
+
+
+def radio_voice_comments_api(request, room_id):
+    u_id = request.session.get('user_id')
+    if not u_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+    user = UserProfile.objects.filter(user_id=u_id).first()
+    if not user:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+    try:
+        room = _get_radio_room_or_404(room_id)
+    except Http404:
+        return JsonResponse({'status': 'error', 'message': 'Radio show not found.'}, status=404)
+
+    access_cache = {}
+    if not _can_access_owner_setting(user, room.host, 'who_can_radio', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'You cannot view this radio show.'}, status=403)
+    if _user_is_radio_blocked(room, user):
+        return JsonResponse({'status': 'error', 'message': 'You are blocked from this radio show.'}, status=403)
+
+    if request.method == 'GET':
+        comments = [
+            _serialize_radio_voice_comment(item)
+            for item in LiveRadioVoiceComment.objects.filter(room=room).select_related('user').order_by('created_at')
+        ]
+        return JsonResponse({
+            'status': 'success',
+            'comments': comments,
+            'comment_count': len(comments),
+        })
+
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Method not allowed.'}, status=405)
+
+    if not _can_access_owner_setting(user, room.host, 'who_can_comment', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'Voice comments are restricted on this show.'}, status=403)
+
+    audio_file = request.FILES.get('audio') or request.FILES.get('voice_note')
+    if not audio_file:
+        return JsonResponse({'status': 'error', 'message': 'Only recorded voice comments are allowed.'}, status=400)
+
+    ext = os.path.splitext(audio_file.name or '')[1].lower()
+    ctype = (getattr(audio_file, 'content_type', '') or '').lower().split(';', 1)[0].strip()
+    allowed_exts = {'.m4a', '.webm', '.weba', '.ogg', '.opus', '.mp3', '.wav', '.aac', '.mp4', '.3gp'}
+    allowed_ctypes = {'video/webm', 'application/ogg', 'application/octet-stream', ''}
+    if not ctype.startswith('audio/') and ctype not in allowed_ctypes and ext not in allowed_exts:
+        return JsonResponse({'status': 'error', 'message': 'Unsupported audio format.'}, status=400)
+
+    try:
+        duration_seconds = max(0.0, float(request.POST.get('duration', 0) or 0))
+    except (TypeError, ValueError):
+        duration_seconds = 0.0
+
+    created = LiveRadioVoiceComment.objects.create(
+        room=room,
+        user=user,
+        audio_file=audio_file,
+        duration_seconds=duration_seconds,
+    )
+    if room.host.user_id != user.user_id:
+        try:
+            _create_notification(
+                user_id=room.host.user_id,
+                display_id=user.user_id,
+                related_id=str(room.id),
+                notification_type='COMMENT',
+                message=f'left a voice comment on your radio show "{room.title[:35]}".',
+            )
+        except Exception:
+            pass
+
+    comment_count = LiveRadioVoiceComment.objects.filter(room=room).count()
+    return JsonResponse({
+        'status': 'success',
+        'comment': _serialize_radio_voice_comment(created),
+        'comment_count': comment_count,
+    })
+
+
+def share_radio_show_api(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'POST required.'}, status=405)
+    u_id = request.session.get('user_id')
+    if not u_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+    sender = UserProfile.objects.filter(user_id=u_id).first()
+    if not sender:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+    try:
+        data = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'status': 'error', 'message': 'Invalid JSON payload.'}, status=400)
+
+    room_id = str(data.get('room_id') or '').strip()
+    receiver_id = str(data.get('receiver_id') or '').strip()
+    group_id = str(data.get('group_id') or '').strip()
+    note = str(data.get('note') or '').strip()[:500]
+    if not room_id or (not receiver_id and not group_id):
+        return JsonResponse({'status': 'error', 'message': 'Radio show and destination chat or group are required.'}, status=400)
+
+    try:
+        room = _get_radio_room_or_404(room_id)
+    except Http404:
+        return JsonResponse({'status': 'error', 'message': 'Radio show not found.'}, status=404)
+
+    access_cache = {}
+    if not _can_access_owner_setting(sender, room.host, 'who_can_radio', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'You cannot share this radio show.'}, status=403)
+    if _user_is_radio_blocked(room, sender):
+        return JsonResponse({'status': 'error', 'message': 'You cannot share this radio show.'}, status=403)
+    if not _can_access_owner_setting(sender, room.host, 'who_can_share', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'Sharing is disabled for this radio show.'}, status=403)
+
+    open_url = f'/radio/open/{room.id}/'
+
+    if group_id:
+        try:
+            group_oid = ObjectId(group_id)
+        except (InvalidId, TypeError, ValueError):
+            return JsonResponse({'status': 'error', 'message': 'Group not found.'}, status=404)
+        group = Group.objects.filter(pk=group_oid).first()
+        if not group:
+            return JsonResponse({'status': 'error', 'message': 'Group not found.'}, status=404)
+        if not group.members.filter(user_id=u_id).exists():
+            return JsonResponse({'status': 'error', 'message': 'You are not a member of this group.'}, status=403)
+
+        GroupMessage.objects.create(
+            group=group,
+            sender=sender,
+            body=f'moon-radio:{room.id}',
+        )
+        if note:
+            GroupMessage.objects.create(
+                group=group,
+                sender=sender,
+                body=note,
+            )
+        return JsonResponse({
+            'status': 'success',
+            'group_id': str(group.id),
+            'group_name': group.name,
+            'chat_url': f'/group_chat/{group.id}/',
+            'open_url': open_url,
+            'message': f'Shared in {group.name}',
+        })
+
+    receiver = UserProfile.objects.filter(user_id=receiver_id).first()
+    if not receiver:
+        return JsonResponse({'status': 'error', 'message': 'Recipient not found.'}, status=404)
+    if not _can_message_user(sender, receiver, cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'Messaging is unavailable for this user.'}, status=403)
+    if not _can_access_owner_setting(receiver, room.host, 'who_can_radio', cache=access_cache) or _user_is_radio_blocked(room, receiver):
+        return JsonResponse({'status': 'error', 'message': f'@{receiver.user_id} cannot access this radio show.'}, status=403)
+
+    Message.objects.create(
+        sender=sender,
+        receiver=receiver,
+        body=f'moon-radio:{room.id}',
+    )
+    if note:
+        Message.objects.create(
+            sender=sender,
+            receiver=receiver,
+            body=note,
+        )
+    if room.host.user_id != sender.user_id:
+        try:
+            _create_notification(
+                user_id=room.host.user_id,
+                display_id=sender.user_id,
+                related_id=str(room.id),
+                notification_type='POST_SHARE',
+                message=f'shared your radio show with @{receiver.user_id}.',
+            )
+        except Exception:
+            pass
+    return JsonResponse({
+        'status': 'success',
+        'receiver_id': receiver.user_id,
+        'chat_url': f'/personal_chat/{receiver.user_id}/',
+        'open_url': open_url,
+        'message': f'Shared with @{receiver.user_id}',
+    })
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import Product, UserProfile
 
@@ -6907,6 +7301,8 @@ def live_notifications_feed_api(request):
                 body = 'Shared a post with you'
             elif raw_body.startswith('moon-voice:'):
                 body = 'Shared a voice recording with you'
+            elif raw_body.startswith('moon-radio:'):
+                body = 'Shared a live radio show with you'
             elif raw_body.startswith('moon-story:'):
                 story_parts = raw_body.split('\n', 1)
                 body = (story_parts[1].strip() if len(story_parts) > 1 and story_parts[1].strip() else 'Replied to your story')[:140]
@@ -6957,6 +7353,8 @@ def live_notifications_feed_api(request):
                 gm_body = 'Shared a post in group'
             elif gm_body.startswith('moon-voice:'):
                 gm_body = 'Shared a voice recording in group'
+            elif gm_body.startswith('moon-radio:'):
+                gm_body = 'Shared a live radio show in group'
             elif gm_body.startswith('moon-profile:'):
                 shared_uid = gm_body.split(':', 1)[1].strip()
                 gm_body = f'Shared @{shared_uid} profile in group' if shared_uid else 'Shared a profile in group'

@@ -1,17 +1,20 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>MoonWay Start Radio Shows</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root {
             --bg-deep: #04030c;
-            --bg-card: rgba(17, 13, 35, 0.92);
+            --bg-card: rgba(16, 12, 34, 0.9);
             --bg-soft: rgba(255, 255, 255, 0.05);
-            --border: rgba(168, 85, 247, 0.25);
+            --border: rgba(168, 85, 247, 0.28);
             --purple: #a855f7;
             --purple-soft: #e9d5ff;
+            --pink: #ff2e93;
             --green: #00f59b;
             --cyan: #38bdf8;
             --danger: #ff4757;
@@ -23,89 +26,221 @@
             margin: 0;
             padding: 0;
             -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
         }
         body {
-            background: radial-gradient(circle at top center, #20103a 0%, #090616 52%, #030208 100%);
+            background: #04030c;
             color: var(--text);
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             min-height: 100vh;
-            padding-bottom: 40px;
+            padding-bottom: 54px;
+            overflow-x: hidden;
         }
         a { color: inherit; text-decoration: none; }
-        button {
-            font-family: inherit;
-            cursor: pointer;
-            touch-action: manipulation;
-        }
+        button { font-family: inherit; cursor: pointer; }
         .hidden { display: none !important; }
+
+        /* 🌌 Cosmic Animated Aurora Stage */
+        .cosmic-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            overflow: hidden;
+            pointer-events: none;
+            background: radial-gradient(circle at top center, #1b0b38 0%, #070414 55%, #020107 100%);
+        }
+        .cosmic-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(75px);
+            opacity: 0.42;
+            will-change: transform;
+        }
+        .cosmic-orb-1 {
+            width: 320px; height: 320px;
+            top: -80px; left: -60px;
+            background: radial-gradient(circle, #a855f7, #4c1d95);
+            animation: orbDriftOne 14s ease-in-out infinite alternate;
+        }
+        .cosmic-orb-2 {
+            width: 300px; height: 300px;
+            bottom: -70px; right: -50px;
+            background: radial-gradient(circle, #38bdf8, #be185d);
+            animation: orbDriftTwo 16s ease-in-out infinite alternate;
+        }
+        @keyframes orbDriftOne {
+            0% { transform: translate3d(0, 0, 0) scale(1); }
+            100% { transform: translate3d(42px, 34px, 0) scale(1.16); }
+        }
+        @keyframes orbDriftTwo {
+            0% { transform: translate3d(0, 0, 0) scale(1); }
+            100% { transform: translate3d(-44px, -38px, 0) scale(1.14); }
+        }
+
         .shell {
             max-width: 680px;
             margin: 0 auto;
-            padding: 14px 14px 48px;
+            padding: 14px 14px 56px;
         }
+
+        /* 🛸 Floating Animated Sticky Header */
         .topbar {
+            position: relative;
+            overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 10px;
             padding: 10px 14px;
-            background: rgba(14, 10, 28, 0.94);
-            border: 1px solid var(--border);
-            border-radius: 18px;
+            background: rgba(13, 9, 28, 0.88);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(168, 85, 247, 0.35);
+            border-radius: 20px;
             position: sticky;
             top: 10px;
             z-index: 40;
             margin-bottom: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+        }
+        .topbar::after {
+            content: "";
+            position: absolute;
+            top: 0; left: -70%;
+            width: 45%; height: 100%;
+            background: linear-gradient(110deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+            transform: skewX(-20deg);
+            animation: topbarSweep 4.8s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes topbarSweep {
+            0%, 58% { left: -70%; opacity: 0; }
+            74% { opacity: 1; }
+            100% { left: 135%; opacity: 0; }
         }
         .nav-pill {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 8px 12px;
+            padding: 8px 13px;
             border-radius: 999px;
             font-size: 13px;
-            font-weight: 600;
+            font-weight: 700;
             background: var(--bg-soft);
             border: 1px solid rgba(255, 255, 255, 0.14);
             color: var(--text);
+            transition: transform 0.14s ease, border-color 0.2s ease;
         }
+        .nav-pill:active { transform: scale(0.92); }
         .nav-pill.green {
-            border-color: rgba(0, 245, 155, 0.45);
-            background: rgba(0, 245, 155, 0.14);
+            border-color: rgba(0, 245, 155, 0.5);
+            background: linear-gradient(135deg, rgba(0, 245, 155, 0.22), rgba(56, 189, 248, 0.14));
             color: #d1fae5;
+            box-shadow: 0 4px 16px rgba(0, 245, 155, 0.16);
         }
         .brand-title {
-            font-size: 15px;
-            font-weight: 700;
-            color: var(--purple-soft);
-            letter-spacing: 0.3px;
+            font-size: 15.5px;
+            font-weight: 800;
+            background: linear-gradient(90deg, #fff, #e9d5ff, #38bdf8);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 0.4px;
         }
+
+        /* 📡 Hero Banner with Rotating Broadcast Radar */
         .intro-banner {
-            background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(56, 189, 248, 0.1));
-            border: 1px solid rgba(168, 85, 247, 0.4);
-            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.22), rgba(56, 189, 248, 0.1));
+            border: 1px solid rgba(168, 85, 247, 0.42);
+            border-radius: 22px;
+            padding: 15px 16px;
+            margin-bottom: 18px;
+            box-shadow: 0 10px 28px rgba(47, 13, 102, 0.3);
+        }
+        .radar-badge {
+            position: relative;
+            width: 44px; height: 44px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(168, 85, 247, 0.22);
+            color: #e9d5ff;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+        .radar-ring {
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            border: 2px solid rgba(168, 85, 247, 0.25);
+            border-top-color: #a855f7;
+            border-right-color: #38bdf8;
+            animation: radarSpin 3.2s linear infinite;
+        }
+        @keyframes radarSpin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .intro-title { font-size: 16px; font-weight: 800; color: var(--purple-soft); margin-bottom: 3px; }
+        .subtext { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+
+        .section-heading {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12.5px;
+            font-weight: 800;
+            letter-spacing: 0.9px;
+            text-transform: uppercase;
+            color: #c4b5fd;
+            margin: 6px 2px 12px;
+        }
+        .live-dot {
+            width: 9px; height: 9px;
+            border-radius: 50%;
+            background: #00f59b;
+            box-shadow: 0 0 12px #00f59b;
+            animation: liveBeacon 1.3s ease-in-out infinite;
+        }
+        @keyframes liveBeacon {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.45); opacity: 0.55; }
+        }
+
+        /* 🎙️ Show Cards + 3D Entrance + Spotlight Highlight */
+        .show-card {
+            position: relative;
+            background: var(--bg-card);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--border);
+            border-radius: 22px;
             padding: 16px;
             margin-bottom: 16px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+            opacity: 0;
+            transform: translate3d(0, 20px, 0) scale(0.97);
+            animation: radioCardIn 0.48s cubic-bezier(0.2, 1.25, 0.35, 1) var(--card-delay, 0ms) forwards;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
         }
-        .intro-title {
-            font-size: 16px;
-            font-weight: 700;
-            color: var(--purple-soft);
-            margin-bottom: 4px;
+        @keyframes radioCardIn {
+            0% { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.97); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
         }
-        .subtext {
-            font-size: 12.5px;
-            color: var(--muted);
-            line-height: 1.45;
+        .show-card.live-card {
+            border-color: rgba(0, 245, 155, 0.45);
+            background: linear-gradient(145deg, rgba(16, 26, 36, 0.94), rgba(20, 11, 38, 0.94));
         }
-        .show-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 20px;
-            padding: 16px;
-            margin-bottom: 14px;
-            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+        .show-card.spotlight-active {
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.4), 0 16px 42px rgba(168, 85, 247, 0.4);
+            animation: radioCardIn 0.35s ease forwards, spotlightPulse 1.8s ease-in-out 2;
         }
+        @keyframes spotlightPulse {
+            0%, 100% { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35), 0 14px 36px rgba(168, 85, 247, 0.35); }
+            50% { box-shadow: 0 0 0 5px rgba(255, 46, 147, 0.55), 0 20px 50px rgba(56, 189, 248, 0.5); }
+        }
+
         .show-top {
             display: flex;
             align-items: flex-start;
@@ -113,86 +248,65 @@
             gap: 10px;
             margin-bottom: 10px;
         }
-        .host-box {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            min-width: 0;
-        }
+        .host-box { display: flex; align-items: center; gap: 11px; min-width: 0; }
         .avatar {
-            width: 44px;
-            height: 44px;
+            width: 46px; height: 46px;
             border-radius: 50%;
             object-fit: cover;
-            border: 2px solid rgba(168, 85, 247, 0.6);
+            border: 2px solid rgba(168, 85, 247, 0.72);
             background: #140f26;
             flex-shrink: 0;
         }
-        .show-title {
-            font-size: 16px;
-            font-weight: 700;
-            color: #fff;
-            margin-bottom: 3px;
-        }
-        .host-link {
-            font-size: 12.5px;
-            font-weight: 600;
-            color: var(--cyan);
-        }
-        .show-desc {
-            font-size: 13.5px;
-            color: #e2e8f0;
-            line-height: 1.45;
-            margin-bottom: 10px;
-        }
-        .badges {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-            margin-bottom: 12px;
-        }
+        .show-title { font-size: 16.5px; font-weight: 800; color: #fff; margin-bottom: 3px; }
+        .host-link { font-size: 12.5px; font-weight: 700; color: var(--cyan); }
+        .show-desc { font-size: 13.5px; color: #e2e8f0; line-height: 1.45; margin-bottom: 10px; }
+        .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
         .chip {
-            font-size: 11px;
-            font-weight: 600;
-            padding: 4px 9px;
-            border-radius: 999px;
+            font-size: 11px; font-weight: 700;
+            padding: 4px 10px; border-radius: 999px;
             background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.09);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             color: var(--muted);
         }
         .chip.purple {
-            background: rgba(168, 85, 247, 0.16);
-            border-color: rgba(168, 85, 247, 0.35);
+            background: rgba(168, 85, 247, 0.18);
+            border-color: rgba(168, 85, 247, 0.38);
             color: var(--purple-soft);
         }
+        .chip.live {
+            background: rgba(0, 245, 155, 0.16);
+            border-color: rgba(0, 245, 155, 0.5);
+            color: #6ee7b7;
+        }
+
+        /* 🎛️ Player & Live 18-Bar Neon Equalizer Visualizer */
         .player-box {
             background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 15px;
-            padding: 12px;
+            border: 1px solid rgba(168, 85, 247, 0.22);
+            border-radius: 17px;
+            padding: 13px;
         }
         .player-controls {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            flex-wrap: wrap;
-            margin-bottom: 8px;
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
         }
         .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            border: none;
-            border-radius: 12px;
-            padding: 9px 13px;
-            font-size: 13px;
-            font-weight: 700;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            border: none; border-radius: 12px; padding: 9px 13px;
+            font-size: 13px; font-weight: 700;
+            transition: transform 0.14s ease, filter 0.16s ease;
         }
+        .btn:active { transform: scale(0.92); }
         .btn-purple {
-            background: linear-gradient(135deg, #a855f7, #7e22ce);
+            background: linear-gradient(135deg, #a855f7, #6d28d9);
             color: #fff;
+            box-shadow: 0 5px 18px rgba(168, 85, 247, 0.35);
+        }
+        .btn-live {
+            background: linear-gradient(135deg, #00f59b, #0284c7);
+            color: #02120d;
+            font-weight: 800;
+            box-shadow: 0 5px 18px rgba(0, 245, 155, 0.32);
         }
         .btn-soft {
             background: var(--bg-soft);
@@ -204,45 +318,376 @@
             border: 1px solid rgba(255, 71, 87, 0.45);
             color: #fecdd3;
         }
-        audio.clip-audio {
+
+        .radio-eq-wrap {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 3px;
+            height: 26px;
+            padding: 4px 2px;
+            margin-bottom: 6px;
+        }
+        .radio-eq-bars {
+            display: flex;
+            align-items: flex-end;
+            gap: 3px;
+            height: 100%;
             width: 100%;
-            height: 36px;
-            margin-top: 6px;
         }
-        .now-speaker {
+        .radio-eq-bars span {
+            flex: 1;
+            height: 28%;
+            border-radius: 3px;
+            background: linear-gradient(180deg, #38bdf8, #a855f7, #ff2e93);
+            opacity: 0.4;
+            transform-origin: bottom;
+            transition: height 0.2s ease, opacity 0.2s ease;
+        }
+        .radio-eq-bars.is-playing span {
+            opacity: 0.98;
+            animation: eqSpectrumDance 0.65s ease-in-out infinite alternate;
+        }
+        .radio-eq-bars.is-playing span:nth-child(3n+1) { animation-duration: 0.48s; animation-delay: 0.06s; }
+        .radio-eq-bars.is-playing span:nth-child(3n+2) { animation-duration: 0.72s; animation-delay: 0.18s; }
+        .radio-eq-bars.is-playing span:nth-child(3n) { animation-duration: 0.56s; animation-delay: 0.29s; }
+        @keyframes eqSpectrumDance {
+            0% { height: 22%; filter: brightness(0.95); }
+            100% { height: 100%; filter: brightness(1.3); }
+        }
+        .radio-progress-track {
+            width: 100%; height: 4px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+        .radio-progress-fill {
+            width: 0%; height: 100%;
+            background: linear-gradient(90deg, #a855f7, #ff2e93, #38bdf8, #00f59b);
+            transition: width 0.2s linear;
+        }
+        audio.clip-audio { width: 100%; height: 36px; margin-top: 4px; }
+        .now-speaker { font-size: 12.5px; color: var(--green); font-weight: 700; }
+
+        /* ⚡ Advanced Interactive Bar (Like + Voice Comment + Share to GP/Chat) */
+        .show-actions-bar {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-top: 13px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .show-act-btn {
+            position: relative;
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 10px 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            background: rgba(255, 255, 255, 0.045);
+            color: #e2e8f0;
             font-size: 12.5px;
-            color: var(--green);
-            font-weight: 600;
+            font-weight: 700;
+            transition: transform 0.16s cubic-bezier(0.22, 1.4, 0.36, 1), border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
         }
+        .show-act-btn:active { transform: scale(0.89); }
+        .show-act-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+        .show-act-btn.like-btn.liked {
+            border-color: rgba(255, 46, 147, 0.7);
+            background: linear-gradient(135deg, rgba(255, 46, 147, 0.22), rgba(168, 85, 247, 0.2));
+            color: #ff7cc3;
+            box-shadow: 0 5px 18px rgba(255, 46, 147, 0.28);
+        }
+        .show-act-btn.comment-btn:hover { border-color: rgba(56, 189, 248, 0.55); }
+        .show-act-btn.share-btn:hover { border-color: rgba(168, 85, 247, 0.65); }
+
+        .adv-heart-pop {
+            animation: advHeartSpring 0.66s cubic-bezier(0.18, 1.6, 0.35, 1) forwards;
+            color: #ff2e93;
+        }
+        @keyframes advHeartSpring {
+            0% { transform: scale(1) rotate(0deg); }
+            25% { transform: scale(1.75) rotate(-16deg); filter: drop-shadow(0 0 12px #ff2e93); }
+            55% { transform: scale(0.8) rotate(10deg); }
+            80% { transform: scale(1.25) rotate(-4deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+        .adv-icon-bounce {
+            animation: advIconJump 0.52s cubic-bezier(0.2, 1.5, 0.35, 1) forwards;
+            color: #38bdf8;
+        }
+        @keyframes advIconJump {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.42) translateY(-3px) rotate(-8deg); }
+            100% { transform: scale(1); }
+        }
+        .adv-count-bump {
+            display: inline-block;
+            animation: advCountPop 0.38s cubic-bezier(0.2, 1.45, 0.35, 1);
+        }
+        @keyframes advCountPop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.42); color: #38bdf8; }
+            100% { transform: scale(1); }
+        }
+
+        /* 💥 Advanced Fullscreen Particle & Shockwave Engine */
+        #radioFxStage {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 2600;
+        }
+        .fx-shockwave {
+            position: fixed;
+            left: var(--fx, 50vw);
+            top: var(--fy, 50vh);
+            width: 30px; height: 30px;
+            border-radius: 50%;
+            border: 3px solid var(--fcolor, #ff2e93);
+            box-shadow: 0 0 24px var(--fcolor, #ff2e93);
+            transform: translate3d(-50%, -50%, 0) scale(0.3);
+            pointer-events: none;
+            animation: fxShockExpand 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .fx-shockwave.inner {
+            border-color: #38bdf8;
+            animation-delay: 90ms;
+            animation-duration: 0.64s;
+        }
+        @keyframes fxShockExpand {
+            0% { opacity: 0.95; transform: translate3d(-50%, -50%, 0) scale(0.3); }
+            100% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(4.8); }
+        }
+        .fx-plus-tag {
+            position: fixed;
+            left: var(--fx, 50vw);
+            top: var(--fy, 50vh);
+            font-size: 16px;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 14px #ff2e93;
+            pointer-events: none;
+            transform: translate3d(-50%, -50%, 0);
+            animation: fxPlusFloat 0.95s cubic-bezier(0.2, 1.1, 0.3, 1) forwards;
+        }
+        @keyframes fxPlusFloat {
+            0% { opacity: 0; transform: translate3d(-50%, -20%, 0) scale(0.6); }
+            25% { opacity: 1; transform: translate3d(-50%, -110%, 0) scale(1.15); }
+            100% { opacity: 0; transform: translate3d(-50%, -240%, 0) scale(0.95); }
+        }
+        .fx-particle {
+            position: fixed;
+            left: var(--fx, 50vw);
+            top: var(--fy, 50vh);
+            font-size: var(--fsize, 20px);
+            opacity: 0;
+            pointer-events: none;
+            will-change: transform, opacity;
+            filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.65));
+            animation: fxParticleFly var(--fdur, 1.3s) cubic-bezier(0.16, 0.85, 0.3, 1) var(--fdelay, 0ms) forwards;
+        }
+        @keyframes fxParticleFly {
+            0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.3) rotate(0deg); }
+            20% { opacity: 1; transform: translate3d(calc(-50% + var(--fx1, 14px)), calc(-50% + var(--fy1, -36px)), 0) scale(var(--fscale, 1.25)) rotate(var(--frot1, -18deg)); }
+            70% { opacity: 0.92; transform: translate3d(calc(-50% + var(--fx2, -18px)), calc(-50% + var(--fy2, -145px)), 0) scale(1) rotate(var(--frot2, 20deg)); }
+            100% { opacity: 0; transform: translate3d(calc(-50% + var(--fx3, 22px)), calc(-50% + var(--fy3, -230px)), 0) scale(0.45) rotate(var(--frot3, 45deg)); }
+        }
+
+        /* 💬 Chat Highlights + Empty */
         .chat-highlights {
             margin-top: 12px;
             padding-top: 10px;
             border-top: 1px solid rgba(255, 255, 255, 0.08);
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
+            display: flex; flex-direction: column; gap: 6px;
         }
         .chat-line {
-            font-size: 12.5px;
-            color: #cbd5e1;
-            background: rgba(255, 255, 255, 0.03);
-            padding: 6px 10px;
-            border-radius: 10px;
+            font-size: 12.5px; color: #cbd5e1;
+            background: rgba(255, 255, 255, 0.035);
+            padding: 7px 11px; border-radius: 10px;
         }
-        .chat-line strong {
-            color: var(--cyan);
-        }
+        .chat-line strong { color: var(--cyan); }
         .empty-box {
-            text-align: center;
-            padding: 36px 18px;
-            border-radius: 20px;
-            border: 1px dashed rgba(168, 85, 247, 0.4);
+            text-align: center; padding: 36px 18px;
+            border-radius: 20px; border: 1px dashed rgba(168, 85, 247, 0.4);
             background: rgba(16, 11, 32, 0.65);
         }
+
+        /* 🪟 Glass Bottom Sheets (Voice Comments & GP/Chat Share) */
+        .sheet-overlay {
+            position: fixed; inset: 0;
+            background: rgba(3, 2, 12, 0.76);
+            backdrop-filter: blur(8px);
+            display: none; z-index: 1999;
+        }
+        .radio-sheet {
+            position: fixed; bottom: -100%; left: 50%;
+            transform: translateX(-50%);
+            width: min(100%, 680px); height: 74vh;
+            background: linear-gradient(180deg, rgba(18, 12, 38, 0.98), rgba(7, 5, 16, 0.99));
+            border-top: 1px solid rgba(168, 85, 247, 0.45);
+            border-radius: 26px 26px 0 0;
+            display: flex; flex-direction: column; z-index: 2000;
+            box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.8);
+            transition: bottom 0.34s cubic-bezier(0.22, 1.24, 0.36, 1);
+        }
+        .radio-sheet.active { bottom: 0 !important; }
+        .sheet-handle {
+            width: 44px; height: 4px; border-radius: 999px;
+            background: rgba(168, 85, 247, 0.55); margin: 10px auto 0;
+        }
+        .sheet-header {
+            padding: 12px 18px;
+            display: flex; align-items: center; justify-content: space-between;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            font-weight: 800; font-size: 15px;
+        }
+        .sheet-close {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #cbd5e1; width: 34px; height: 34px; border-radius: 50%; font-size: 15px;
+        }
+        .sheet-scroll { flex: 1; overflow-y: auto; padding: 14px 18px; -webkit-overflow-scrolling: touch; }
+
+        .vc-item {
+            padding: 12px 14px; margin-bottom: 11px; border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.04);
+            opacity: 0; transform: translate3d(0, 14px, 0) scale(0.96);
+            animation: radioCardIn 0.38s cubic-bezier(0.2, 1.25, 0.35, 1) var(--vcdelay, 0ms) forwards;
+        }
+        .vc-item.just-posted {
+            border-color: rgba(168, 85, 247, 0.72);
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.18), rgba(56, 189, 248, 0.16));
+            box-shadow: 0 6px 22px rgba(168, 85, 247, 0.25);
+        }
+        .vc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+        .vc-user { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: #e9d5ff; font-size: 13px; }
+        .vc-user img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid var(--purple); }
+        .vc-meta { font-size: 11px; color: #94a3b8; }
+        .vc-item audio { width: 100%; height: 38px; border-radius: 10px; }
+
+        .radio-recorder-panel {
+            padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+            border-top: 1px solid rgba(168, 85, 247, 0.28);
+            background: rgba(8, 6, 18, 0.98);
+            display: flex; flex-direction: column; gap: 9px;
+        }
+        .voice-rec-row { display: flex; align-items: center; gap: 10px; }
+        .voice-rec-btn {
+            width: 46px; height: 46px; border-radius: 50%;
+            border: 1.5px solid rgba(168, 85, 247, 0.65);
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.35), rgba(56, 189, 248, 0.25));
+            color: #fff; font-size: 17px; flex-shrink: 0;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .voice-rec-btn.recording {
+            border-color: #ff2e93;
+            background: linear-gradient(135deg, #ff2e93, #be123c);
+            box-shadow: 0 0 22px rgba(255, 46, 147, 0.72);
+            animation: micBeat 1s ease-in-out infinite;
+        }
+        @keyframes micBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+        .voice-rec-waves { display: none; align-items: center; gap: 3px; height: 20px; }
+        .voice-rec-waves.active { display: inline-flex; }
+        .voice-rec-waves span { width: 3px; height: 100%; border-radius: 2px; background: #ff2e93; animation: eqSpectrumDance 0.65s ease-in-out infinite alternate; }
+        .voice-rec-waves span:nth-child(2) { background: #a855f7; animation-delay: 0.14s; }
+        .voice-rec-waves span:nth-child(3) { background: #38bdf8; animation-delay: 0.28s; }
+        .voice-rec-waves span:nth-child(4) { background: #00f59b; animation-delay: 0.42s; }
+        .voice-rec-timer { font-size: 12px; font-weight: 800; color: #fda4af; min-width: 40px; display: none; }
+        .voice-rec-timer.active { display: inline-block; }
+        .voice-rec-label {
+            flex: 1; min-width: 0;
+            background: #141028; border: 1px solid rgba(168, 85, 247, 0.32);
+            color: #cbd5e1; padding: 11px 14px; border-radius: 999px;
+            font-size: 12.5px; font-weight: 600;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
+        }
+        .voice-rec-label.live { color: #fda4af; border-color: rgba(255, 46, 147, 0.6); }
+        .voice-rec-label.ready { color: #86efac; border-color: rgba(0, 245, 155, 0.55); }
+        .voice-comment-send {
+            background: linear-gradient(135deg, #a855f7, #38bdf8);
+            border: none; color: #fff; font-weight: 800; font-size: 12.5px;
+            padding: 11px 16px; border-radius: 999px;
+            display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+        }
+        .voice-preview-bar {
+            display: none; align-items: center; gap: 8px; padding: 6px 10px;
+            border-radius: 14px; background: rgba(168, 85, 247, 0.14);
+            border: 1px solid rgba(168, 85, 247, 0.38);
+        }
+        .voice-preview-bar.active { display: flex; }
+        .voice-preview-bar audio { height: 34px; flex: 1; }
+        .voice-discard-btn {
+            background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.45);
+            color: #fca5a5; border-radius: 50%; width: 32px; height: 32px; flex-shrink: 0;
+        }
+        #radioCommentStatus { font-size: 12px; min-height: 15px; color: #7dd3fc; }
+        #radioCommentStatus.error { color: #fda4af; }
+
+        /* Share Controls */
+        .share-controls { padding: 12px 18px 8px; display: flex; flex-direction: column; gap: 9px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .share-input {
+            width: 100%; padding: 10px 14px; border-radius: 14px;
+            border: 1px solid rgba(168, 85, 247, 0.32);
+            background: #0c091a; color: #fff; font-size: 13px; outline: none;
+        }
+        .share-tabs { display: flex; gap: 8px; }
+        .share-tab {
+            flex: 1; padding: 9px 10px; border-radius: 999px;
+            border: 1px solid rgba(255,255,255,0.14);
+            background: rgba(255,255,255,0.05); color: #94a3b8;
+            font-size: 12px; font-weight: 700;
+        }
+        .share-tab.active {
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.32), rgba(56, 189, 248, 0.24));
+            border-color: var(--purple); color: #fff;
+            box-shadow: 0 4px 16px rgba(168, 85, 247, 0.28);
+        }
+        #radioShareStatus { min-height: 18px; font-size: 12px; color: #7dd3fc; }
+        #radioShareStatus.error { color: #fda4af; }
+        .share-target-row {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 10px; padding: 9px 12px; border-radius: 15px;
+            background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);
+        }
+        .share-send-btn {
+            background: linear-gradient(135deg, #a855f7, #38bdf8);
+            color: #fff; border: none; padding: 7px 15px; border-radius: 999px;
+            font-weight: 700; font-size: 12px; flex-shrink: 0;
+        }
+        .share-send-btn.sent {
+            background: rgba(0, 245, 155, 0.16); color: #6ee7b7;
+            border: 1px solid rgba(0, 245, 155, 0.55); cursor: default;
+        }
+
+        #radioToast {
+            position: fixed; bottom: 24px; left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            background: rgba(16, 11, 34, 0.96); color: #fff;
+            border: 1px solid rgba(168, 85, 247, 0.55);
+            border-radius: 999px; padding: 9px 18px; font-size: 12.5px; font-weight: 700;
+            opacity: 0; pointer-events: none; z-index: 2700;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65); white-space: nowrap;
+        }
+        #radioToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #radioToast.error { border-color: rgba(255, 71, 87, 0.65); color: #fecaca; }
     </style>
 </head>
 <body>
     {% csrf_token %}
+    <div class="cosmic-backdrop" aria-hidden="true">
+        <div class="cosmic-orb cosmic-orb-1"></div>
+        <div class="cosmic-orb cosmic-orb-2"></div>
+    </div>
+
     <div class="shell">
         <div class="topbar">
             <a class="nav-pill" href="{% url 'tm_feed_area' %}">&larr; Feed</a>
@@ -251,18 +696,83 @@
         </div>
 
         <div class="intro-banner">
-            <div class="intro-title">Published Live Radio Archive</div>
-            <div class="subtext">Finished Live Radio sessions posted by hosts appear here for everyone to replay anytime.</div>
+            <div class="radar-badge">
+                <div class="radar-ring"></div>
+                <i class="fa-solid fa-tower-broadcast"></i>
+            </div>
+            <div>
+                <div class="intro-title">Live &amp; Published Radio Shows</div>
+                <div class="subtext">Like shows, leave recorded voice comments, and share straight into Groups or Personal Chats — tap any shared show to tune in!</div>
+            </div>
         </div>
 
-        {% for show in posted_shows %}
-        <div class="show-card" data-show-id="{{ show.id }}" data-clips="{{ show.audio_clips_json }}">
+        {% if live_shows %}
+        <div class="section-heading"><span class="live-dot"></span> On Air Right Now</div>
+        {% for show in live_shows %}
+        <div class="show-card live-card {% if highlighted_show_id == show.id %}spotlight-active{% endif %}"
+             id="show-{{ show.id }}"
+             data-show-id="{{ show.id }}"
+             data-clips="{{ show.audio_clips_json }}"
+             style="--card-delay: {{ forloop.counter0 }}0ms;">
             <div class="show-top">
                 <div class="host-box">
-                    <img class="avatar" src="{{ show.host_avatar }}" alt="{{ show.host }}">
+                    <img class="avatar" src="{{ show.host_avatar }}" alt="{{ show.host.user_id }}">
                     <div style="min-width:0;">
                         <div class="show-title">{{ show.title }}</div>
-                        <a class="host-link" href="{% url 'tm_profile' show.host %}">@{{ show.host }}</a>
+                        <a class="host-link" href="{% url 'tm_profile' show.host.user_id %}">@{{ show.host.user_id }}</a>
+                    </div>
+                </div>
+                <a class="btn btn-live" href="{{ show.live_join_url }}"><i class="fa-solid fa-headphones"></i> Tune In Live</a>
+            </div>
+            {% if show.description %}
+            <div class="show-desc">{{ show.description }}</div>
+            {% endif %}
+            <div class="badges">
+                <span class="chip live">● LIVE NOW</span>
+                <span class="chip">{{ show.participant_count }} listeners</span>
+            </div>
+            <div class="show-actions-bar">
+                <button type="button" class="show-act-btn like-btn {% if show.is_liked %}liked{% endif %}"
+                        id="radio-like-btn-{{ show.id }}"
+                        {% if not show.can_like %}disabled{% endif %}
+                        onclick="toggleRadioLike(event, '{{ show.id|escapejs }}', this)">
+                    <i class="fa-solid fa-heart" id="radio-heart-{{ show.id }}"></i>
+                    <span id="radio-like-count-{{ show.id }}">{{ show.like_count|default:0 }}</span>
+                </button>
+                <button type="button" class="show-act-btn comment-btn"
+                        id="radio-comm-btn-{{ show.id }}"
+                        {% if not show.can_comment %}disabled{% endif %}
+                        onclick="openRadioComments('{{ show.id|escapejs }}', '{{ show.title|escapejs }}', this)">
+                    <i class="fa-solid fa-microphone-lines"></i>
+                    <span>Voice (<span id="radio-comm-count-{{ show.id }}">{{ show.comment_count|default:0 }}</span>)</span>
+                </button>
+                <button type="button" class="show-act-btn share-btn"
+                        {% if not show.can_share %}disabled{% endif %}
+                        onclick="openRadioShare('{{ show.id|escapejs }}', '{{ show.title|escapejs }}', true, this)">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>Share</span>
+                </button>
+            </div>
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        {% if posted_shows %}
+        <div class="section-heading"><i class="fa-solid fa-compact-disc fa-spin" style="animation-duration:6s;"></i> Published Radio Shows</div>
+        {% endif %}
+
+        {% for show in posted_shows %}
+        <div class="show-card {% if highlighted_show_id == show.id %}spotlight-active{% endif %}"
+             id="show-{{ show.id }}"
+             data-show-id="{{ show.id }}"
+             data-clips="{{ show.audio_clips_json }}"
+             style="--card-delay: {{ forloop.counter0 }}0ms;">
+            <div class="show-top">
+                <div class="host-box">
+                    <img class="avatar" src="{{ show.host_avatar }}" alt="{{ show.host.user_id }}">
+                    <div style="min-width:0;">
+                        <div class="show-title">{{ show.title }}</div>
+                        <a class="host-link" href="{% url 'tm_profile' show.host.user_id %}">@{{ show.host.user_id }}</a>
                         {% if show.posted_at %}
                         <span class="subtext"> &middot; {{ show.posted_at }}</span>
                         {% endif %}
@@ -289,12 +799,20 @@
             <div class="player-box">
                 <div class="player-controls">
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                        <button type="button" class="btn btn-purple" onclick="playShowFromStart('{{ show.id }}')">Play Full Show</button>
+                        <button type="button" class="btn btn-purple" onclick="playShowFromStart('{{ show.id }}')"><i class="fa-solid fa-play"></i> Play Full Show</button>
                         <button type="button" class="btn btn-soft" onclick="stepShowClip('{{ show.id }}', -1)">Prev</button>
                         <button type="button" class="btn btn-soft" onclick="stepShowClip('{{ show.id }}', 1)">Next</button>
                     </div>
                     <span class="chip clip-counter">1 / {{ show.clip_count }}</span>
                 </div>
+                <div class="radio-eq-wrap" aria-hidden="true">
+                    <div class="radio-eq-bars">
+                        <span></span><span></span><span></span><span></span><span></span><span></span>
+                        <span></span><span></span><span></span><span></span><span></span><span></span>
+                        <span></span><span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                </div>
+                <div class="radio-progress-track"><div class="radio-progress-fill"></div></div>
                 <div class="now-speaker clip-speaker-label">Ready to play</div>
                 <audio class="clip-audio" controls playsinline preload="none"></audio>
             </div>
@@ -318,15 +836,128 @@
                 {% endfor %}
             </div>
             {% endif %}
+
+            <div class="show-actions-bar">
+                <button type="button" class="show-act-btn like-btn {% if show.is_liked %}liked{% endif %}"
+                        id="radio-like-btn-{{ show.id }}"
+                        {% if not show.can_like %}disabled{% endif %}
+                        onclick="toggleRadioLike(event, '{{ show.id|escapejs }}', this)">
+                    <i class="fa-solid fa-heart" id="radio-heart-{{ show.id }}"></i>
+                    <span id="radio-like-count-{{ show.id }}">{{ show.like_count|default:0 }}</span>
+                </button>
+                <button type="button" class="show-act-btn comment-btn"
+                        id="radio-comm-btn-{{ show.id }}"
+                        {% if not show.can_comment %}disabled{% endif %}
+                        onclick="openRadioComments('{{ show.id|escapejs }}', '{{ show.title|escapejs }}', this)">
+                    <i class="fa-solid fa-microphone-lines"></i>
+                    <span>Voice (<span id="radio-comm-count-{{ show.id }}">{{ show.comment_count|default:0 }}</span>)</span>
+                </button>
+                <button type="button" class="show-act-btn share-btn"
+                        {% if not show.can_share %}disabled{% endif %}
+                        onclick="openRadioShare('{{ show.id|escapejs }}', '{{ show.title|escapejs }}', false, this)">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>Share</span>
+                </button>
+            </div>
         </div>
         {% empty %}
-        <div class="empty-box">
-            <div class="intro-title">No Posted Radio Shows Yet</div>
-            <p class="subtext" style="margin:6px 0 14px;">Start a Live Radio room from the Green Mic button, finish the show, and tap Post to publish it here!</p>
-            <a class="nav-pill green" href="/radio/">Start Live Radio Now</a>
-        </div>
+            {% if not live_shows %}
+            <div class="empty-box">
+                <div class="intro-title">No Posted Radio Shows Yet</div>
+                <p class="subtext" style="margin:6px 0 14px;">Start a Live Radio room from the Green Mic button, finish the show, and tap Post to publish it here!</p>
+                <a class="nav-pill green" href="/radio/">Start Live Radio Now</a>
+            </div>
+            {% endif %}
         {% endfor %}
     </div>
+
+    <div id="radioFxStage" aria-hidden="true"></div>
+    <div id="radioToast" role="status" aria-live="polite"></div>
+
+    <div class="sheet-overlay" id="radioSheetOverlay" onclick="closeAllRadioSheets()"></div>
+
+    <!-- Voice-Only Comments Sheet -->
+    <section id="radioCommentSheet" class="radio-sheet" onclick="event.stopPropagation()">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+            <span id="radioCommentTitle"><i class="fa-solid fa-microphone-lines" style="color:#a855f7;"></i> Voice Comments</span>
+            <button type="button" class="sheet-close" onclick="closeRadioComments()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="sheet-scroll" id="radioCommentList"></div>
+        <div class="radio-recorder-panel">
+            <div id="radioCommentStatus" aria-live="polite">Tap mic to record a voice comment (voice-only).</div>
+            <div class="voice-preview-bar" id="radioPreviewBar">
+                <audio id="radioRecPreviewAudio" controls></audio>
+                <button type="button" class="voice-discard-btn" title="Discard clip" onclick="discardRadioVoiceClip()"><i class="fa-solid fa-trash"></i></button>
+            </div>
+            <div class="voice-rec-row">
+                <button type="button" id="radioRecordToggleBtn" class="voice-rec-btn" title="Record voice comment" onclick="toggleRadioVoiceRecorder()">
+                    <i class="fa-solid fa-microphone"></i>
+                </button>
+                <div class="voice-rec-waves" id="radioRecWaves" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span>
+                </div>
+                <span class="voice-rec-timer" id="radioRecTimer">0:00</span>
+                <button type="button" id="radioRecStateLabel" class="voice-rec-label" onclick="toggleRadioVoiceRecorder()">Tap Mic to record voice comment</button>
+                <button type="button" id="radioCommentPostBtn" class="voice-comment-send" onclick="submitRadioVoiceComment()">
+                    <span>Send</span>
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Share Radio Show Sheet (Groups GP & Specific Chat -> opens straight into Show!) -->
+    <section id="radioShareSheet" class="radio-sheet" style="height: 70vh;" onclick="event.stopPropagation()">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+            <span id="radioShareTitle"><i class="fa-solid fa-tower-broadcast" style="color:#a855f7;"></i> Share Radio Show</span>
+            <button type="button" class="sheet-close" onclick="closeRadioShare()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="share-controls">
+            <input type="search" id="radioShareSearch" class="share-input" placeholder="Search Group (GP) or Specific Chat..." oninput="filterRadioShareTargets()">
+            <input type="text" id="radioShareNoteInput" class="share-input" maxlength="500" placeholder="Add a message with show invite (optional)...">
+            <div class="share-tabs">
+                <button type="button" class="share-tab active" data-share-tab="groups" onclick="switchRadioShareTab('groups')"><i class="fa-solid fa-users"></i> Groups (GP)</button>
+                <button type="button" class="share-tab" data-share-tab="mates" onclick="switchRadioShareTab('mates')"><i class="fa-solid fa-comment-dots"></i> Specific Chat</button>
+            </div>
+            <div id="radioShareStatus" aria-live="polite"></div>
+        </div>
+        <div class="sheet-scroll">
+            <div id="radioShareGroupsPane">
+                {% for gp in my_groups %}
+                <div class="share-target-row radio-group-row" data-search="{{ gp.name|lower }}">
+                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                        <img src="{% if gp.dp %}{{ gp.dp.url }}{% else %}{% static 'TMimage1/gpdef.png' %}{% endif %}" loading="lazy" onerror="this.src='{% static 'TMimage1/gpdef.png' %}'" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:1px solid #a855f7;">
+                        <div style="min-width:0;">
+                            <div style="font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ gp.name }}</div>
+                            <div style="font-size:11px; color:#c4b5fd;">Group Chat · Opens Show Live</div>
+                        </div>
+                    </div>
+                    <button type="button" class="share-send-btn" data-group-id="{{ gp.id }}" onclick="sendRadioToGroup('{{ gp.id|escapejs }}', '{{ gp.name|escapejs }}', this)">Send</button>
+                </div>
+                {% empty %}
+                <p id="radioShareGroupsEmpty" style="text-align:center; color:#94a3b8; padding:18px 0;">No groups yet. Create one in Talk Room to share here.</p>
+                {% endfor %}
+            </div>
+            <div id="radioShareMatesPane" style="display:none;">
+                {% for friend in my_friends %}
+                <div class="share-target-row radio-mate-row" data-search="{{ friend.user_id|lower }} {{ friend.first_name|default:''|lower }} {{ friend.last_name|default:''|lower }}">
+                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                        <img src="{% if friend.profile_picture %}{{ friend.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" loading="lazy" onerror="this.src='{% static 'TMimage1/dd.png' %}'" style="width:38px; height:38px; border-radius:50%; object-fit:cover;">
+                        <div style="min-width:0;">
+                            <div style="font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@{{ friend.user_id }}</div>
+                            <div style="font-size:11px; color:#94a3b8;">{{ friend.mate_relation|default:"Moon Mate" }}</div>
+                        </div>
+                    </div>
+                    <button type="button" class="share-send-btn" data-friend-id="{{ friend.user_id }}" onclick="sendRadioToChat('{{ friend.user_id|escapejs }}', this)">Send</button>
+                </div>
+                {% empty %}
+                <p id="radioShareMatesEmpty" style="text-align:center; color:#94a3b8; padding:18px 0;">No Moon Mates available right now.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
 
     <script>
         (function () {
@@ -339,33 +970,118 @@
                     this.onerror = null;
                     this.src = FALLBACK_AVATAR;
                 };
-                if (!img.getAttribute('src')) {
-                    img.src = FALLBACK_AVATAR;
-                }
+                if (!img.getAttribute('src')) img.src = FALLBACK_AVATAR;
             });
 
             function getCsrfToken() {
-                const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
-                if (input && input.value) return input.value;
                 const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-                return match ? decodeURIComponent(match[1]) : '';
+                if (match && match[1]) return decodeURIComponent(match[1]);
+                const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+                return input ? input.value : '';
             }
 
-            const playersState = {};
+            let toastTimer = null;
+            function showRadioToast(message, isError) {
+                const toast = document.getElementById('radioToast');
+                if (!toast) return;
+                toast.textContent = message || '';
+                toast.classList.toggle('error', !!isError);
+                toast.classList.add('show');
+                window.clearTimeout(toastTimer);
+                toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2500);
+            }
 
+            function bumpRadioCounter(el) {
+                if (!el) return;
+                el.classList.remove('adv-count-bump');
+                void el.offsetWidth;
+                el.classList.add('adv-count-bump');
+                window.setTimeout(() => el.classList.remove('adv-count-bump'), 400);
+            }
+
+            function triggerAdvancedRadioBurst(originX, originY, mode) {
+                const stage = document.getElementById('radioFxStage');
+                if (!stage) return;
+                const x = Number.isFinite(originX) ? originX : window.innerWidth / 2;
+                const y = Number.isFinite(originY) ? originY : window.innerHeight / 2;
+
+                const nodes = [];
+                const frag = document.createDocumentFragment();
+
+                const ring1 = document.createElement('span');
+                ring1.className = 'fx-shockwave';
+                ring1.style.setProperty('--fx', `${x.toFixed(0)}px`);
+                ring1.style.setProperty('--fy', `${y.toFixed(0)}px`);
+                ring1.style.setProperty('--fcolor', mode === 'like' ? '#ff2e93' : '#a855f7');
+                frag.appendChild(ring1);
+                nodes.push(ring1);
+
+                const ring2 = document.createElement('span');
+                ring2.className = 'fx-shockwave inner';
+                ring2.style.setProperty('--fx', `${x.toFixed(0)}px`);
+                ring2.style.setProperty('--fy', `${y.toFixed(0)}px`);
+                frag.appendChild(ring2);
+                nodes.push(ring2);
+
+                const plus = document.createElement('span');
+                plus.className = 'fx-plus-tag';
+                plus.textContent = mode === 'like' ? '+1 ❤️' : (mode === 'comment' ? '🎙️ Sent!' : '📡 Shared!');
+                plus.style.setProperty('--fx', `${x.toFixed(0)}px`);
+                plus.style.setProperty('--fy', `${y.toFixed(0)}px`);
+                frag.appendChild(plus);
+                nodes.push(plus);
+
+                const symbols = mode === 'comment'
+                    ? ['🎙️', '💜', '✨', '🩵', '⚡', '🎵']
+                    : (mode === 'share'
+                        ? ['📡', '🚀', '💜', '✨', '🩵', '🌙']
+                        : ['❤️', '💜', '🩷', '✨', '🎙️', '⚡', '🌙']);
+                const total = mode === 'like' ? 22 : 14;
+
+                for (let i = 0; i < total; i++) {
+                    const p = document.createElement('span');
+                    p.className = 'fx-particle';
+                    p.textContent = symbols[i % symbols.length];
+
+                    const angle = (-Math.PI / 2) + ((Math.random() - 0.5) * 2.1);
+                    const dist = 125 + Math.random() * 165;
+                    const fx3 = Math.cos(angle) * dist * 1.15;
+                    const fy3 = Math.sin(angle) * dist - 50;
+                    p.style.setProperty('--fx', `${x.toFixed(0)}px`);
+                    p.style.setProperty('--fy', `${y.toFixed(0)}px`);
+                    p.style.setProperty('--fx1', `${(fx3 * 0.25 + (Math.random() - 0.5) * 26).toFixed(1)}px`);
+                    p.style.setProperty('--fy1', `${(fy3 * 0.25 - 18).toFixed(1)}px`);
+                    p.style.setProperty('--fx2', `${(fx3 * 0.65 + (Math.random() - 0.5) * 34).toFixed(1)}px`);
+                    p.style.setProperty('--fy2', `${(fy3 * 0.65).toFixed(1)}px`);
+                    p.style.setProperty('--fx3', `${fx3.toFixed(1)}px`);
+                    p.style.setProperty('--fy3', `${fy3.toFixed(1)}px`);
+                    p.style.setProperty('--frot1', `${Math.round(Math.random() * 44 - 22)}deg`);
+                    p.style.setProperty('--frot2', `${Math.round(Math.random() * 70 - 35)}deg`);
+                    p.style.setProperty('--frot3', `${Math.round(Math.random() * 100 - 50)}deg`);
+                    p.style.setProperty('--fscale', `${(0.95 + Math.random() * 0.65).toFixed(2)}`);
+                    p.style.setProperty('--fsize', `${(16 + Math.random() * 13).toFixed(0)}px`);
+                    p.style.setProperty('--fdur', `${(1.0 + Math.random() * 0.55).toFixed(2)}s`);
+                    p.style.setProperty('--fdelay', `${Math.round(i * 18)}ms`);
+                    frag.appendChild(p);
+                    nodes.push(p);
+                }
+                stage.appendChild(frag);
+                window.setTimeout(() => nodes.forEach(n => n.remove()), 1800);
+            }
+
+            // 🎧 Show Player + Real-Time Equalizer Spectrum Sync
+            const playersState = {};
             function getCardState(showId) {
                 if (playersState[showId]) return playersState[showId];
                 const card = document.querySelector('.show-card[data-show-id="' + CSS.escape(showId) + '"]');
                 if (!card) return null;
                 let clips = [];
-                try {
-                    clips = JSON.parse(card.dataset.clips || '[]');
-                } catch (e) {
-                    clips = [];
-                }
+                try { clips = JSON.parse(card.dataset.clips || '[]'); } catch (e) { clips = []; }
                 const audioEl = card.querySelector('audio.clip-audio');
                 const counterEl = card.querySelector('.clip-counter');
                 const labelEl = card.querySelector('.clip-speaker-label');
+                const eqBars = card.querySelector('.radio-eq-bars');
+                const progressFill = card.querySelector('.radio-progress-fill');
                 const st = {
                     showId: showId,
                     card: card,
@@ -374,9 +1090,20 @@
                     audioEl: audioEl,
                     counterEl: counterEl,
                     labelEl: labelEl,
+                    eqBars: eqBars,
+                    progressFill: progressFill,
                 };
                 if (audioEl) {
+                    audioEl.addEventListener('play', () => eqBars && eqBars.classList.add('is-playing'));
+                    audioEl.addEventListener('pause', () => eqBars && eqBars.classList.remove('is-playing'));
+                    audioEl.addEventListener('timeupdate', () => {
+                        if (!progressFill || !audioEl.duration || !Number.isFinite(audioEl.duration)) return;
+                        const pct = Math.min(100, Math.max(0, (audioEl.currentTime / audioEl.duration) * 100));
+                        progressFill.style.width = pct.toFixed(1) + '%';
+                    });
                     audioEl.addEventListener('ended', function () {
+                        if (eqBars) eqBars.classList.remove('is-playing');
+                        if (progressFill) progressFill.style.width = '100%';
                         if (st.index + 1 < st.clips.length) {
                             loadAndPlayClip(st, st.index + 1);
                         } else if (st.labelEl) {
@@ -394,46 +1121,33 @@
                 st.index = clamped;
                 const clip = st.clips[clamped];
                 if (!clip || !clip.audio_url) return;
-
-                if (st.counterEl) {
-                    st.counterEl.textContent = (clamped + 1) + ' / ' + st.clips.length;
-                }
+                if (st.counterEl) st.counterEl.textContent = (clamped + 1) + ' / ' + st.clips.length;
                 if (st.labelEl) {
                     const spk = clip.speaker_name || clip.speaker_id || 'speaker';
                     st.labelEl.textContent = 'Playing @' + spk + (clip.created_at ? ' (' + clip.created_at + ')' : '');
                 }
-
-                // Pause other active show audio elements
+                if (st.progressFill) st.progressFill.style.width = '0%';
                 document.querySelectorAll('audio.clip-audio').forEach(function (other) {
-                    if (other !== st.audioEl && !other.paused) {
-                        other.pause();
-                    }
+                    if (other !== st.audioEl && !other.paused) other.pause();
                 });
-
                 st.audioEl.src = clip.audio_url;
                 st.audioEl.play().catch(function () {});
             }
 
             window.playShowFromStart = function (showId) {
                 const st = getCardState(showId);
-                if (!st) return;
-                loadAndPlayClip(st, 0);
+                if (st) loadAndPlayClip(st, 0);
             };
 
             window.stepShowClip = function (showId, delta) {
                 const st = getCardState(showId);
                 if (!st || !st.clips.length) return;
                 const nextIdx = st.index + delta;
-                if (nextIdx >= 0 && nextIdx < st.clips.length) {
-                    loadAndPlayClip(st, nextIdx);
-                }
+                if (nextIdx >= 0 && nextIdx < st.clips.length) loadAndPlayClip(st, nextIdx);
             };
 
             window.deleteShow = async function (showId, btnEl) {
-                if (btnEl) {
-                    btnEl.disabled = true;
-                    btnEl.textContent = 'Deleting...';
-                }
+                if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Deleting...'; }
                 try {
                     const res = await fetch('/radio/delete/' + encodeURIComponent(showId) + '/', {
                         method: 'POST',
@@ -444,17 +1158,755 @@
                     if (res.ok && data.status === 'success') {
                         const card = document.querySelector('.show-card[data-show-id="' + CSS.escape(showId) + '"]');
                         if (card) card.remove();
-                    } else if (btnEl) {
-                        btnEl.disabled = false;
-                        btnEl.textContent = 'Delete';
-                    }
+                    } else if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Delete'; }
                 } catch (e) {
-                    if (btnEl) {
-                        btnEl.disabled = false;
-                        btnEl.textContent = 'Delete';
+                    if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Delete'; }
+                }
+            };
+
+            // ❤️ Like Toggle + Advanced Shockwave & Orbital Particle Celebration
+            const radioLikePending = {};
+            window.toggleRadioLike = function (event, roomId, btnEl) {
+                if (!roomId || radioLikePending[roomId]) return;
+                const btn = btnEl || document.getElementById('radio-like-btn-' + roomId);
+                const heart = document.getElementById('radio-heart-' + roomId);
+                const countEl = document.getElementById('radio-like-count-' + roomId);
+                const wasLiked = btn ? btn.classList.contains('liked') : false;
+                const nextLiked = !wasLiked;
+                const origText = countEl ? countEl.textContent : '0';
+                const origNum = Number.parseInt(origText, 10) || 0;
+
+                if (btn) btn.classList.toggle('liked', nextLiked);
+                if (countEl) {
+                    countEl.textContent = String(Math.max(0, origNum + (nextLiked ? 1 : -1)));
+                    bumpRadioCounter(countEl);
+                }
+                if (nextLiked) {
+                    if (heart) {
+                        heart.classList.remove('adv-heart-pop');
+                        void heart.offsetWidth;
+                        heart.classList.add('adv-heart-pop');
+                        window.setTimeout(() => heart.classList.remove('adv-heart-pop'), 700);
+                    }
+                    const rect = btn ? btn.getBoundingClientRect() : null;
+                    const cx = event && event.clientX ? event.clientX : (rect ? rect.left + rect.width / 2 : window.innerWidth / 2);
+                    const cy = event && event.clientY ? event.clientY : (rect ? rect.top + rect.height / 2 : window.innerHeight / 2);
+                    triggerAdvancedRadioBurst(cx, cy, 'like');
+                }
+
+                radioLikePending[roomId] = true;
+                fetch('/radio/like/', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    keepalive: true,
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+                    body: JSON.stringify({ room_id: roomId }),
+                })
+                .then(async res => {
+                    const data = await res.json();
+                    if (!res.ok || data.status !== 'success') throw new Error(data.message || 'Could not update like.');
+                    return data;
+                })
+                .then(data => {
+                    if (btn) btn.classList.toggle('liked', !!data.liked);
+                    if (countEl && typeof data.likes_count === 'number') countEl.textContent = String(data.likes_count);
+                })
+                .catch(err => {
+                    if (btn) btn.classList.toggle('liked', wasLiked);
+                    if (countEl) countEl.textContent = origText;
+                    showRadioToast(err.message || 'Could not update like.', true);
+                })
+                .finally(() => { delete radioLikePending[roomId]; });
+            };
+
+            // 🎙️ Voice-Only Comment Recorder & Drawer
+            let activeRoomForComment = null;
+            let mediaRecorder = null;
+            let recordedChunks = [];
+            let recordedBlob = null;
+            let recordedMimeType = 'audio/webm';
+            let recordTimerInterval = null;
+            let recordSeconds = 0;
+            let recordingActive = false;
+            let stopResolver = null;
+            let nativeRecMode = false;
+            const nativeVoiceRecorder = window.MoonVoiceRecorder || null;
+
+            function formatTimer(sec) {
+                const m = Math.floor(sec / 60);
+                const s = sec % 60;
+                return `${m}:${s < 10 ? '0' : ''}${s}`;
+            }
+
+            function setCommentStatus(msg, isError) {
+                const el = document.getElementById('radioCommentStatus');
+                if (!el) return;
+                el.textContent = msg;
+                el.classList.toggle('error', !!isError);
+            }
+
+            function setRecLabel(txt, mode) {
+                const el = document.getElementById('radioRecStateLabel');
+                if (!el) return;
+                el.textContent = txt;
+                el.classList.toggle('live', mode === 'live');
+                el.classList.toggle('ready', mode === 'ready');
+            }
+
+            window.discardRadioVoiceClip = function () {
+                recordedBlob = null;
+                recordedChunks = [];
+                recordSeconds = 0;
+                const bar = document.getElementById('radioPreviewBar');
+                const audio = document.getElementById('radioRecPreviewAudio');
+                if (bar) bar.classList.remove('active');
+                if (audio) audio.removeAttribute('src');
+                setRecLabel('Tap Mic to record voice comment', '');
+                setCommentStatus('Tap mic to record a voice comment (voice-only).', false);
+            };
+
+            function stopRadioRecorder(keepClip) {
+                window.clearInterval(recordTimerInterval);
+                recordingActive = false;
+                const recBtn = document.getElementById('radioRecordToggleBtn');
+                const waves = document.getElementById('radioRecWaves');
+                const timerEl = document.getElementById('radioRecTimer');
+                if (recBtn) {
+                    recBtn.classList.remove('recording');
+                    recBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+                }
+                if (waves) waves.classList.remove('active');
+                if (timerEl) timerEl.classList.remove('active');
+
+                if (nativeRecMode && nativeVoiceRecorder) {
+                    return new Promise(resolve => {
+                        stopResolver = keepClip ? resolve : () => resolve(null);
+                        nativeVoiceRecorder.postMessage('stop');
+                        if (!keepClip) {
+                            nativeRecMode = false;
+                            resolve(null);
+                        }
+                    });
+                }
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    return new Promise(resolve => {
+                        stopResolver = resolve;
+                        if (!keepClip) recordedChunks = [];
+                        try { mediaRecorder.stop(); } catch (e) { stopResolver = null; resolve(recordedBlob); }
+                    });
+                }
+                return Promise.resolve(keepClip ? recordedBlob : null);
+            }
+
+            window.toggleRadioVoiceRecorder = async function () {
+                if (recordingActive) {
+                    await stopRadioRecorder(true);
+                    return;
+                }
+                const hasWebMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
+                if (!hasWebMic && nativeVoiceRecorder) {
+                    recordedChunks = []; recordedBlob = null; recordSeconds = 0;
+                    recordingActive = true; nativeRecMode = true;
+                    const recBtn = document.getElementById('radioRecordToggleBtn');
+                    const waves = document.getElementById('radioRecWaves');
+                    const timerEl = document.getElementById('radioRecTimer');
+                    if (recBtn) { recBtn.classList.add('recording'); recBtn.innerHTML = '<i class="fa-solid fa-stop"></i>'; }
+                    if (waves) waves.classList.add('active');
+                    if (timerEl) { timerEl.textContent = '0:00'; timerEl.classList.add('active'); }
+                    setRecLabel('Recording... Tap to stop', 'live');
+                    setCommentStatus('Recording voice comment... Tap Stop or Send!', false);
+                    recordTimerInterval = window.setInterval(() => {
+                        recordSeconds += 1;
+                        if (timerEl) timerEl.textContent = formatTimer(recordSeconds);
+                        if (recordSeconds >= 120 && recordingActive) stopRadioRecorder(true);
+                    }, 1000);
+                    nativeVoiceRecorder.postMessage('start');
+                    return;
+                }
+                if (!hasWebMic) {
+                    setCommentStatus('Microphone recording is unavailable in this browser.', true);
+                    return;
+                }
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+                    recordedMimeType = preferred.find(t => MediaRecorder.isTypeSupported(t)) || '';
+                    mediaRecorder = recordedMimeType
+                        ? new MediaRecorder(stream, { mimeType: recordedMimeType })
+                        : new MediaRecorder(stream);
+
+                    recordedChunks = []; recordedBlob = null; recordSeconds = 0;
+                    recordingActive = true; nativeRecMode = false;
+
+                    const recBtn = document.getElementById('radioRecordToggleBtn');
+                    const waves = document.getElementById('radioRecWaves');
+                    const timerEl = document.getElementById('radioRecTimer');
+                    if (recBtn) { recBtn.classList.add('recording'); recBtn.innerHTML = '<i class="fa-solid fa-stop"></i>'; }
+                    if (waves) waves.classList.add('active');
+                    if (timerEl) { timerEl.textContent = '0:00'; timerEl.classList.add('active'); }
+                    setRecLabel('Recording... Tap to stop', 'live');
+                    setCommentStatus('Recording voice comment... Tap Stop or Send!', false);
+
+                    recordTimerInterval = window.setInterval(() => {
+                        recordSeconds += 1;
+                        if (timerEl) timerEl.textContent = formatTimer(recordSeconds);
+                        if (recordSeconds >= 120 && recordingActive) stopRadioRecorder(true);
+                    }, 1000);
+
+                    mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
+                    mediaRecorder.onstop = () => {
+                        stream.getTracks().forEach(t => t.stop());
+                        if (!recordedChunks.length) {
+                            if (stopResolver) { const r = stopResolver; stopResolver = null; r(null); }
+                            return;
+                        }
+                        const typeUsed = recordedMimeType || mediaRecorder.mimeType || 'audio/webm';
+                        recordedBlob = new Blob(recordedChunks, { type: typeUsed });
+                        const bar = document.getElementById('radioPreviewBar');
+                        const audio = document.getElementById('radioRecPreviewAudio');
+                        if (audio) audio.src = URL.createObjectURL(recordedBlob);
+                        if (bar) bar.classList.add('active');
+                        setRecLabel(`Voice clip (${formatTimer(recordSeconds || 1)}) ✓`, 'ready');
+                        setCommentStatus(`Voice clip ready (${formatTimer(recordSeconds || 1)}). Tap Send!`, false);
+                        if (stopResolver) { const r = stopResolver; stopResolver = null; r(recordedBlob); }
+                    };
+                    mediaRecorder.start(250);
+                } catch (err) {
+                    setCommentStatus('Microphone permission denied or unavailable.', true);
+                }
+            };
+
+            window.onNativeVoiceReady = (base64Audio, mimeType) => {
+                nativeRecMode = false; recordingActive = false; window.clearInterval(recordTimerInterval);
+                try {
+                    const binary = atob(base64Audio);
+                    const bytes = new Uint8Array(binary.length);
+                    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                    recordedBlob = new Blob([bytes], { type: mimeType || 'audio/m4a' });
+                    const bar = document.getElementById('radioPreviewBar');
+                    const audio = document.getElementById('radioRecPreviewAudio');
+                    if (audio) audio.src = URL.createObjectURL(recordedBlob);
+                    if (bar) bar.classList.add('active');
+                    setRecLabel(`Voice clip (${formatTimer(recordSeconds || 1)}) ✓`, 'ready');
+                    setCommentStatus('Voice clip ready. Tap Send!', false);
+                } catch (e) { recordedBlob = null; }
+                if (stopResolver) { const r = stopResolver; stopResolver = null; r(recordedBlob); }
+            };
+            window.onNativeVoiceError = msg => {
+                nativeRecMode = false; recordingActive = false; window.clearInterval(recordTimerInterval);
+                setRecLabel('Tap Mic to record voice comment', '');
+                setCommentStatus(msg || 'Could not record voice.', true);
+                if (stopResolver) { const r = stopResolver; stopResolver = null; r(null); }
+            };
+
+            function buildCommentCard(c, idx, justPosted) {
+                const item = document.createElement('div');
+                item.className = 'vc-item' + (justPosted ? ' just-posted' : '');
+                item.style.setProperty('--vcdelay', `${Math.min(idx * 42, 320)}ms`);
+
+                const head = document.createElement('div');
+                head.className = 'vc-head';
+                const u = document.createElement('span');
+                u.className = 'vc-user';
+                const img = document.createElement('img');
+                img.src = c.avatar || FALLBACK_AVATAR;
+                img.onerror = function () { this.src = FALLBACK_AVATAR; };
+                const uname = document.createElement('span');
+                uname.textContent = '@' + (c.user || 'moon_user');
+                u.append(img, uname);
+
+                const meta = document.createElement('span');
+                meta.className = 'vc-meta';
+                meta.textContent = c.time_ago || 'Just now';
+                head.append(u, meta);
+                item.appendChild(head);
+
+                if (c.audio_url) {
+                    const audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.preload = 'metadata';
+                    audio.src = c.audio_url;
+                    item.appendChild(audio);
+                }
+                return item;
+            }
+
+            window.openRadioComments = function (roomId, showTitle, triggerEl) {
+                activeRoomForComment = roomId;
+                if (triggerEl) {
+                    const icon = triggerEl.querySelector('i');
+                    if (icon) {
+                        icon.classList.remove('adv-icon-bounce');
+                        void icon.offsetWidth;
+                        icon.classList.add('adv-icon-bounce');
+                        window.setTimeout(() => icon.classList.remove('adv-icon-bounce'), 560);
+                    }
+                }
+                const titleEl = document.getElementById('radioCommentTitle');
+                if (titleEl) {
+                    titleEl.replaceChildren();
+                    const ic = document.createElement('i');
+                    ic.className = 'fa-solid fa-microphone-lines';
+                    ic.style.color = '#a855f7';
+                    titleEl.append(ic, document.createTextNode(` ${showTitle || 'Show'} · Voice Replies`));
+                }
+                window.discardRadioVoiceClip();
+
+                const listEl = document.getElementById('radioCommentList');
+                listEl.innerHTML = '<p style="text-align:center; color:#94a3b8; padding:24px 0;">Loading voice comments...</p>';
+                document.getElementById('radioSheetOverlay').style.display = 'block';
+                document.getElementById('radioCommentSheet').classList.add('active');
+
+                fetch(`/radio/voice_comments/${encodeURIComponent(roomId)}/`, { credentials: 'same-origin' })
+                    .then(async res => {
+                        const data = await res.json();
+                        if (!res.ok || data.status !== 'success') throw new Error(data.message || 'Could not load voice comments.');
+                        listEl.replaceChildren();
+                        if (!data.comments || !data.comments.length) {
+                            const empty = document.createElement('p');
+                            empty.className = 'empty-radio-comments';
+                            empty.style.cssText = 'text-align:center; color:#94a3b8; padding:24px 0;';
+                            empty.textContent = 'No voice comments yet. Tap the mic to record the first reply!';
+                            listEl.appendChild(empty);
+                            return;
+                        }
+                        data.comments.forEach((c, idx) => listEl.appendChild(buildCommentCard(c, idx, false)));
+                    })
+                    .catch(err => {
+                        listEl.replaceChildren();
+                        const p = document.createElement('p');
+                        p.style.cssText = 'text-align:center; color:#fda4af; padding:24px 0;';
+                        p.textContent = err.message || 'Failed to load comments.';
+                        listEl.appendChild(p);
+                    });
+            };
+
+            window.closeRadioComments = function () {
+                if (recordingActive) stopRadioRecorder(false);
+                document.getElementById('radioCommentSheet').classList.remove('active');
+                document.getElementById('radioSheetOverlay').style.display = 'none';
+            };
+
+            window.submitRadioVoiceComment = async function () {
+                const sendBtn = document.getElementById('radioCommentPostBtn');
+                const roomId = activeRoomForComment;
+                if (!roomId || (sendBtn && sendBtn.dataset.pending === '1')) return;
+
+                if (sendBtn) {
+                    sendBtn.dataset.pending = '1';
+                    sendBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+                }
+                if (recordingActive) {
+                    setCommentStatus('Finalizing voice recording...', false);
+                    await stopRadioRecorder(true);
+                }
+                if (!recordedBlob || !recordedBlob.size) {
+                    if (sendBtn) {
+                        delete sendBtn.dataset.pending;
+                        sendBtn.innerHTML = '<span>Send</span><i class="fa-solid fa-paper-plane"></i>';
+                    }
+                    setCommentStatus('Tap the mic first to record a voice comment.', true);
+                    return;
+                }
+
+                setCommentStatus('Sending voice comment...', false);
+                const bType = (recordedBlob.type || '').toLowerCase();
+                const ext = (bType.includes('mp4') || bType.includes('aac')) ? 'm4a'
+                    : bType.includes('ogg') ? 'ogg'
+                    : bType.includes('wav') ? 'wav'
+                    : bType.includes('mp3') || bType.includes('mpeg') ? 'mp3'
+                    : 'webm';
+                const csrfToken = getCsrfToken();
+                const formData = new FormData();
+                formData.append('audio', recordedBlob, `radio_reply_${Date.now()}.${ext}`);
+                formData.append('duration', String(recordSeconds || 0));
+                formData.append('csrfmiddlewaretoken', csrfToken);
+
+                try {
+                    const res = await fetch(`/radio/voice_comments/${encodeURIComponent(roomId)}/`, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'X-CSRFToken': csrfToken },
+                        body: formData,
+                    });
+                    const raw = await res.text();
+                    let data = {};
+                    try { data = JSON.parse(raw); } catch (e) {}
+                    if (!res.ok || data.status !== 'success') {
+                        throw new Error(data.message || `Could not send voice comment (${res.status}).`);
+                    }
+                    const listEl = document.getElementById('radioCommentList');
+                    listEl.querySelector('.empty-radio-comments')?.remove();
+                    listEl.appendChild(buildCommentCard(data.comment, 0, true));
+                    listEl.scrollTo({ top: listEl.scrollHeight, behavior: 'smooth' });
+
+                    const countEl = document.getElementById('radio-comm-count-' + roomId);
+                    if (countEl) {
+                        countEl.textContent = String(typeof data.comment_count === 'number'
+                            ? data.comment_count
+                            : (Number.parseInt(countEl.textContent, 10) || 0) + 1);
+                        bumpRadioCounter(countEl);
+                    }
+                    window.discardRadioVoiceClip();
+                    setCommentStatus('Voice comment sent ✓', false);
+                    showRadioToast('Voice comment sent ✓');
+                    const rect = sendBtn ? sendBtn.getBoundingClientRect() : null;
+                    triggerAdvancedRadioBurst(
+                        rect ? rect.left + rect.width / 2 : window.innerWidth * 0.85,
+                        rect ? rect.top : window.innerHeight * 0.85,
+                        'comment'
+                    );
+                } catch (err) {
+                    setCommentStatus(err.message || 'Could not send voice comment.', true);
+                    showRadioToast(err.message || 'Could not send voice comment.', true);
+                } finally {
+                    if (sendBtn) {
+                        delete sendBtn.dataset.pending;
+                        sendBtn.innerHTML = '<span>Send</span><i class="fa-solid fa-paper-plane"></i>';
                     }
                 }
             };
+
+            // 📡 Share Radio Show to Groups (GP) or Specific Chat
+            let activeRoomForShare = null;
+            let activeShareTab = 'groups';
+            const sentGroupsByRoom = {};
+            const sentMatesByRoom = {};
+            let matesFetchTimer = null;
+
+            window.switchRadioShareTab = function (tabName) {
+                activeShareTab = tabName === 'mates' ? 'mates' : 'groups';
+                document.querySelectorAll('#radioShareSheet .share-tab').forEach(tab => {
+                    tab.classList.toggle('active', tab.getAttribute('data-share-tab') === activeShareTab);
+                });
+                const gPane = document.getElementById('radioShareGroupsPane');
+                const mPane = document.getElementById('radioShareMatesPane');
+                if (gPane) gPane.style.display = activeShareTab === 'groups' ? 'block' : 'none';
+                if (mPane) mPane.style.display = activeShareTab === 'mates' ? 'block' : 'none';
+                window.filterRadioShareTargets(true);
+            };
+
+            function syncShareButtons() {
+                const sentGroups = sentGroupsByRoom[activeRoomForShare] || new Set();
+                document.querySelectorAll('#radioShareGroupsPane .share-send-btn').forEach(btn => {
+                    const gid = btn.getAttribute('data-group-id');
+                    const sent = gid && sentGroups.has(gid);
+                    btn.classList.toggle('sent', !!sent);
+                    btn.disabled = !!sent;
+                    btn.innerHTML = sent ? '<i class="fa-solid fa-check"></i> Sent' : 'Send';
+                });
+                const sentMates = sentMatesByRoom[activeRoomForShare] || new Set();
+                document.querySelectorAll('#radioShareMatesPane .share-send-btn').forEach(btn => {
+                    const uid = btn.getAttribute('data-friend-id');
+                    const sent = uid && sentMates.has(uid);
+                    btn.classList.toggle('sent', !!sent);
+                    btn.disabled = !!sent;
+                    btn.innerHTML = sent ? '<i class="fa-solid fa-check"></i> Sent' : 'Send';
+                });
+            }
+
+            function renderGroups(groups) {
+                const pane = document.getElementById('radioShareGroupsPane');
+                if (!pane || !Array.isArray(groups)) return;
+                const empty = document.getElementById('radioShareGroupsEmpty');
+                if (empty && groups.length) empty.remove();
+                const existing = new Set(Array.from(pane.querySelectorAll('.share-send-btn')).map(b => b.getAttribute('data-group-id')));
+                const frag = document.createDocumentFragment();
+                groups.forEach(gp => {
+                    if (!gp || !gp.id || existing.has(gp.id)) return;
+                    existing.add(gp.id);
+                    const row = document.createElement('div');
+                    row.className = 'share-target-row radio-group-row';
+                    row.setAttribute('data-search', (gp.name || '').toLowerCase());
+                    const left = document.createElement('div');
+                    left.style.cssText = 'display:flex; align-items:center; gap:10px; min-width:0;';
+                    const img = document.createElement('img');
+                    img.src = gp.dp || '/static/TMimage1/gpdef.png';
+                    img.loading = 'lazy';
+                    img.onerror = function () { this.src = '/static/TMimage1/gpdef.png'; };
+                    img.style.cssText = 'width:38px; height:38px; border-radius:50%; object-fit:cover; border:1px solid #a855f7;';
+                    const info = document.createElement('div');
+                    info.style.minWidth = '0';
+                    const name = document.createElement('div');
+                    name.style.cssText = 'font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+                    name.textContent = gp.name || 'Group Chat';
+                    const sub = document.createElement('div');
+                    sub.style.cssText = 'font-size:11px; color:#c4b5fd;';
+                    sub.textContent = 'Group Chat · Opens Show Live';
+                    info.append(name, sub);
+                    left.append(img, info);
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'share-send-btn';
+                    btn.setAttribute('data-group-id', gp.id);
+                    btn.textContent = 'Send';
+                    btn.onclick = function () { window.sendRadioToGroup(gp.id, gp.name || 'Group Chat', btn); };
+                    row.append(left, btn);
+                    frag.appendChild(row);
+                });
+                pane.appendChild(frag);
+                syncShareButtons();
+            }
+
+            function renderMates(mates) {
+                const pane = document.getElementById('radioShareMatesPane');
+                if (!pane || !Array.isArray(mates)) return;
+                const empty = document.getElementById('radioShareMatesEmpty');
+                if (empty && mates.length) empty.remove();
+                const existing = new Set(Array.from(pane.querySelectorAll('.share-send-btn')).map(b => b.getAttribute('data-friend-id')));
+                const frag = document.createDocumentFragment();
+                mates.forEach(m => {
+                    if (!m || !m.user_id || existing.has(m.user_id)) return;
+                    existing.add(m.user_id);
+                    const row = document.createElement('div');
+                    row.className = 'share-target-row radio-mate-row';
+                    row.setAttribute('data-search', `${m.user_id} ${m.full_name || ''}`.toLowerCase());
+                    const left = document.createElement('div');
+                    left.style.cssText = 'display:flex; align-items:center; gap:10px; min-width:0;';
+                    const img = document.createElement('img');
+                    img.src = m.profile_picture || '/static/TMimage1/dd.png';
+                    img.loading = 'lazy';
+                    img.onerror = function () { this.src = '/static/TMimage1/dd.png'; };
+                    img.style.cssText = 'width:38px; height:38px; border-radius:50%; object-fit:cover;';
+                    const info = document.createElement('div');
+                    info.style.minWidth = '0';
+                    const name = document.createElement('div');
+                    name.style.cssText = 'font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+                    name.textContent = '@' + m.user_id;
+                    const sub = document.createElement('div');
+                    sub.style.cssText = 'font-size:11px; color:#94a3b8;';
+                    sub.textContent = m.relation || 'Moon Mate';
+                    info.append(name, sub);
+                    left.append(img, info);
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'share-send-btn';
+                    btn.setAttribute('data-friend-id', m.user_id);
+                    btn.textContent = 'Send';
+                    btn.onclick = function () { window.sendRadioToChat(m.user_id, btn); };
+                    row.append(left, btn);
+                    frag.appendChild(row);
+                });
+                pane.appendChild(frag);
+                syncShareButtons();
+            }
+
+            function fetchShareTargets(query) {
+                const url = '/api/share_moon_mates/' + (query ? ('?q=' + encodeURIComponent(query)) : '');
+                fetch(url, { credentials: 'same-origin' })
+                    .then(res => (res.ok ? res.json() : null))
+                    .then(data => {
+                        if (data && data.status === 'success') {
+                            renderMates(data.mates);
+                            if (Array.isArray(data.groups)) renderGroups(data.groups);
+                            window.filterRadioShareTargets(true);
+                        }
+                    })
+                    .catch(() => {});
+            }
+
+            window.filterRadioShareTargets = function (skipRemote) {
+                const q = (document.getElementById('radioShareSearch')?.value || '').trim().toLowerCase();
+                let visible = 0;
+                document.querySelectorAll('#radioShareGroupsPane .radio-group-row').forEach(r => {
+                    const m = !q || (r.getAttribute('data-search') || '').includes(q);
+                    r.style.display = m ? 'flex' : 'none';
+                });
+                document.querySelectorAll('#radioShareMatesPane .radio-mate-row').forEach(r => {
+                    const m = !q || (r.getAttribute('data-search') || '').includes(q);
+                    r.style.display = m ? 'flex' : 'none';
+                    if (m && activeShareTab === 'mates') visible += 1;
+                });
+                if (!skipRemote && activeShareTab === 'mates' && q.length >= 1 && visible < 4) {
+                    window.clearTimeout(matesFetchTimer);
+                    matesFetchTimer = window.setTimeout(() => fetchShareTargets(q), 140);
+                }
+            };
+
+            window.openRadioShare = function (roomId, showTitle, isLive, triggerEl) {
+                activeRoomForShare = roomId;
+                if (triggerEl) {
+                    const ic = triggerEl.querySelector('i');
+                    if (ic) {
+                        ic.classList.remove('adv-icon-bounce');
+                        void ic.offsetWidth;
+                        ic.classList.add('adv-icon-bounce');
+                        window.setTimeout(() => ic.classList.remove('adv-icon-bounce'), 560);
+                    }
+                }
+                const titleEl = document.getElementById('radioShareTitle');
+                if (titleEl) {
+                    titleEl.replaceChildren();
+                    const ic = document.createElement('i');
+                    ic.className = 'fa-solid fa-tower-broadcast';
+                    ic.style.color = '#a855f7';
+                    titleEl.append(ic, document.createTextNode(` Share ${showTitle || 'Show'}`));
+                }
+                const searchEl = document.getElementById('radioShareSearch');
+                if (searchEl) searchEl.value = '';
+                const noteEl = document.getElementById('radioShareNoteInput');
+                if (noteEl) noteEl.value = '';
+                const statusEl = document.getElementById('radioShareStatus');
+                if (statusEl) { statusEl.textContent = ''; statusEl.classList.remove('error'); }
+
+                window.switchRadioShareTab('groups');
+                syncShareButtons();
+                window.filterRadioShareTargets(true);
+
+                document.getElementById('radioSheetOverlay').style.display = 'block';
+                document.getElementById('radioShareSheet').classList.add('active');
+
+                if (
+                    document.querySelectorAll('#radioShareGroupsPane .radio-group-row').length === 0 ||
+                    document.querySelectorAll('#radioShareMatesPane .radio-mate-row').length < 12
+                ) {
+                    fetchShareTargets('');
+                }
+            };
+
+            window.closeRadioShare = function () {
+                document.getElementById('radioShareSheet').classList.remove('active');
+                document.getElementById('radioSheetOverlay').style.display = 'none';
+            };
+
+            window.closeAllRadioSheets = function () {
+                window.closeRadioComments();
+                window.closeRadioShare();
+            };
+
+            function setShareResultLink(msgText, href, linkLabel) {
+                const statusEl = document.getElementById('radioShareStatus');
+                if (!statusEl) return;
+                statusEl.classList.remove('error');
+                statusEl.replaceChildren();
+                const span = document.createElement('span');
+                span.textContent = msgText + ' ';
+                const a = document.createElement('a');
+                a.href = href;
+                a.textContent = linkLabel;
+                a.style.cssText = 'color:#38bdf8; font-weight:700; text-decoration:underline; margin-left:6px;';
+                statusEl.append(span, a);
+            }
+
+            window.sendRadioToGroup = function (groupId, groupName, triggerBtn) {
+                const roomId = activeRoomForShare;
+                if (!roomId || !groupId) return;
+                const btn = triggerBtn || document.querySelector(`#radioShareGroupsPane .share-send-btn[data-group-id="${groupId}"]`);
+                if (!btn || btn.dataset.pending === '1') return;
+                btn.dataset.pending = '1';
+
+                const label = groupName || 'Group';
+                const note = (document.getElementById('radioShareNoteInput')?.value || '').trim();
+                const statusEl = document.getElementById('radioShareStatus');
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+                btn.disabled = true;
+                if (statusEl) { statusEl.classList.remove('error'); statusEl.textContent = `Sending to ${label}...`; }
+
+                fetch('/radio/share/', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    keepalive: true,
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+                    body: JSON.stringify({ room_id: roomId, group_id: groupId, note: note }),
+                })
+                .then(async res => {
+                    const data = await res.json();
+                    if (!res.ok || data.status !== 'success') throw new Error(data.message || 'Could not share to ' + label);
+                    return data;
+                })
+                .then(data => {
+                    if (!sentGroupsByRoom[roomId]) sentGroupsByRoom[roomId] = new Set();
+                    sentGroupsByRoom[roomId].add(groupId);
+                    btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+                    btn.classList.add('sent');
+                    btn.disabled = true;
+                    const chatUrl = data.chat_url || `/group_chat/${encodeURIComponent(groupId)}/`;
+                    setShareResultLink(`Shared show to ${label} ✓`, chatUrl, 'View Group →');
+                    showRadioToast(`Shared to ${label} ✓`);
+                    const rect = btn.getBoundingClientRect();
+                    triggerAdvancedRadioBurst(rect.left + rect.width / 2, rect.top, 'share');
+                })
+                .catch(err => {
+                    btn.textContent = 'Send';
+                    btn.classList.remove('sent');
+                    btn.disabled = false;
+                    const msg = err.message || 'Could not share to ' + label;
+                    if (statusEl) { statusEl.classList.add('error'); statusEl.textContent = msg; }
+                    showRadioToast(msg, true);
+                })
+                .finally(() => { delete btn.dataset.pending; });
+            };
+
+            window.sendRadioToChat = function (receiverId, triggerBtn) {
+                const roomId = activeRoomForShare;
+                if (!roomId || !receiverId) return;
+                const btn = triggerBtn || document.querySelector(`#radioShareMatesPane .share-send-btn[data-friend-id="${receiverId}"]`);
+                if (!btn || btn.dataset.pending === '1') return;
+                btn.dataset.pending = '1';
+
+                const note = (document.getElementById('radioShareNoteInput')?.value || '').trim();
+                const statusEl = document.getElementById('radioShareStatus');
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+                btn.disabled = true;
+                if (statusEl) { statusEl.classList.remove('error'); statusEl.textContent = `Sending to @${receiverId}...`; }
+
+                fetch('/radio/share/', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    keepalive: true,
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+                    body: JSON.stringify({ room_id: roomId, receiver_id: receiverId, note: note }),
+                })
+                .then(async res => {
+                    const data = await res.json();
+                    if (!res.ok || data.status !== 'success') throw new Error(data.message || 'Could not share with @' + receiverId);
+                    return data;
+                })
+                .then(data => {
+                    if (!sentMatesByRoom[roomId]) sentMatesByRoom[roomId] = new Set();
+                    sentMatesByRoom[roomId].add(receiverId);
+                    btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+                    btn.classList.add('sent');
+                    btn.disabled = true;
+                    const chatUrl = data.chat_url || `/personal_chat/${encodeURIComponent(receiverId)}/`;
+                    setShareResultLink(`Shared show to @${receiverId} ✓`, chatUrl, 'View in Chat →');
+                    showRadioToast(`Shared to @${receiverId} ✓`);
+                    const rect = btn.getBoundingClientRect();
+                    triggerAdvancedRadioBurst(rect.left + rect.width / 2, rect.top, 'share');
+                })
+                .catch(err => {
+                    btn.textContent = 'Send';
+                    btn.classList.remove('sent');
+                    btn.disabled = false;
+                    const msg = err.message || 'Could not share with @' + receiverId;
+                    if (statusEl) { statusEl.classList.add('error'); statusEl.textContent = msg; }
+                    showRadioToast(msg, true);
+                })
+                .finally(() => { delete btn.dataset.pending; });
+            };
+
+            // ✨ Spotlight & Autoplay when arriving from a shared chat card (?show=<id>&autoplay=1)
+            const highlightedId = '{{ highlighted_show_id|default:""|escapejs }}';
+            const shouldAutoplay = {{ autoplay_show|yesno:"true,false" }};
+            if (highlightedId) {
+                window.addEventListener('DOMContentLoaded', () => {
+                    const targetCard = document.getElementById('show-' + highlightedId);
+                    if (targetCard) {
+                        targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        const rect = targetCard.getBoundingClientRect();
+                        window.setTimeout(() => {
+                            triggerAdvancedRadioBurst(rect.left + rect.width / 2, Math.max(140, rect.top + 80), 'share');
+                        }, 360);
+                        if (shouldAutoplay) {
+                            window.setTimeout(() => window.playShowFromStart(highlightedId), 420);
+                        }
+                    }
+                }, { once: true });
+            }
+
+            window.addEventListener('pageshow', event => {
+                if (event.persisted) window.location.reload();
+            });
         })();
     </script>
 </body>

@@ -6730,6 +6730,253 @@ class ListenVoiceInteractionsTests(SimpleTestCase):
             self.assertContains(dm_res, 'Listen in DM!')
 
 
+class StartRadioShowInteractionsTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.host = SimpleNamespace(
+            id=21, pk=21, user_id='radio_host', first_name='Host', last_name='Moon',
+            is_private=False, who_can_radio='all_over', who_can_like='all_over',
+            who_can_comment='all_over', who_can_share='all_over', who_can_message='all_over',
+            profile_picture=None, blocked_users=_MemRadioQS([]),
+        )
+        self.listener = SimpleNamespace(
+            id=22, pk=22, user_id='radio_listener', first_name='Listener', last_name='Star',
+            is_private=False, who_can_radio='all_over', who_can_like='all_over',
+            who_can_comment='all_over', who_can_share='all_over', who_can_message='all_over',
+            profile_picture=None, blocked_users=_MemRadioQS([]),
+        )
+        self.friend = SimpleNamespace(
+            id=23, pk=23, user_id='radio_mate', first_name='Mate', last_name='Sky',
+            is_private=False, who_can_radio='all_over', who_can_like='all_over',
+            who_can_comment='all_over', who_can_share='all_over', who_can_message='all_over',
+            profile_picture=None, blocked_users=_MemRadioQS([]),
+        )
+        self.outsider = SimpleNamespace(
+            id=24, pk=24, user_id='radio_outsider', first_name='Out', last_name='Sider',
+            is_private=False, who_can_radio='all_over', who_can_like='all_over',
+            who_can_comment='all_over', who_can_share='all_over', who_can_message='all_over',
+            profile_picture=None, blocked_users=_MemRadioQS([]),
+        )
+
+    def test_start_radio_shows_like_voice_comment_share_and_direct_show_open(self):
+        from contextlib import ExitStack
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import LiveRadioShowLike, LiveRadioVoiceComment
+        from .views import (
+            group_chat_view,
+            open_radio_show_view,
+            personal_chat,
+            radio_voice_comments_api,
+            share_radio_show_api,
+            toggle_radio_show_like_api,
+        )
+
+        live_room_id = '507f1f77bcf86cd799439071'
+        posted_room_id = '507f1f77bcf86cd799439072'
+        live_room = SimpleNamespace(
+            id=live_room_id, pk=live_room_id, host=self.host, host_id=self.host.pk,
+            title='Midnight Live Waves', description='Live jam right now',
+            status=LiveRadioRoom.STATUS_LIVE, blocked_user_ids=[],
+            created_at=timezone.now(), posted_at=None, ended_at=None,
+        )
+        posted_room = SimpleNamespace(
+            id=posted_room_id, pk=posted_room_id, host=self.host, host_id=self.host.pk,
+            title='Aurora Replay Show', description='Posted replay show',
+            status=LiveRadioRoom.STATUS_POSTED, blocked_user_ids=[],
+            created_at=timezone.now(), posted_at=timezone.now(), ended_at=timezone.now(),
+        )
+        group_id = '507f1f77bcf86cd799439073'
+        group_obj = SimpleNamespace(
+            id=group_id, pk=group_id, name='Moon Radio GP', dp=None,
+            created_by=self.listener, created_at=timezone.now(),
+            member_blocks={}, admin_ids=['radio_listener'],
+            members=_MemRadioQS([self.listener, self.friend], [self.listener, self.friend]),
+        )
+
+        likes_store = []
+        comments_store = []
+        group_msgs_store = []
+        dm_msgs_store = []
+
+        users_mgr = _MemRadioManager(
+            [self.host, self.listener, self.friend, self.outsider],
+            lambda oid: {'pk': str(oid)}, UserProfile,
+        )
+        rooms_mgr = _MemRadioManager([live_room, posted_room], lambda oid: {'pk': str(oid)}, LiveRadioRoom)
+        likes_mgr = _MemRadioManager(likes_store, lambda oid: {'id': str(oid)}, LiveRadioShowLike)
+        comments_mgr = _MemRadioManager(
+            comments_store,
+            lambda oid: {
+                'id': str(oid),
+                'created_at': timezone.now(),
+                'audio_file': SimpleNamespace(name='radio_voice_comments/reply.webm', url='/media/radio_voice_comments/reply.webm'),
+            },
+            LiveRadioVoiceComment,
+        )
+        groups_mgr = _MemRadioManager([group_obj], lambda oid: {'pk': str(oid)}, Group)
+        group_msgs_mgr = _MemRadioManager(
+            group_msgs_store,
+            lambda oid: {
+                'id': str(oid), 'timestamp': timezone.now(), 'is_system': False,
+                'media': SimpleNamespace(name=''), 'video_note': SimpleNamespace(name=''),
+                'voice_note': SimpleNamespace(name=''), 'image': SimpleNamespace(name=''),
+            },
+            GroupMessage,
+        )
+        dm_msgs_mgr = _MemRadioManager(
+            dm_msgs_store,
+            lambda oid: {
+                'id': str(oid), 'timestamp': timezone.now(), 'is_read': False, 'is_seen': False,
+                'is_pinned': False, 'vanish_on_seen': False,
+                'post_media': None, 'audio_file': None, 'video_note': None, 'voice_note': None,
+            },
+            Message,
+        )
+        read_states_mgr = _MemRadioManager([], lambda oid: {}, GroupReadState)
+        empty_mgr = _MemRadioManager([], lambda oid: {})
+
+        with ExitStack() as stack:
+            for target, new_obj in [
+                ('core.views.UserProfile.objects', users_mgr),
+                ('core.views.LiveRadioRoom.objects', rooms_mgr),
+                ('core.views.LiveRadioSegment.objects', empty_mgr),
+                ('core.views.LiveRadioParticipant.objects', empty_mgr),
+                ('core.views.LiveRadioShowLike.objects', likes_mgr),
+                ('core.views.LiveRadioVoiceComment.objects', comments_mgr),
+                ('core.views.Group.objects', groups_mgr),
+                ('core.views.GroupMessage.objects', group_msgs_mgr),
+                ('core.views.GroupReadState.objects', read_states_mgr),
+                ('core.views.Message.objects', dm_msgs_mgr),
+                ('core.views.follower_following.objects', empty_mgr),
+                ('core.views.TrackRequest.objects', empty_mgr),
+                ('core.views.BlockList.objects', empty_mgr),
+                ('core.views.Notification.objects', empty_mgr),
+                ('core.views.HiddenPersonalChat.objects', empty_mgr),
+                ('core.views.SavedChatMessage.objects', empty_mgr),
+            ]:
+                stack.enter_context(patch(target, new_obj))
+            stack.enter_context(patch('core.views.get_object_or_404', side_effect=LiveRadioTests._fake_get_object_or_404))
+
+            # 1. Start Radio Shows renders Live + Posted shows, advanced animations, voice-only comments & GP/Chat Share
+            sr_req = self.factory.get(f'/start_radio/?show={posted_room_id}&autoplay=1')
+            sr_req.session = _FakeSession({'user_id': 'radio_listener'})
+            sr_res = start_radio_view(sr_req)
+            self.assertEqual(sr_res.status_code, 200)
+            self.assertEqual(sr_res.get('Cache-Control'), 'private, no-store')
+            self.assertContains(sr_res, 'Midnight Live Waves')
+            self.assertContains(sr_res, 'Tune In Live')
+            self.assertContains(sr_res, 'Aurora Replay Show')
+            self.assertContains(sr_res, 'triggerAdvancedRadioBurst')
+            self.assertContains(sr_res, 'fx-shockwave')
+            self.assertContains(sr_res, 'radio-eq-bars')
+            self.assertContains(sr_res, 'toggleRadioVoiceRecorder')
+            self.assertContains(sr_res, 'Moon Radio GP')
+            self.assertContains(sr_res, 'sendRadioToGroup')
+            self.assertContains(sr_res, 'sendRadioToChat')
+            self.assertContains(sr_res, 'spotlight-active')
+
+            # 2. Like / Unlike radio show
+            like_req = self.factory.post(
+                '/radio/like/',
+                data=json.dumps({'room_id': posted_room_id}),
+                content_type='application/json',
+            )
+            like_req.session = _FakeSession({'user_id': 'radio_listener'})
+            like_data = json.loads(toggle_radio_show_like_api(like_req).content)
+            self.assertTrue(like_data['liked'])
+            self.assertEqual(like_data['likes_count'], 1)
+            unlike_data = json.loads(toggle_radio_show_like_api(like_req).content)
+            self.assertFalse(unlike_data['liked'])
+            self.assertEqual(unlike_data['likes_count'], 0)
+
+            # 3. Text-only comment rejected (400), recorded voice comment succeeds (200) & lists
+            text_req = self.factory.post(
+                f'/radio/voice_comments/{posted_room_id}/',
+                data=json.dumps({'text': 'Text blocked'}),
+                content_type='application/json',
+            )
+            text_req.session = _FakeSession({'user_id': 'radio_listener'})
+            self.assertEqual(radio_voice_comments_api(text_req, posted_room_id).status_code, 400)
+
+            clip = SimpleUploadedFile('radio_reply.webm', b'OggS-radio-audio', content_type='video/webm;codecs=opus')
+            vc_req = self.factory.post(
+                f'/radio/voice_comments/{posted_room_id}/',
+                data={'audio': clip, 'duration': '4.2'},
+            )
+            vc_req.session = _FakeSession({'user_id': 'radio_listener'})
+            vc_res = radio_voice_comments_api(vc_req, posted_room_id)
+            self.assertEqual(vc_res.status_code, 200)
+            vc_data = json.loads(vc_res.content)
+            self.assertEqual(vc_data['comment_count'], 1)
+            self.assertEqual(vc_data['comment']['user'], 'radio_listener')
+            self.assertTrue(vc_data['comment']['audio_url'])
+
+            vc_get_req = self.factory.get(f'/radio/voice_comments/{posted_room_id}/')
+            vc_get_req.session = _FakeSession({'user_id': 'radio_listener'})
+            self.assertEqual(len(json.loads(radio_voice_comments_api(vc_get_req, posted_room_id).content)['comments']), 1)
+
+            # 4. Non-member blocked (403); member shares Live & Posted shows to Group (GP) & Specific Chat
+            denied_req = self.factory.post(
+                '/radio/share/',
+                data=json.dumps({'room_id': live_room_id, 'group_id': group_id}),
+                content_type='application/json',
+            )
+            denied_req.session = _FakeSession({'user_id': 'radio_outsider'})
+            self.assertEqual(share_radio_show_api(denied_req).status_code, 403)
+
+            gp_req = self.factory.post(
+                '/radio/share/',
+                data=json.dumps({'room_id': live_room_id, 'group_id': group_id, 'note': 'Join live now!'}),
+                content_type='application/json',
+            )
+            gp_req.session = _FakeSession({'user_id': 'radio_listener'})
+            gp_res = share_radio_show_api(gp_req)
+            self.assertEqual(gp_res.status_code, 200)
+            gp_json = json.loads(gp_res.content)
+            self.assertEqual(gp_json['chat_url'], f'/group_chat/{group_id}/')
+            self.assertEqual(gp_json['open_url'], f'/radio/open/{live_room_id}/')
+
+            dm_req = self.factory.post(
+                '/radio/share/',
+                data=json.dumps({'room_id': posted_room_id, 'receiver_id': 'radio_mate'}),
+                content_type='application/json',
+            )
+            dm_req.session = _FakeSession({'user_id': 'radio_listener'})
+            dm_res = share_radio_show_api(dm_req)
+            self.assertEqual(dm_res.status_code, 200)
+            self.assertEqual(json.loads(dm_res.content)['open_url'], f'/radio/open/{posted_room_id}/')
+
+            # 5. Group Chat & Personal Chat render clickable card jumping straight to Live / Show!
+            gc_req = self.factory.get(f'/group_chat/{group_id}/')
+            gc_req.session = _FakeSession({'user_id': 'radio_listener'})
+            gc_res = group_chat_view(gc_req, group_id)
+            self.assertEqual(gc_res.status_code, 200)
+            self.assertContains(gc_res, f'/radio/open/{live_room_id}/')
+            self.assertContains(gc_res, 'Midnight Live Waves')
+            self.assertContains(gc_res, 'Tune In Live')
+            self.assertContains(gc_res, 'Join live now!')
+
+            pc_req = self.factory.get('/personal_chat/radio_mate/')
+            pc_req.session = _FakeSession({'user_id': 'radio_listener'})
+            pc_res = personal_chat(pc_req, 'radio_mate')
+            self.assertEqual(pc_res.status_code, 200)
+            self.assertContains(pc_res, f'/radio/open/{posted_room_id}/')
+            self.assertContains(pc_res, 'Aurora Replay Show')
+
+            # 6. Clicking open_radio_show_view jumps straight to /radio/?room=<live_id> or /start_radio/?show=<posted_id>&autoplay=1
+            open_live_req = self.factory.get(f'/radio/open/{live_room_id}/')
+            open_live_req.session = _FakeSession({'user_id': 'radio_listener'})
+            open_live_res = open_radio_show_view(open_live_req, live_room_id)
+            self.assertEqual(open_live_res.status_code, 302)
+            self.assertEqual(open_live_res.url, f'/radio/?room={live_room_id}')
+
+            open_posted_req = self.factory.get(f'/radio/open/{posted_room_id}/')
+            open_posted_req.session = _FakeSession({'user_id': 'radio_listener'})
+            open_posted_res = open_radio_show_view(open_posted_req, posted_room_id)
+            self.assertEqual(open_posted_res.status_code, 302)
+            self.assertEqual(open_posted_res.url, f'/start_radio/?show={posted_room_id}&autoplay=1#show-{posted_room_id}')
+
+
 
 
 

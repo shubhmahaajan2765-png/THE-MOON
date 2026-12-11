@@ -669,3 +669,39 @@ class ActiveVoiceRecording(MongoModel):
 
     def __str__(self):
         return f'VoiceRec(@{self.user.user_id}, {self.status})'
+
+
+class LiveRadioShowLike(MongoModel):
+    room = models.ForeignKey(
+        LiveRadioRoom,
+        related_name='show_likes',
+        on_delete=models.CASCADE,
+    )
+    user = models.ForeignKey(
+        UserProfile,
+        related_name='liked_radio_shows',
+        on_delete=models.CASCADE,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('room', 'user')
+
+
+class LiveRadioVoiceComment(MongoModel):
+    room = models.ForeignKey(
+        LiveRadioRoom,
+        related_name='voice_comments',
+        on_delete=models.CASCADE,
+    )
+    user = models.ForeignKey(
+        UserProfile,
+        related_name='radio_voice_comments',
+        on_delete=models.CASCADE,
+    )
+    audio_file = models.FileField(upload_to='radio_voice_comments/')
+    duration_seconds = models.FloatField(default=0.0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
