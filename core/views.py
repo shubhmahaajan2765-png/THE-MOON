@@ -605,6 +605,29 @@ from django.db.models import Q
 from .models import UserProfile, Message, Group, follower_following, HiddenPersonalChat
 
 
+def _format_relative_time_ago(dt, now=None):
+    if not dt:
+        return ''
+    ref = now or timezone.now()
+    if timezone.is_naive(ref):
+        ref = timezone.make_aware(ref, timezone.get_current_timezone())
+    aware_dt = dt
+    if timezone.is_naive(aware_dt):
+        aware_dt = timezone.make_aware(aware_dt, timezone.get_current_timezone())
+    diff_seconds = max(0, int((ref - aware_dt).total_seconds()))
+    if diff_seconds < 45:
+        return 'Just now'
+    if diff_seconds < 3600:
+        return f'{diff_seconds // 60}m ago'
+    if diff_seconds < 86400:
+        return f'{diff_seconds // 3600}h ago'
+    if diff_seconds < 604800:
+        return f'{diff_seconds // 86400}d ago'
+    if diff_seconds < 2592000:
+        return f'{diff_seconds // 604800}w ago'
+    return timezone.localtime(aware_dt).strftime('%d %b')
+
+
 def talk_view(request):
     u_id = request.session.get('user_id')
     if not u_id:
@@ -686,23 +709,47 @@ def talk_view(request):
         if mate['type'] == 'personal':
             mate['unread_count'] = unread_by_partner.get(mate['profile'].user_id, 0)
 
-    # 2. Group Chats logic (batched read states)
+    # 2. Group Chats logic (batched read states + latest message timestamp)
     my_groups = list(Group.objects.filter(members=me).order_by('-created_at'))
     read_states_by_group = {
         str(rs.group_id): rs.last_read_at
         for rs in GroupReadState.objects.filter(user=me)
     } if my_groups else {}
+    latest_group_msg_time = {}
+    if my_groups:
+        try:
+            for gm in GroupMessage.objects.filter(group__in=my_groups).order_by('-timestamp'):
+                gid = str(getattr(gm, 'group_id', getattr(getattr(gm, 'group', None), 'id', '')))
+                if gid and gid not in latest_group_msg_time:
+                    latest_group_msg_time[gid] = gm.timestamp
+        except Exception:
+            pass
     for gp in my_groups:
+        gp_time = latest_group_msg_time.get(str(gp.id)) or gp.created_at
         recent_mates.append({
             'type': 'group',
             'profile': gp,
             'first_name': gp.name,
             'last_msg': "Group Chat",
-            'time': gp.created_at,
+            'time': gp_time,
             'unread_count': _unread_group_message_count(gp, me, read_state_map=read_states_by_group),
         })
 
-    recent_mates.sort(key=lambda x: x['time'], reverse=True)
+    now_dt = timezone.now()
+    if timezone.is_naive(now_dt):
+        now_dt = timezone.make_aware(now_dt, timezone.get_current_timezone())
+
+    def _safe_sort_ts(item):
+        ts = item.get('time') or now_dt
+        if timezone.is_naive(ts):
+            return timezone.make_aware(ts, timezone.get_current_timezone())
+        return ts
+
+    recent_mates.sort(key=_safe_sort_ts, reverse=True)
+    for mate in recent_mates:
+        ts = _safe_sort_ts(mate) if mate.get('time') else None
+        mate['time_ago'] = _format_relative_time_ago(ts, now_dt) if ts else ''
+        mate['time_iso'] = ts.isoformat() if ts else ''
 
     # 3. Single UserProfile fetch split into Following + Other Users in memory
     i_follow_ids = list(
@@ -1089,7 +1136,7 @@ def personal_chat(request, receiver_id):
         'can_message': can_message,
         'hidden_chat': hidden_chat,
     })
-    response['Cache-Control'] = 'private, no-store'
+    response['Cache-Control'] = 'no-store, private' if hidden_chat else 'private, no-store'
     return response
 
 

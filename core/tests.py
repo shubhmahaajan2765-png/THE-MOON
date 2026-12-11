@@ -6165,6 +6165,39 @@ class ProfileFeedShareAndSpeedTests(SimpleTestCase):
             self.assertEqual(seen_payload['message_count'], 2)
             self.assertTrue(seen_payload['latest_message_id'])
 
+    def test_talk_room_renders_relative_message_times_on_chat_list_side(self):
+        now = timezone.now()
+        msg_recent = SimpleNamespace(
+            id='m1', sender=self.mate_tracker, sender_id=2, receiver=self.me, receiver_id=1,
+            body='Just sent', timestamp=now - timedelta(minutes=5), is_read=False,
+        )
+        msg_older = SimpleNamespace(
+            id='m2', sender=self.me, sender_id=1, receiver=self.mate_encoded, receiver_id=3,
+            body='Earlier', timestamp=now - timedelta(hours=3), is_read=True,
+        )
+        users_mgr = _MemRadioManager(
+            [self.me, self.mate_tracker, self.mate_encoded],
+            lambda oid: {'pk': str(oid)}, UserProfile,
+        )
+        msgs_mgr = _MemRadioManager([msg_recent, msg_older], lambda oid: {}, Message)
+        empty_mgr = _MemRadioManager([], lambda oid: {})
+
+        from .views import talk_view
+        with patch('core.views.UserProfile.objects', users_mgr), \
+             patch('core.views.Message.objects', msgs_mgr), \
+             patch('core.views.HiddenPersonalChat.objects', empty_mgr), \
+             patch('core.views.Group.objects', empty_mgr), \
+             patch('core.views.follower_following.objects', empty_mgr):
+            req = self.factory.get('/chat_mate/')
+            req.session = _FakeSession({'user_id': 'alpha_me'})
+            res = talk_view(req)
+            self.assertEqual(res.status_code, 200)
+            self.assertContains(res, 'recent-mate-time')
+            self.assertContains(res, '5m ago')
+            self.assertContains(res, '3h ago')
+            self.assertContains(res, 'data-time-iso=')
+            self.assertContains(res, 'formatRelativeChatTime')
+
 
 
 

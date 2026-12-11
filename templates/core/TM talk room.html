@@ -38,11 +38,30 @@
         .hide-chat-buttons button { flex:1; min-height:42px; border:1px solid #ffffff24; border-radius:999px; background:#ffffff0b; color:#dce7f1; font-weight:700; cursor:pointer; }
         .hide-chat-buttons .primary { border-color:transparent; background:linear-gradient(100deg,#5fbdff,#6a7dff); color:#07101b; }
         .scroll-area { flex: 1; overflow-y: auto; margin-bottom: 20px; }
-        .pipe-card { position: relative; display: flex; align-items: center; padding: 12px 42px 12px 12px; background: rgba(255,255,255,0.05); border-radius: 15px 50px 50px 15px; margin-bottom: 12px; border-left: 5px solid var(--moon-blue); text-decoration: none; color: #fff; transition: 0.3s; cursor: pointer; }
+        .pipe-card { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 12px; background: rgba(255,255,255,0.05); border-radius: 15px 50px 50px 15px; margin-bottom: 12px; border-left: 5px solid var(--moon-blue); text-decoration: none; color: #fff; transition: 0.3s; cursor: pointer; }
         .pipe-card.pinned { border-left: 5px solid var(--moon-pink); }
         .pipe-card.selected { border-left: 5px solid var(--moon-pink); box-shadow: 0 0 15px var(--moon-pink); transform: scale(1.02); }
-        .recent-mate-details { min-width: 0; margin-left: 15px; font-weight: bold; }
-        .recent-mate-name { display: block; }
+        .pipe-card.is-opening .recent-mate-side { opacity: 0; }
+        .recent-mate-details { flex: 1; min-width: 0; margin-left: 2px; font-weight: bold; }
+        .recent-mate-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .recent-mate-side {
+            margin-left: auto; flex-shrink: 0; display: flex; flex-direction: column;
+            align-items: flex-end; justify-content: center; gap: 4px; padding-left: 6px;
+            transition: opacity 0.16s ease;
+        }
+        .recent-mate-time {
+            font-size: 11px; font-weight: 700; color: #94a3b8;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 4px 10px; border-radius: 999px;
+            white-space: nowrap; letter-spacing: 0.2px;
+        }
+        .recent-mate-time.is-unread {
+            color: #7dd3fc;
+            background: rgba(95, 189, 255, 0.14);
+            border-color: rgba(95, 189, 255, 0.42);
+            box-shadow: 0 0 10px rgba(95, 189, 255, 0.18);
+        }
         .recent-unread-id {
             display: block;
             margin-top: 3px;
@@ -173,6 +192,14 @@
                 <span class="recent-unread-label">{{ mate.unread_count }} unread · Open to see</span>
                 {% endif %}
             </div>
+            {% if mate.time_ago %}
+            <div class="recent-mate-side">
+                <span class="recent-mate-time {% if mate.unread_count %}is-unread{% endif %}"
+                      data-time-iso="{{ mate.time_iso|default:'' }}">
+                    {{ mate.time_ago }}
+                </span>
+            </div>
+            {% endif %}
         </a>
         {% endfor %}
         </div>
@@ -295,7 +322,35 @@
             window.MoonChatFX.attachDelegatedTaps('button, .moon-orb-btn, .tab-btn, .menu-item, .pipe-card, .mate-item');
         }
 
-        window.addEventListener('pageshow', () => {
+        function formatRelativeChatTime(isoString) {
+            if (!isoString) return '';
+            const ts = Date.parse(isoString);
+            if (Number.isNaN(ts)) return '';
+            const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+            if (diffSec < 45) return 'Just now';
+            if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+            if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+            if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
+            if (diffSec < 2592000) return `${Math.floor(diffSec / 604800)}w ago`;
+            return new Intl.DateTimeFormat(undefined, { day: '2-digit', month: 'short' }).format(new Date(ts));
+        }
+
+        function refreshRelativeChatTimes() {
+            document.querySelectorAll('.recent-mate-time[data-time-iso]').forEach(el => {
+                const formatted = formatRelativeChatTime(el.dataset.timeIso);
+                if (formatted) el.textContent = formatted;
+            });
+        }
+
+        refreshRelativeChatTimes();
+        window.setInterval(refreshRelativeChatTimes, 30000);
+        window.addEventListener('focus', refreshRelativeChatTimes);
+
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) {
+                window.location.reload();
+                return;
+            }
             if (window.MoonChatFX) window.MoonChatFX.resetNavigationState();
             const bar = document.getElementById('chatNavBar');
             if (bar) bar.classList.remove('active');
@@ -303,6 +358,7 @@
                 el.classList.remove('is-opening');
                 el.querySelectorAll('.chat-opening-spinner').forEach(s => s.remove());
             });
+            refreshRelativeChatTimes();
         });
 
         document.querySelectorAll('.mate-item').forEach(el => {
@@ -406,9 +462,6 @@
                 alert(error.message || 'Could not create group.');
             }
         }
-        window.addEventListener('pageshow', event => {
-            if (event.persisted) window.location.reload();
-        });
         async function handleAction(type) { closeMenu(); if(type === 'hide') { if (!activeCanHide) { alert('This chat is already hidden.'); return; } document.getElementById('hideChatForm').reset(); const hideModal = document.getElementById('hideChatModal'); if (window.MoonChatFX) window.MoonChatFX.openModal(hideModal, 'flex'); else hideModal.style.display = 'flex'; return; } if(type === 'pin') { const isPinned = pinnedUsers.includes(activeUser); if (!isPinned && pinnedUsers.length >= 3) alert("You can pin a maximum of 3 chats."); else { pinnedUsers = isPinned ? pinnedUsers.filter(id => id !== activeUser) : [...pinnedUsers, activeUser]; localStorage.setItem('pinnedUsers', JSON.stringify(pinnedUsers)); location.reload(); } } else if(type === 'delete') { if (await moonConfirm("Delete this conversation?")) { await fetch(`/chat_actions/${activeUser}/?action=delete`); location.reload(); } } }
     </script>
 </body>
