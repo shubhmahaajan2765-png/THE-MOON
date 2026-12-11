@@ -5658,6 +5658,104 @@ def user_signup_view(request):
 
     return JsonResponse({'status': 'error', 'message': 'Invalid Method'}, status=405)
 
+def _mask_email(email_value):
+    clean = (email_value or '').strip()
+    if '@' not in clean:
+        return '***'
+    local, domain = clean.split('@', 1)
+    prefix = local[:2] if len(local) >= 2 else local[:1]
+    return f'{prefix}***@{domain}'
+
+
+def _has_email_delivery_config():
+    brevo_key = str(getattr(settings, 'BREVO_API_KEY', '') or '').strip()
+    resend_key = str(getattr(settings, 'RESEND_API_KEY', '') or '').strip()
+    webhook_url = str(getattr(settings, 'EMAIL_WEBHOOK_URL', '') or '').strip()
+    smtp_user = str(getattr(settings, 'EMAIL_HOST_USER', '') or '').strip()
+    smtp_pass = str(getattr(settings, 'EMAIL_HOST_PASSWORD', '') or '').strip()
+    from_email = str(getattr(settings, 'DEFAULT_FROM_EMAIL', '') or smtp_user or '').strip()
+    if brevo_key or resend_key or webhook_url:
+        return True
+    return bool(smtp_user and smtp_pass and from_email)
+
+
+def _send_reset_email(to_email, subject, message, otp=''):
+    import urllib.request
+    import urllib.error
+
+    from_email = (
+        str(getattr(settings, 'DEFAULT_FROM_EMAIL', '') or '').strip()
+        or str(getattr(settings, 'EMAIL_HOST_USER', '') or '').strip()
+        or 'noreply@themoon.app'
+    )
+    brevo_key = str(getattr(settings, 'BREVO_API_KEY', '') or '').strip()
+    resend_key = str(getattr(settings, 'RESEND_API_KEY', '') or '').strip()
+    webhook_url = str(getattr(settings, 'EMAIL_WEBHOOK_URL', '') or '').strip()
+    webhook_secret = str(getattr(settings, 'EMAIL_WEBHOOK_SECRET', '') or '').strip()
+
+    if brevo_key:
+        payload = json.dumps({
+            'sender': {'name': 'The Moon', 'email': from_email},
+            'to': [{'email': to_email}],
+            'subject': subject,
+            'textContent': message,
+        }).encode('utf-8')
+        req = urllib.request.Request(
+            'https://api.brevo.com/v3/smtp/email',
+            data=payload,
+            headers={
+                'api-key': brevo_key,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+            },
+            method='POST',
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            if not (200 <= resp.status < 300):
+                raise RuntimeError(f'Brevo API returned status {resp.status}')
+        return True
+
+    if resend_key:
+        sender_addr = from_email if from_email != 'noreply@themoon.app' else 'The Moon <onboarding@resend.dev>'
+        payload = json.dumps({
+            'from': sender_addr,
+            'to': [to_email],
+            'subject': subject,
+            'text': message,
+        }).encode('utf-8')
+        req = urllib.request.Request(
+            'https://api.resend.com/emails',
+            data=payload,
+            headers={
+                'Authorization': f'Bearer {resend_key}',
+                'Content-Type': 'application/json',
+            },
+            method='POST',
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            if not (200 <= resp.status < 300):
+                raise RuntimeError(f'Resend API returned status {resp.status}')
+        return True
+
+    if webhook_url:
+        body_obj = {'to': to_email, 'subject': subject, 'message': message, 'otp': otp}
+        if webhook_secret:
+            body_obj['secret'] = webhook_secret
+        req = urllib.request.Request(
+            webhook_url,
+            data=json.dumps(body_obj).encode('utf-8'),
+            headers={'Content-Type': 'application/json'},
+            method='POST',
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            if not (200 <= resp.status < 300):
+                raise RuntimeError(f'Email webhook returned status {resp.status}')
+        return True
+
+    sent = send_mail(subject, message, from_email, [to_email])
+    return sent == 1
+
+
 # 4. Final 4-Step Reset Password Logic
 @csrf_exempt
 def reset_password_request_view(request):
@@ -5675,7 +5773,7 @@ def reset_password_request_view(request):
     u_id = data.get('user_id')
     if not isinstance(u_id, str) or not u_id.strip():
         return JsonResponse({'status': 'error', 'message': 'Enter your User ID'}, status=400)
-    u_id = u_id.strip()
+    u_id = u_id.strip().lstrip('@')
 
     user = UserProfile.objects.filter(user_id=u_id).first()
     if user is None:
@@ -5685,6 +5783,8 @@ def reset_password_request_view(request):
                 profile
                 for profile in UserProfile.objects.all()
                 if (profile.user_id or '').casefold() == normalized_id
+                or ((getattr(profile, 'email_address', None) or '').strip().casefold() == normalized_id)
+                or ((getattr(profile, 'email', None) or '').strip().casefold() == normalized_id)
                 or any(
                     isinstance(former_id, str)
                     and former_id.casefold() == normalized_id
@@ -5697,20 +5797,29 @@ def reset_password_request_view(request):
         return JsonResponse({'status': 'error', 'message': 'User ID not found'}, status=404)
 
     email = (user.email_address or user.email or '').strip()
-    if email.lower() == 'undefined':
+    if email.lower() in ('undefined', 'none', 'null'):
         email = ''
     phone = str(user.phone_number or user.phone or '').strip()
-    if phone.lower() == 'undefined':
+    if phone.lower() in ('undefined', 'none', 'null'):
         phone = ''
 
     try:
         if action == 'check_id':
-            if email:
-                masked_email = f"{email[:2]}***{email[-10:]}"
-                return JsonResponse({'status': 'success', 'method': 'email', 'masked_email': masked_email})
-            elif phone:
-                masked_phone = f"******{phone[-4:]}"
-                return JsonResponse({'status': 'success', 'method': 'sms', 'masked_phone': masked_phone})
+            if email or phone:
+                masked_email = _mask_email(email) if email else ''
+                masked_phone = f"******{phone[-4:]}" if phone else ''
+                method = 'email' if email else 'sms'
+                payload = {
+                    'status': 'success',
+                    'method': method,
+                    'has_email': bool(email),
+                    'has_sms': bool(phone),
+                }
+                if masked_email:
+                    payload['masked_email'] = masked_email
+                if masked_phone:
+                    payload['masked_phone'] = masked_phone
+                return JsonResponse(payload)
             else:
                 logging.getLogger(__name__).warning(
                     'Password reset blocked because the account has no recovery contact'
@@ -5731,25 +5840,24 @@ def reset_password_request_view(request):
             if method == 'email':
                 if not email:
                     return JsonResponse({'status': 'error', 'message': 'No email address is available'}, status=400)
-                from_email = settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER
-                if not settings.EMAIL_HOST_USER or not settings.EMAIL_HOST_PASSWORD or not from_email:
+                if not _has_email_delivery_config():
                     return JsonResponse(
                         {'status': 'error', 'message': 'Email recovery is not configured. Contact support.'},
                         status=503,
                     )
                 subject = 'THE MOON - Reset Code'
-                message = f"Your code is: {otp}"
+                message = f"Your MoonWay password reset code is: {otp}\nThis code expires in 10 minutes."
                 try:
-                    sent = send_mail(subject, message, from_email, [email])
+                    delivered = _send_reset_email(email, subject, message, otp=otp)
                 except Exception:
                     logging.getLogger(__name__).exception('Password reset email delivery failed')
                     return JsonResponse(
-                        {'status': 'error', 'message': 'Email could not be sent. Check SMTP settings.'},
+                        {'status': 'error', 'message': 'Email could not be sent. Check SMTP or email API settings.'},
                         status=502,
                     )
-                if sent != 1:
+                if not delivered:
                     return JsonResponse(
-                        {'status': 'error', 'message': 'Email OTP could not be sent. Check SMTP settings.'},
+                        {'status': 'error', 'message': 'Email OTP could not be sent. Check SMTP or email API settings.'},
                         status=502,
                     )
 
@@ -5819,13 +5927,15 @@ def reset_password_request_view(request):
 
         elif action == 'verify_otp':
             input_otp = data.get('otp')
+            now_dt = timezone.now()
+            otp_created = _coerce_aware_dt(user.otp_created_at, None) if user.otp_created_at else None
             if (
                 isinstance(input_otp, str)
                 and user.reset_password_token
                 and user.reset_password_token == input_otp.strip()
-                and user.otp_created_at
+                and otp_created is not None
             ):
-                time_diff = timezone.now() - user.otp_created_at
+                time_diff = now_dt - otp_created
                 if time_diff.total_seconds() <= 600:
                     request.session['password_reset_verified_user_id'] = str(user.pk)
                     return JsonResponse({'status': 'success'})
@@ -5838,7 +5948,9 @@ def reset_password_request_view(request):
             password = data.get('new_password')
             if not isinstance(password, str) or len(password) < 6:
                 return JsonResponse({'status': 'error', 'message': 'Password must be at least 6 characters'}, status=400)
-            if not user.otp_created_at or (timezone.now() - user.otp_created_at).total_seconds() > 600:
+            now_dt = timezone.now()
+            otp_created = _coerce_aware_dt(user.otp_created_at, None) if user.otp_created_at else None
+            if otp_created is None or (now_dt - otp_created).total_seconds() > 600:
                 request.session.pop('password_reset_verified_user_id', None)
                 return JsonResponse({'status': 'error', 'message': 'OTP has expired!'}, status=400)
             user.password = hash_password(password)

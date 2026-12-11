@@ -319,6 +319,57 @@ class PasswordResetTests(SimpleTestCase):
         self.assertEqual(self.user.reset_password_token, '')
         self.assertNotIn('password_reset_verified_user_id', session)
 
+    @override_settings(
+        EMAIL_HOST_USER='',
+        EMAIL_HOST_PASSWORD='',
+        DEFAULT_FROM_EMAIL='noreply@themoon.app',
+        BREVO_API_KEY='brevo-test-key',
+    )
+    def test_email_otp_lookup_by_email_https_delivery_and_naive_otp_timestamp(self):
+        from datetime import datetime
+        self.user.email_address = 'reset@example.com'
+
+        fake_resp = Mock()
+        fake_resp.status = 201
+        fake_ctx = Mock()
+        fake_ctx.__enter__ = Mock(return_value=fake_resp)
+        fake_ctx.__exit__ = Mock(return_value=False)
+
+        with (
+            patch('core.views.UserProfile.objects.filter') as filter_users,
+            patch('core.views.UserProfile.objects.all', return_value=[self.user]),
+            patch('urllib.request.urlopen', return_value=fake_ctx) as urlopen_mock,
+            patch('core.views.PasswordChangeHistory.objects.create'),
+        ):
+            filter_users.return_value.first.return_value = None
+
+            check_req = RequestFactory().post(
+                '/',
+                data=json.dumps({'action': 'check_id', 'user_id': 'RESET@EXAMPLE.COM'}),
+                content_type='application/json',
+            )
+            check_req.session = {}
+            check_res = reset_password_request_view(check_req)
+            self.assertEqual(check_res.status_code, 200)
+            check_data = json.loads(check_res.content)
+            self.assertEqual(check_data['method'], 'email')
+            self.assertTrue(check_data['has_email'])
+            self.assertTrue(check_data['has_sms'])
+
+            send_res = self._post_reset('send_otp', method='email')
+            self.assertEqual(send_res.status_code, 200)
+            urlopen_mock.assert_called_once()
+            self.assertRegex(self.user.reset_password_token, r'^\d{6}$')
+
+            # Simulate MongoDB returning naive UTC datetime for otp_created_at
+            self.user.otp_created_at = datetime.utcnow()
+            session = {}
+            verify_res = self._post_reset('verify_otp', session=session, otp=self.user.reset_password_token)
+            self.assertEqual(verify_res.status_code, 200)
+            reset_res = self._post_reset('reset_now', session=session, new_password='updated-password')
+            self.assertEqual(reset_res.status_code, 200)
+            self.assertEqual(self.user.password, hash_password('updated-password'))
+
 
 class AnimatedStickerFrameTests(SimpleTestCase):
     def setUp(self):

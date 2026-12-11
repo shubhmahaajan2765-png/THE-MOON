@@ -450,9 +450,9 @@
             </div>
 
             <div id="step1" class="step-panel">
-                <p class="step-label">Enter your User ID</p>
+                <p class="step-label">Enter your User ID or Email</p>
                 <div class="field-wrap">
-                    <input type="text" id="userId" class="form-control" placeholder="Username / User ID" autocomplete="username">
+                    <input type="text" id="userId" class="form-control" placeholder="Username / @ID / Email" autocomplete="username">
                     <i class="fa-solid fa-user"></i>
                 </div>
                 <div id="idError" class="input-error">Could not check ID. Please try again.</div>
@@ -463,7 +463,9 @@
                     <i id="methodIcon" class="fa fa-envelope-open"></i>
                     <span id="userMaskedInfo"></span>
                 </div>
-                <p id="methodText" class="small">Tap Continue to send verification OTP.</p>
+                <p id="methodText" class="small">Tap Send OTP to receive your verification code.</p>
+                <button type="button" id="switchMethodBtn" class="hidden" style="background:none;border:0;color:#5FBDFF;font-size:12px;font-weight:700;cursor:pointer;margin-top:4px;text-decoration:underline;"></button>
+                <div id="sendOtpError" class="input-error"></div>
             </div>
 
             <div id="step3" class="step-panel hidden">
@@ -497,6 +499,31 @@
         const csrftoken = "{{ csrf_token }}";
         let currentStep = 1;
         let recoveryMethod = 'email';
+        let recoveryState = { has_email: false, has_sms: false, masked_email: '', masked_phone: '' };
+
+        function renderRecoveryMethod(method) {
+            recoveryMethod = method;
+            if (method === 'email') {
+                $("#methodIcon").attr('class', 'fa fa-envelope-open');
+                $("#userMaskedInfo").text(recoveryState.masked_email);
+                $("#methodText").text("An OTP will be sent to your email.");
+            } else {
+                $("#methodIcon").attr('class', 'fa fa-mobile-alt');
+                $("#userMaskedInfo").text(recoveryState.masked_phone);
+                $("#methodText").text("An OTP will be sent via SMS.");
+            }
+            const sw = $("#switchMethodBtn");
+            if (recoveryState.has_email && recoveryState.has_sms) {
+                sw.text(method === 'email' ? "Try SMS instead" : "Try Email instead").removeClass('hidden').show();
+            } else {
+                sw.hide();
+            }
+        }
+
+        $("#switchMethodBtn").click(function() {
+            $("#sendOtpError").hide();
+            renderRecoveryMethod(recoveryMethod === 'email' ? 'sms' : 'email');
+        });
 
         function updateStepDots(step) {
             document.querySelectorAll('#stepDots .step-dot').forEach(dot => {
@@ -532,17 +559,13 @@
                 $("#nextBtn").text("Checking...").prop('disabled', true);
                 sendAjax({ action: 'check_id', user_id: uId },
                     (r) => {
-                        if(r.method === 'email') {
-                            $("#methodIcon").attr('class', 'fa fa-envelope-open');
-                            $("#userMaskedInfo").text(r.masked_email);
-                            $("#methodText").text("An OTP will be sent to your email.");
-                            recoveryMethod = 'email';
-                        } else {
-                            $("#methodIcon").attr('class', 'fa fa-mobile-alt');
-                            $("#userMaskedInfo").text(r.masked_phone);
-                            $("#methodText").text("An OTP will be sent via SMS.");
-                            recoveryMethod = 'sms';
-                        }
+                        recoveryState = {
+                            has_email: Boolean(r.has_email),
+                            has_sms: Boolean(r.has_sms),
+                            masked_email: r.masked_email || '',
+                            masked_phone: r.masked_phone || ''
+                        };
+                        renderRecoveryMethod(r.method || 'email');
                         $("#step1").hide();
                         $("#step2").removeClass('hidden').show();
                         $("#nextBtn").text("Send OTP").prop('disabled', false);
@@ -567,7 +590,7 @@
                     },
                     (res) => {
                         const message = res.responseJSON && res.responseJSON.message;
-                        $("#methodText").text(message || "Error sending OTP. Please try again.");
+                        $("#sendOtpError").text(message || "Error sending OTP. Please try again.").show();
                         $("#nextBtn").text("Send OTP").prop('disabled', false);
                     });
             }
