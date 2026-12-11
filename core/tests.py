@@ -7075,6 +7075,9 @@ class ResponsiveSizeAndUniqueGroupUiTests(SimpleTestCase):
                 'moonCapsulePulse',
                 'gpBubblePop',
                 'moonNeonBeam',
+                'media-backdrop',
+                'panel-top-row',
+                'height: min(56vh, 430px);',
                 'height: 100vh;\n            height: 100dvh;',
                 'chatBox.scrollTop = chatBox.scrollHeight',
                 'navigateGroupUrl',
@@ -7082,6 +7085,11 @@ class ResponsiveSizeAndUniqueGroupUiTests(SimpleTestCase):
                 'MoonChatFX',
             ):
                 self.assertContains(gc_res, marker)
+
+            import pathlib
+            personal_chat_html = (pathlib.Path(settings.BASE_DIR) / 'templates' / 'core' / 'TM personal_chat.html').read_text(encoding='utf-8')
+            for marker in ('media-backdrop', 'panel-top-row', 'height:min(56vh, 430px);', "loadMedia('emoji', p.querySelector('.tab'))"):
+                self.assertIn(marker, personal_chat_html)
 
             gs_req = self.factory.get(f'/group_chat_settings/{group_id}/')
             gs_req.session = _FakeSession({'user_id': 'orbit_admin'})
