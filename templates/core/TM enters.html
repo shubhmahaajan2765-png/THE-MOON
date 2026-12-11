@@ -10,151 +10,258 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/css/bootstrap.min.css" />
 
   <style>
-		/* CSS Code (No changes needed, keeping your original styles) */
-    :root { --speed: 2s; }
-    *{margin:0;padding:0;box-sizing:border-box;touch-action:manipulation;}
+    :root {
+      --moon-blue: #5FBDFF;
+      --moon-violet: #7B66FF;
+      --moon-pink: #ff2e93;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
     body {
-      font-family: 'Roboto', sans-serif;
-      background: black;
+      font-family: 'Plus Jakarta Sans', 'Roboto', sans-serif;
+      background: #03050c;
       color: #fff;
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      overflow:hidden;
-	  overflow-y:hidden;
+      overflow-x: hidden;
+      overflow-y: auto;
     }
 
-    /* Background Animation */
-    .bg-anim{
-      position:fixed;
-      inset:-20vmax;
-      z-index:-1;
+    /* Deep Cosmos Background */
+    .bg-anim {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
       background:
-        radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%),
-        radial-gradient(55vmax 55vmax at 80% 25%, #123030 0%, transparent 60%),
-        radial-gradient(60vmax 50vmax at 70% 75%, #142F45 0%, transparent 60%),
-        radial-gradient(50vmax 45vmax at 20% 80%, #4A114F 0%, transparent 60%),
-        radial-gradient(120vmax 100vmax at 50% 50%, #0003 0%, transparent 60%);
+        radial-gradient(60vmax 50vmax at 18% 22%, rgba(47, 13, 102, 0.55) 0%, transparent 62%),
+        radial-gradient(50vmax 45vmax at 84% 18%, rgba(18, 56, 74, 0.45) 0%, transparent 60%),
+        radial-gradient(55vmax 50vmax at 74% 82%, rgba(20, 47, 69, 0.5) 0%, transparent 62%),
+        radial-gradient(45vmax 40vmax at 20% 82%, rgba(74, 17, 79, 0.35) 0%, transparent 60%),
+        #03050c;
+      animation: cosmosBreathe 10s ease-in-out infinite alternate;
     }
-
-    @keyframes move1{ 0%{--x1:18%;--y1:28%;} 50%{--x1:30%;--y1:40%;} 100%{--x1:22%;--y1:32%;} }
-    @keyframes move2{ 0%{--x2:82%;--y2:22%;} 50%{--x2:70%;--y2:35%;} 100%{--x2:78%;--y2:28%;} }
-    @keyframes move3{ 0%{--x3:72%;--y3:78%;} 50%{--x3:60%;--y3:70%;} 100%{--x3:75%;--y3:72%;} }
-    @keyframes move4{ 0%{--x4:22%;--y4:82%;} 50%{--x4:35%;--y4:65%;} 100%{--x4:25%;--y4:75%;} }
+    @keyframes cosmosBreathe {
+      0% { opacity: 0.88; transform: scale(1); }
+      100% { opacity: 1; transform: scale(1.04); }
+    }
 
     .stars {
-      position: absolute;
-      width: 50%;
-      height: 50%;
+      position: fixed;
+      inset: -120px;
       background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat;
-      background-size: contain;
-      animation: moveStars 100s linear infinite;
-      z-index: 0;
+      background-size: 320px 320px;
+      animation: moveStars 90s linear infinite;
+      opacity: 0.55;
+      pointer-events: none;
+      z-index: 1;
     }
     @keyframes moveStars {
-      from { transform: translate(0, 0); }
-      to { transform: translate(-300px, -300px); }
+      from { transform: translate3d(0, 0, 0); }
+      to { transform: translate3d(-240px, -240px, 0); }
     }
 
     .shooting-star {
-      position: absolute;
-      top: 300px;
-      left: 50%;
-      width: 150px;
+      position: fixed;
+      top: 16%;
+      left: 72%;
+      width: 140px;
       height: 2px;
-      background: linear-gradient(90deg, white, rgba(255,255,255,0));
-      animation: shoot 4s ease-in-out infinite;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ffffff, rgba(95, 189, 255, 0.65), transparent);
+      box-shadow: 0 0 10px rgba(95, 189, 255, 0.7);
+      animation: shoot 5.5s ease-in-out infinite;
       opacity: 0;
+      pointer-events: none;
       z-index: 2;
     }
     @keyframes shoot {
-      0% { transform: translateX(0) translateY(0) rotate(45deg); opacity: 0; }
-      10% { opacity: 1; }
-      30% { transform: translateX(-400px) translateY(400px) rotate(45deg); opacity: 0; }
+      0% { transform: translate3d(0, 0, 0) rotate(138deg); opacity: 0; }
+      8% { opacity: 1; }
+      30% { transform: translate3d(-340px, 310px, 0) rotate(138deg); opacity: 0; }
       100% { opacity: 0; }
     }
 
     .container {
       position: relative;
+      z-index: 5;
       min-height: 100vh;
+      min-height: 100dvh;
       max-width: 100% !important;
-      overflow: hidden;
       display: grid;
       place-items: center;
-	  Padding:40px 10px;
-    }
-    .container::before {
-      content: "";
-      position: absolute;
-      width: 300px;
-      height: 270px;
-      border-radius: 50%;
-      background: #7B66FF;
-      animation: move-up6 6s ease-in-out infinite alternate;
-      z-index: 1;
-    }
-    .container::after {
-      content: "";
-      position: absolute;
-      width: 200px;
-      height: 250px;
-      border-radius: 50%;
-      background: #5FBDFF;
-      animation: move-up6 6s ease-in-out infinite alternate;
-      z-index: 1;
-    }
-    @keyframes move-up6 {
-      0%   { transform: translateY(0); }
-      50%  { transform: translateY(-40px); }
-      100% { transform: translateY(40px); }
+      padding: 28px 16px;
     }
 
+    /* Glass Login Box with Strictly Contained Smaller Blur Orbs Inside */
     .login {
       position: relative;
-      width: 550px;
-      padding: 30px;
-      background-color: rgba(16, 18, 30, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.5);
-      border-radius: 15px;
+      width: min(92vw, 430px);
+      padding: 32px 26px 28px;
+      background: linear-gradient(155deg, rgba(16, 22, 42, 0.86), rgba(8, 11, 22, 0.92));
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(95, 189, 255, 0.34);
+      border-radius: 26px;
       z-index: 10;
-      box-shadow: 10px 10px 40px rgba(0, 0, 0, 0.2),
-      -10px -10px 40px rgba(0, 0, 0, 0.2);
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 32px rgba(95, 189, 255, 0.14);
+      animation: loginCardEnter 520ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+    }
+    .login::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -40%;
+      width: 55%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--moon-blue), var(--moon-pink), transparent);
+      animation: rimShimmer 3.8s ease-in-out infinite;
+      z-index: 3;
+      pointer-events: none;
+    }
+    @keyframes loginCardEnter {
+      0% { opacity: 0; transform: translateY(18px) scale(0.96); }
+      100% { opacity: 1; transform: none; }
+    }
+    @keyframes rimShimmer {
+      0% { left: -55%; opacity: 0.4; }
+      50% { opacity: 1; }
+      100% { left: 110%; opacity: 0.4; }
+    }
+
+    /* Strictly smaller blur orbs tucked cleanly inside the Login card footprint */
+    .login-orbs {
+      position: absolute;
+      inset: 14px;
+      border-radius: 20px;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .login-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(34px);
+      opacity: 0.62;
+      will-change: transform;
+    }
+    .login-orb.orb-violet {
+      width: 132px;
+      height: 132px;
+      top: 6%;
+      left: 6%;
+      background: radial-gradient(circle, #8a75ff 0%, rgba(123, 102, 255, 0.18) 72%, transparent 100%);
+      animation: orbOrbit1 7.5s ease-in-out infinite alternate;
+    }
+    .login-orb.orb-cyan {
+      width: 122px;
+      height: 122px;
+      bottom: 8%;
+      right: 8%;
+      background: radial-gradient(circle, #5FBDFF 0%, rgba(95, 189, 255, 0.18) 72%, transparent 100%);
+      animation: orbOrbit2 8.5s ease-in-out infinite alternate;
+    }
+    .login-orb.orb-pink {
+      width: 105px;
+      height: 105px;
+      top: 42%;
+      left: 36%;
+      background: radial-gradient(circle, rgba(255, 46, 147, 0.72) 0%, rgba(255, 46, 147, 0.12) 72%, transparent 100%);
+      animation: orbOrbit3 9.5s ease-in-out infinite alternate;
+    }
+    @keyframes orbOrbit1 {
+      0% { transform: translate3d(0, 0, 0) scale(0.92); }
+      50% { transform: translate3d(28px, 18px, 0) scale(1.06); }
+      100% { transform: translate3d(12px, 34px, 0) scale(0.95); }
+    }
+    @keyframes orbOrbit2 {
+      0% { transform: translate3d(0, 0, 0) scale(0.95); }
+      50% { transform: translate3d(-26px, -16px, 0) scale(1.08); }
+      100% { transform: translate3d(-10px, -30px, 0) scale(0.92); }
+    }
+    @keyframes orbOrbit3 {
+      0% { transform: translate3d(-14px, 10px, 0) scale(0.88); }
+      100% { transform: translate3d(18px, -14px, 0) scale(1.04); }
+    }
+
+    .login-inner {
+      position: relative;
+      z-index: 2;
+    }
+    .moon-brand-badge {
+      width: 54px;
+      height: 54px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(145deg, rgba(95, 189, 255, 0.2), rgba(123, 102, 255, 0.22));
+      border: 1px solid rgba(95, 189, 255, 0.5);
+      box-shadow: 0 0 22px rgba(95, 189, 255, 0.28);
+      color: var(--moon-blue);
+      font-size: 20px;
+      font-weight: 800;
+      animation: badgeFloat 4s ease-in-out infinite;
+    }
+    @keyframes badgeFloat {
+      0%, 100% { transform: translateY(0); box-shadow: 0 0 20px rgba(95, 189, 255, 0.26); }
+      50% { transform: translateY(-4px); box-shadow: 0 0 30px rgba(123, 102, 255, 0.45); }
     }
 
     .login h1 {
-      font-size: 1.8rem;
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: 0.4px;
       color: #fff;
-      margin-bottom: 40px;
+      margin-bottom: 6px;
       text-align: center;
+    }
+    .login-subtitle {
+      font-size: 12.5px;
+      color: #9bb1c9;
+      text-align: center;
+      margin-bottom: 24px;
     }
 
     .input-box {
       width: 100%;
       position: relative;
-      margin-bottom: 5px;
+      margin-bottom: 14px;
       display: flex;
       flex-direction: column;
     }
     .input-box input, .input-box select, .form-control {
       width: 100%;
-      border: none;
-      padding: 1rem 2.7rem 1rem 1rem;
-      border-radius: 10px;
+      padding: 0.92rem 2.75rem 0.92rem 1rem;
+      border-radius: 14px;
       color: #fff;
-      background-color: rgba(255, 255, 255, 0.2);
-      border: 1px solid rgba(255, 255, 255, 0.4);
+      background-color: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      outline: none;
+      transition: border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
     }
-    /* Modal inputs ke liye thoda adjust karen */
+    .input-box input::placeholder {
+      color: rgba(215, 228, 244, 0.58);
+    }
+    .input-box input:focus, .modal-body .form-control:focus {
+      background-color: rgba(255, 255, 255, 0.13);
+      border-color: var(--moon-blue);
+      box-shadow: 0 0 0 3px rgba(95, 189, 255, 0.2);
+      color: #fff;
+    }
     .modal-body .form-control {
-        padding: 0.75rem 1rem; /* Modal inputs ka padding adjust kiya */
+        padding: 0.78rem 1rem;
         color: #fff;
-        background-color: rgba(255, 255, 255, 0.2);
-        border: 1px solid rgba(255, 255, 255, 0.4);
-		
+        background-color: rgba(255, 255, 255, 0.09);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        border-radius: 12px;
     }
     .modal-body .form-control::placeholder {
-        color: rgba(255, 255, 255, 0.7);
+        color: rgba(255, 255, 255, 0.65);
     }
     .modal-body select.form-control {
         color: #fff;
@@ -164,176 +271,227 @@
         background: #fff;
     }
     
-    /* Radio button styles for better visibility */
     .radio-group label {
         display: block;
         padding: 8px 10px;
         margin-bottom: 5px;
-        background-color: rgba(255, 255, 255, 0.1);
+        background-color: rgba(255, 255, 255, 0.08);
         border: 1px solid rgba(255, 255, 255, 0.2);
-        border-radius: 8px;
+        border-radius: 10px;
         cursor: pointer;
         transition: background-color 0.2s;
     }
     .radio-group label:hover {
-        background-color: rgba(255, 255, 255, 0.2);
+        background-color: rgba(255, 255, 255, 0.18);
     }
     .radio-group input[type="radio"]:checked + span {
         font-weight: bold;
         color: #5FBDFF;
     }
 
-
     .input-box i {
       position: absolute;
       top: 50%;
       right: 15px;
       transform: translateY(-50%);
-      color: #fff;
-      font-size: 1.2rem;
+      color: rgba(255, 255, 255, 0.68);
+      font-size: 1.05rem;
+      pointer-events: none;
+      transition: color 0.22s ease, transform 0.22s ease;
+    }
+    .input-box:focus-within i {
+      color: var(--moon-blue);
+      transform: translateY(-50%) scale(1.08);
+    }
+
+    .remember-row {
+      margin: 2px 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      color: #c5d4e6;
+    }
+    .remember-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--moon-blue);
+      cursor: pointer;
+    }
+    .remember-row label {
+      margin: 0;
+      cursor: pointer;
     }
 
     .input-error {
       font-size: 13px;
-      color: #ff4c4c;
+      color: #ff6b7a;
       margin-top: 3px;
-      margin-bottom: 10px; /* Error messages ke beech space badhaya */
+      margin-bottom: 10px;
       display: none;
     }
 
     .login-button {
-      width:100%;
-      margin-bottom:20px;
+      width: 100%;
+      margin-bottom: 18px;
       display: inline-block;
-      padding: 12px;
-      background-color: rgba(255, 255, 255, 0.2);
-      border: 1px solid rgba(255, 255, 255, 0.4);
-      color: white;
+      padding: 13px 16px;
+      background: linear-gradient(120deg, #5FBDFF, #7B66FF, #ff2e93);
+      background-size: 180% 180%;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.5px;
       text-decoration: none;
-      border-radius: 8px;
-      text-align:center;
-      transition: 0.3s;
+      border-radius: 14px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(95, 189, 255, 0.28);
+      transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), box-shadow 0.22s ease, background-position 0.35s ease;
     }
-    .login-button:hover{background:#111;}
+    .login-button:hover {
+      background-position: 100% 50%;
+      box-shadow: 0 12px 32px rgba(123, 102, 255, 0.44);
+      color: #fff;
+    }
+    .login-button:active {
+      transform: scale(0.96);
+    }
 
     .error-msg {
-      color: #ff4c4c;
-      font-size: 14px;
+      color: #ff6b7a;
+      font-size: 13.5px;
       text-align: center;
-      margin-bottom: 15px;
-      display: none; /* Default hide, JS will show it */
+      margin-bottom: 14px;
+      display: none;
     }
 
     .links {
-      display:flex;
+      display: flex;
       justify-content: space-between;
-      gap:15px;
+      align-items: center;
+      gap: 12px;
+      padding-top: 4px;
     }
-    .links a{color:#fff;font-size:0.8rem;}
-    a:hover{color:red;}
+    .links a {
+      color: #a9dfff;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: color 0.2s ease, transform 0.18s ease;
+    }
+    .links a:hover, .links a:active {
+      color: #fff;
+      text-decoration: underline;
+    }
 
-	/* -------------------- THE FIX -------------------- */
+    /* Signup Glass Modals with Strictly Contained Inner Blur Glows */
+    .moon-auth-modal .modal-content {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(155deg, rgba(16, 22, 42, 0.94), rgba(7, 10, 20, 0.96)) !important;
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      color: #fff;
+      border-radius: 24px !important;
+      border: 1px solid rgba(95, 189, 255, 0.36) !important;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85), 0 0 28px rgba(123, 102, 255, 0.2);
+    }
+    .moon-auth-modal .modal-content::before,
+    .moon-auth-modal .modal-content::after {
+      content: "";
+      position: absolute;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      filter: blur(36px);
+      opacity: 0.5;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .moon-auth-modal .modal-content::before {
+      top: 12px;
+      left: 16px;
+      background: #7B66FF;
+      animation: orbOrbit1 8s ease-in-out infinite alternate;
+    }
+    .moon-auth-modal .modal-content::after {
+      bottom: 12px;
+      right: 16px;
+      background: #5FBDFF;
+      animation: orbOrbit2 9s ease-in-out infinite alternate;
+    }
+    .moon-auth-modal .modal-header,
+    .moon-auth-modal .modal-body,
+    .moon-auth-modal .modal-footer {
+      position: relative;
+      z-index: 2;
+    }
+    .signup-step {
+      animation: stepFadeSlide 260ms cubic-bezier(0.22, 1.1, 0.36, 1) both;
+    }
+    @keyframes stepFadeSlide {
+      0% { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: none; }
+    }
 
-	.custom-now-btn {
-	  background-color: rgba(255, 255, 255, 0.1);
-	  border: 1px solid rgba(255, 255, 255, 0.5);
-	  border: none;
-	  padding: 10px 20px;
-	  font-size: 20px;
-	  border-radius: 20px;
-	  transition: 0.3s; /* Transition yahan rehne dein */
-	  margin: 35px;
-	}
-
-	.custom-now-btn:hover {	  
-	  /* ✅ Naya Solution: Transform Scale ka upyog karein */
-	  transform: scale(1.5); /* Button 10% bada ho jaayega, lekin smoothly */
-	  padding: 10px 20px; /* Padding ko original rakhein */
-	  background-color: #354242; 
-	}
+    .custom-now-btn {
+      background: linear-gradient(120deg, #5FBDFF, #7B66FF);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #050a18;
+      font-weight: 800;
+      padding: 11px 24px;
+      font-size: 15px;
+      border-radius: 999px;
+      transition: transform 0.18s cubic-bezier(0.22, 1.3, 0.36, 1), box-shadow 0.22s ease;
+      margin: 10px 8px;
+      cursor: pointer;
+    }
+    .custom-now-btn.secondary-choice {
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2ecf8;
+      font-weight: 600;
+    }
+    .custom-now-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 8px 22px rgba(95, 189, 255, 0.35);
+    }
+    .custom-now-btn:active {
+      transform: scale(0.95);
+    }
     .close {
       position: relative;
       font-size: 28px;
       color: #fff !important;
       border: none;
       background: transparent;
-      transition: transform 0.3s ease;
+      transition: transform 0.25s ease;
     }
     .close:hover {
-      transform: scale(1.2);
-    }
-    .close:hover::before {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      background: rgba(255, 0, 0, 0.8);
-      transform: translate(-50%, -50%);
-      z-index: -1;
+      transform: scale(1.14);
     }
     .close:focus {
       outline: none !important;
       box-shadow: none !important;
     }
 
-    /* ----------------- Responsive Design Fix ----------------- */
     @media (max-width: 768px) {
-      body {
-        overflow-y: auto;
-        padding: 10px;
-      }
-
       .login {
-        width: 90%;
-        padding: 20px;
-        border-radius: 10px;
+        width: min(92vw, 400px);
+        padding: 26px 20px 24px;
+        border-radius: 22px;
       }
-
-      .login h1 {
-        font-size: 1.4rem;
-      }
-
-      .input-box input, .input-box select {
-        font-size: 1rem;
-        padding: 0.8rem 1rem;
-      }
-
-      .login-button {
-        padding: 10px;
-        font-size: 1rem;
-      }
-
-      .custom-now-btn {
-        font-size: 16px;
-        padding: 10px 15px;
-        margin: 15px;
-      }
-
-      .modal-content {
-        width: 95%;
-        margin: auto;
-      }
-    }
-
-    @media (min-width: 769px) and (max-width: 1200px) {
-      .login {
-        width: 70%;
-        padding: 25px;
-      }
-    }
-
-    @media (min-width: 1201px) {
-      .login {
-        width: 550px;
-      }
+      .login-orb.orb-violet { width: 108px; height: 108px; }
+      .login-orb.orb-cyan { width: 102px; height: 102px; }
+      .login-orb.orb-pink { width: 88px; height: 88px; }
+      .login h1 { font-size: 1.4rem; }
+      .modal-content { width: 95%; margin: auto; }
     }
 
     /* 🟢 Step 7 DP Styles - MODIFIED */
 	#dpContainer {
-		margin-left:130px;
+		margin: 10px auto 0;
 		width: 60px;          /* थोड़ा सा साइज एडजस्ट किया */
 		height: 90px;         /* कैप्सूल शेप के लिए */
 		border-radius: 40px;  /* परफेक्ट कैप्सूल कर्व */
@@ -399,49 +557,58 @@
 
   <div class="container">
     <div class="login">
-      <h1>Login Form</h1>
-      <form id="loginForm">
-        <div class="input-box">
-          <input type="text" id="username" placeholder="Username" required>
-          <i class="fa fa-user"></i>
-        </div>
-        <div class="input-box">
-          <input type="password" id="password" placeholder="Password" required>
-          <i class="fa fa-lock"></i>
-        </div>
-        <div style="margin-bottom:15px; display:flex; align-items:center; gap:8px;">
-          <input type="checkbox" id="rememberMe">
-          <label for="rememberMe">Remember me</label>
-        </div>
-        <p id="error" class="error-msg">Invalid username or password</p>
-        <button type="submit" class="login-button">Login</button>
-        <div class="links">
-          <a href="{% url 'reset_password' %}">Forgot password</a>
-          <a href="#" data-toggle="modal" data-target="#signupModal">Don't have an account?</a>
-        </div>
-      </form>
+      <div class="login-orbs" aria-hidden="true">
+        <span class="login-orb orb-violet"></span>
+        <span class="login-orb orb-cyan"></span>
+        <span class="login-orb orb-pink"></span>
+      </div>
+      <div class="login-inner">
+        <div class="moon-brand-badge" aria-hidden="true">Ⲙ∞</div>
+        <h1>Login Form</h1>
+        <p class="login-subtitle">Enter your MoonWay orbit</p>
+        <form id="loginForm">
+          <div class="input-box">
+            <input type="text" id="username" placeholder="Username" required>
+            <i class="fa fa-user"></i>
+          </div>
+          <div class="input-box">
+            <input type="password" id="password" placeholder="Password" required>
+            <i class="fa fa-lock"></i>
+          </div>
+          <div class="remember-row">
+            <input type="checkbox" id="rememberMe">
+            <label for="rememberMe">Remember me</label>
+          </div>
+          <p id="error" class="error-msg">Invalid username or password</p>
+          <button type="submit" class="login-button">Login</button>
+          <div class="links">
+            <a href="{% url 'reset_password' %}">Forgot password</a>
+            <a href="#" data-toggle="modal" data-target="#signupModal">Don't have an account?</a>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 
-  <div class="modal fade" id="signupModal" tabindex="-1">
+  <div class="modal fade moon-auth-modal" id="signupModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content" style="background: rgba(0,0,0,0.9); color: #fff; border-radius: 15px; border: 1px solid rgba(255,255,255,0.3);">
+      <div class="modal-content">
         <div class="modal-header border-0">
           <h5 class="modal-title">Sign Up</h5>
           <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
         </div>
         <div class="modal-body text-center">
-          <p>Would you like to sign up?</p>
+          <p style="color:#bfd2e6; margin-bottom:14px;">Would you like to create your MoonWay account?</p>
           <button class="custom-now-btn" data-toggle="modal" data-target="#multiSignupModal" data-dismiss="modal">Now</button>
-          <button class="custom-now-btn" data-dismiss="modal">Perhaps Someday</button>
+          <button class="custom-now-btn secondary-choice" data-dismiss="modal">Perhaps Someday</button>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="modal fade" id="multiSignupModal" tabindex="-1">
+  <div class="modal fade moon-auth-modal" id="multiSignupModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered"> 
-      <div class="modal-content" style="background: rgba(0,0,0,0.9); color: #fff; border-radius: 15px; border: 1px solid rgba(255,255,255,0.3);">
+      <div class="modal-content">
         <div class="modal-header border-0">
           <h5 class="modal-title">Sign Up (Step by Step)</h5>
           <button type="button" class="close text-white" data-dismiss="modal">&times;</button>

@@ -5814,6 +5814,14 @@ class TalkRoomAndPersonalChatTests(SimpleTestCase):
         ):
             self.assertIn(marker, show_post_html)
 
+    def test_tm_enters_keeps_contained_blur_orbs_smaller_than_login_box(self):
+        import pathlib
+        enters_html = (pathlib.Path(settings.BASE_DIR) / 'templates' / 'core' / 'TM enters.html').read_text(encoding='utf-8')
+        for marker in ('login-orbs', 'orb-violet', 'orb-cyan', 'orb-pink', 'moon-auth-modal', 'loginCardEnter'):
+            self.assertIn(marker, enters_html)
+        self.assertNotIn('.container::before', enters_html)
+        self.assertNotIn('.container::after', enters_html)
+
 
 
 
