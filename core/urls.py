@@ -138,6 +138,7 @@ urlpatterns = [
     path('about/', views.about_view, name='about'),
     path('send_profile_to/', views.send_profile_page, name='send_profile_page'),
     path('api/send_link/', views.api_send_profile_link, name='api_send_link'),
+    path('api/share_moon_mates/', views.share_moon_mates_api, name='share_moon_mates_api'),
     path('handle_account/', views.handle_account_view, name='handle_account'),
     path('sync_saved_accounts/', views.sync_saved_accounts_view, name='sync_saved_accounts'),
     path('switch_account/', views.switch_account_view, name='switch_account'),

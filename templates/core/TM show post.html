@@ -154,16 +154,37 @@
         .star-details-given { color: #ffd700; letter-spacing: 2px; }
 
         /* Bottom Sheets */
-        .sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; z-index: 9999; backdrop-filter: blur(5px); }
         .comment-sheet { 
             position: fixed; bottom: -100%; left: 0; width: 100%; height: 60vh; 
             background: rgba(10, 10, 10, 0.98); border-top: 2px solid var(--moon-blue);
-            border-radius: 30px 30px 0 0; z-index: 10000;
-            transition: bottom 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            border-radius: 30px 30px 0 0; z-index: 12000;
+            transition: bottom 0.24s cubic-bezier(0.16, 1, 0.3, 1);
             padding: 20px; backdrop-filter: blur(15px);
             display: flex; flex-direction: column;
         }
         .comment-sheet.active { bottom: 0; }
+        .sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; z-index: 11999; backdrop-filter: blur(5px); }
+        .moon-share-search {
+            width: 100%; padding: 10px 14px; border-radius: 14px;
+            background: #12131c; border: 1px solid rgba(95, 189, 255, 0.25);
+            color: #fff; font-size: 13px; outline: none; margin: 6px 0 8px; flex-shrink: 0;
+        }
+        .moon-share-search:focus { border-color: var(--moon-blue); }
+        .moon-share-status { min-height: 18px; font-size: 12px; color: #7dd3fc; margin-bottom: 8px; flex-shrink: 0; }
+        .moon-share-status.error { color: #fda4af; }
+        #moon-showpost-toast {
+            position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(14px);
+            background: rgba(14, 18, 32, 0.96); color: #f8fafc;
+            border: 1px solid rgba(95, 189, 255, 0.45); border-radius: 999px;
+            padding: 8px 16px; font-size: 12.5px; font-weight: 600;
+            opacity: 0; pointer-events: none; z-index: 25000;
+            transition: opacity 0.18s ease, transform 0.18s ease;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55); white-space: nowrap;
+        }
+        #moon-showpost-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #moon-showpost-toast.error { border-color: rgba(255, 76, 76, 0.65); color: #fecaca; }
+        @keyframes starPopAnim { 0% { transform: scale(1); } 45% { transform: scale(1.16); } 100% { transform: scale(1); } }
+        .star-pop { animation: starPopAnim 0.26s ease; }
         .sheet-handle { width: 45px; height: 5px; background: rgba(255,255,255,0.2); border-radius: 10px; margin: 0 auto 15px; flex-shrink: 0; }
         
         .sheet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #222; flex-shrink: 0; }
@@ -183,7 +204,7 @@
             box-shadow: 0 4px 10px rgba(95, 189, 255, 0.2); transition: all 0.2s;
         }
         .vip-send-btn:active { transform: scale(0.95); }
-        .vip-send-btn.sent { background: #222; color: #555; box-shadow: none; cursor: default; }
+        .vip-send-btn.sent { background: rgba(46, 204, 113, 0.18); color: #86efac; border: 1px solid rgba(46, 204, 113, 0.55); box-shadow: none; cursor: default; }
 
         /* Full-Screen Heart Celebration Stage (Profile Posts Only) */
         #moonFullScreenHeartStage {
@@ -344,30 +365,44 @@
                 </div>
 
                 <i class="fa-regular fa-comment" style="font-size: 24px;" onclick="openSheet('comment-{{ post.id }}')"></i>
-                <span class="count-text" id="comment-count-display-{{ post.id }}">{{ post.comments.count }}</span>
+                <span class="count-text" id="comment-count-display-{{ post.id }}">{% if post.has_preloaded_meta %}{{ post.preloaded_comment_count }}{% else %}{{ post.comments.count }}{% endif %}</span>
 
                 <!-- 🟢 Updated Paper Plane Icon to trigger Native Share or Custom Sheet -->
                 {% if post.can_share %}
                 <i class="fa-regular fa-paper-plane" style="font-size: 24px;" role="button" aria-label="Share within Moon Orbit" onclick="openSheet('share-{{ post.id }}')"></i>
-                <span class="count-text" id="share-count-{{ post.id }}">{{ post.shares.count|default:"0" }}</span>
+                <span class="count-text" id="share-count-{{ post.id }}">{% if post.has_preloaded_meta %}{{ post.preloaded_share_count }}{% else %}{{ post.shares.count|default:"0" }}{% endif %}</span>
                 {% endif %}
             </div>
 
             <div class="post-caption-area">
                 <p>
-                    <b onclick="location.href='/tm_profile/{{ target_user.user_id }}/'" style="cursor:pointer; color:var(--moon-blue);">@{{ target_user.user_id }}</b> 
+                    <b onclick="location.href='/tm_profile/{{ target_user.user_id|escapejs }}/'" style="cursor:pointer; color:var(--moon-blue);">@{{ target_user.user_id }}</b> 
                     {{ post.post_caption|default:"" }}
                 </p>
                 
                 <div id="preview-list-{{ post.id }}" style="margin-top: 8px;">
-                    {% for comment in post.comments.all|slice:":2" %}
-                        <p style="font-size: 12px; margin: 4px 0; color: #bbb;">
-                            <b style="color:var(--moon-blue); font-size: 12px;">@{{ comment.author.user_id }}</b> {{ comment.text }}
-                        </p>
-                    {% endfor %}
+                    {% if post.has_preloaded_meta %}
+                        {% for comment in post.preloaded_comment_preview_two %}
+                            <p style="font-size: 12px; margin: 4px 0; color: #bbb;">
+                                <b style="color:var(--moon-blue); font-size: 12px;">@{{ comment.author.user_id }}</b> {{ comment.text }}
+                            </p>
+                        {% endfor %}
+                    {% else %}
+                        {% for comment in post.comments.all|slice:":2" %}
+                            <p style="font-size: 12px; margin: 4px 0; color: #bbb;">
+                                <b style="color:var(--moon-blue); font-size: 12px;">@{{ comment.author.user_id }}</b> {{ comment.text }}
+                            </p>
+                        {% endfor %}
+                    {% endif %}
                 </div>
                 
-                {% if post.comments.count > 0 %}
+                {% if post.has_preloaded_meta %}
+                    {% if post.preloaded_comment_count > 0 %}
+                    <span class="view-comments-btn" id="view-all-btn-text-{{ post.id }}" onclick="openSheet('comment-{{ post.id }}')">
+                        View all {{ post.preloaded_comment_count }} comments...
+                    </span>
+                    {% endif %}
+                {% elif post.comments.count > 0 %}
                 <span class="view-comments-btn" id="view-all-btn-text-{{ post.id }}" onclick="openSheet('comment-{{ post.id }}')">
                     View all {{ post.comments.count }} comments...
                 </span>
@@ -406,55 +441,29 @@
             </div>
             
             <div style="flex: 1; overflow-y: auto; padding-right: 5px; margin-bottom: 10px;" id="list-{{ post.id }}">
-                {% for comment in post.comments.all %}
-                <p style="margin-bottom: 12px; font-size: 13px; line-height: 1.4; border-bottom: 1px solid #111; padding-bottom: 8px;">
-                    <b style="color:var(--moon-blue); font-size: 13px;">@{{ comment.user.user_id }}:</b> {{ comment.text }}
-                </p>
-                {% empty %}
-                <p id="empty-comment-{{ post.id }}" style="text-align: center; color: #444; font-size: 13px; margin-top: 30px;">No cosmic comments shared here yet.</p>
-                {% endfor %}
+                {% if post.has_preloaded_meta %}
+                    {% for comment in post.preloaded_comments %}
+                    <p style="margin-bottom: 12px; font-size: 13px; line-height: 1.4; border-bottom: 1px solid #111; padding-bottom: 8px;">
+                        <b style="color:var(--moon-blue); font-size: 13px;">@{{ comment.author.user_id }}:</b> {{ comment.text }}
+                    </p>
+                    {% empty %}
+                    <p id="empty-comment-{{ post.id }}" style="text-align: center; color: #444; font-size: 13px; margin-top: 30px;">No cosmic comments shared here yet.</p>
+                    {% endfor %}
+                {% else %}
+                    {% for comment in post.comments.all %}
+                    <p style="margin-bottom: 12px; font-size: 13px; line-height: 1.4; border-bottom: 1px solid #111; padding-bottom: 8px;">
+                        <b style="color:var(--moon-blue); font-size: 13px;">@{{ comment.author.user_id }}:</b> {{ comment.text }}
+                    </p>
+                    {% empty %}
+                    <p id="empty-comment-{{ post.id }}" style="text-align: center; color: #444; font-size: 13px; margin-top: 30px;">No cosmic comments shared here yet.</p>
+                    {% endfor %}
+                {% endif %}
             </div>
             
             {% if post.can_comment %}<div class="comment-input-box">
-                <input type="text" id="input-{{ post.id }}" placeholder="Add a comment to orbit...">
+                <input type="text" id="input-{{ post.id }}" placeholder="Add a comment to orbit..." onkeydown="if(event.key==='Enter'){event.preventDefault();addComment('{{ post.id }}');}">
                 <button type="button" id="submit-btn-{{ post.id }}" onclick="addComment('{{ post.id }}')" style="background:var(--moon-blue); border:none; padding:12px 22px; border-radius:25px; font-weight:bold; color:black; font-size:12px; cursor:pointer;">Send</button>
             </div>{% endif %}
-        </div>
-
-        <!-- 🟢 DIRECT ALL-APP & ORBIT SHARE SHEET LAYER -->
-        <div class="sheet-overlay" id="overlay-share-{{ post.id }}" onclick="closeSheet('share-{{ post.id }}')"></div>
-        <div class="comment-sheet" id="sheet-share-{{ post.id }}" style="height: 65vh; background: rgba(8,8,8,0.98);">
-            <div class="sheet-handle" style="background: var(--moon-blue); opacity: 0.3;"></div>
-            <div class="sheet-header">
-                <h3>Share within Moon Orbit</h3>
-                <i class="fa-solid fa-circle-xmark" style="color: #555; font-size: 22px; cursor:pointer;" onclick="closeSheet('share-{{ post.id }}')"></i>
-            </div>
-            
-            <p style="color:#aaa; font-size:12px; margin:10px 0 16px;">
-                Send this post to a Moon Mate.
-            </p>
-
-            <div style="font-size: 12px; color: var(--moon-blue); font-weight: bold; margin: 10px 0; letter-spacing: 0.5px;">
-                Direct Moon Mates:
-            </div>
-            
-            <!-- In-App Friends List -->
-            <div style="flex: 1; overflow-y: auto; padding: 5px;">
-                {% for friend in my_friends %}
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
-                    <div style="display: flex; align-items: center; gap: 12px;">
-                        <img src="{% if friend.profile_picture %}{{ friend.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" style="width:42px; height:42px; border-radius:50%; border: 1px solid #222; object-fit: cover;">
-                        <div>
-                            <span style="font-size:14px; font-weight:bold; color:white;">@{{ friend.user_id }}</span><br>
-                            <span style="font-size:11px; color:#555;">Moon Mate</span>
-                        </div>
-                    </div>
-                    <button class="vip-send-btn" id="sbtn-{{ post.id }}-{{ friend.user_id }}" onclick="sendShare('{{ post.id }}', '{{ friend.user_id }}')">Send</button>
-                </div>
-                {% empty %}
-                <p style="text-align: center; color: #444; font-size: 13px; margin-top: 15px;">No direct friends connected yet.</p>
-                {% endfor %}
-            </div>
         </div>
         {% empty %}
         <div class="no-post">
@@ -462,6 +471,37 @@
             <p style="font-size: 12px; color: #555;">This user hasn't shared any movements yet.</p>
         </div>
         {% endfor %}
+    </div>
+
+    <div id="moon-showpost-toast" role="status" aria-live="polite"></div>
+
+    <!-- Single Shared Moon Orbit Share Sheet -->
+    <div class="sheet-overlay" id="overlay-share-orbit" onclick="closeSheet('share-orbit')"></div>
+    <div class="comment-sheet" id="sheet-share-orbit" style="height: 66vh; background: rgba(8,8,12,0.98);" onclick="event.stopPropagation()">
+        <div class="sheet-handle" style="background: var(--moon-blue); opacity: 0.45;"></div>
+        <div class="sheet-header">
+            <h3>Share within Moon Orbit</h3>
+            <i class="fa-solid fa-circle-xmark" style="color: #555; font-size: 22px; cursor:pointer;" onclick="closeSheet('share-orbit')"></i>
+        </div>
+        <p style="color:#aaa; font-size:12px; margin:0 0 8px;">Send this post to a Moon Mate.</p>
+        <input type="search" id="post-share-search" class="moon-share-search" placeholder="Search Moon Mate (@id or name)..." oninput="filterPostShareMates()">
+        <div id="post-share-status" class="moon-share-status" aria-live="polite"></div>
+        <div id="post-share-mates-list" style="flex: 1; overflow-y: auto; padding: 5px;">
+            {% for friend in my_friends %}
+            <div class="post-share-row" data-search="{{ friend.user_id|lower }} {{ friend.first_name|default:''|lower }} {{ friend.last_name|default:''|lower }}" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                    <img src="{% if friend.profile_picture %}{{ friend.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" loading="lazy" onerror="this.src='{% static 'TMimage1/dd.png' %}'" style="width:42px; height:42px; border-radius:50%; border: 1px solid #222; object-fit: cover;">
+                    <div style="min-width: 0;">
+                        <span style="font-size:14px; font-weight:bold; color:white; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@{{ friend.user_id }}</span>
+                        <span style="font-size:11px; color:#64748b;">{{ friend.mate_relation|default:"Moon Mate" }}</span>
+                    </div>
+                </div>
+                <button type="button" class="vip-send-btn" data-friend-id="{{ friend.user_id }}" onclick="sendShare(this, '{{ friend.user_id|escapejs }}')">Send</button>
+            </div>
+            {% empty %}
+            <p id="post-share-empty" style="text-align: center; color: #666; font-size: 13px; margin-top: 15px;">Loading Moon Mates...</p>
+            {% endfor %}
+        </div>
     </div>
 
 <script src="{% static 'js/moon_gallery.js' %}"></script>
@@ -705,6 +745,21 @@
             return stage;
         }
 
+        function getPostCsrfToken() {
+            const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+            return (m ? decodeURIComponent(m[1]) : '') || '{{ csrf_token }}';
+        }
+
+        function showPostToast(message, isError = false) {
+            const toast = document.getElementById('moon-showpost-toast');
+            if (!toast || !message) return;
+            toast.textContent = message;
+            toast.classList.toggle('error', !!isError);
+            toast.classList.add('show');
+            window.clearTimeout(toast._hideTimer);
+            toast._hideTimer = window.setTimeout(() => toast.classList.remove('show'), 2100);
+        }
+
         function toggleLike(postId) {
             const btn = document.getElementById('btn-' + postId);
             const countSpan = document.getElementById('count-' + postId);
@@ -716,13 +771,17 @@
 
             const wasLiked = btn.classList.contains('liked');
             const predictedLiked = !wasLiked;
+            const origCountText = countSpan ? countSpan.innerText : '';
+            const origCount = parseInt(origCountText, 10) || 0;
             const playedRain = predictedLiked;
+            if (countSpan) countSpan.innerText = Math.max(0, origCount + (predictedLiked ? 1 : -1));
             playHeartButtonFeedback(btn, mediaArea, likeContainer, predictedLiked);
             if (predictedLiked) createBalloonRain(mediaArea, btn);
 
             fetch('/toggle_like/', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getPostCsrfToken() },
                 body: JSON.stringify({ 'post_id': postId })
             })
             .then(async res => {
@@ -747,8 +806,9 @@
             })
             .catch(err => {
                 btn.classList.toggle('liked', wasLiked);
+                if (countSpan) countSpan.innerText = origCountText;
                 console.error('Like Error:', err);
-                alert(err.message || 'Could not update like. Please try again.');
+                showPostToast(err.message || 'Could not update like.', true);
             })
             .finally(() => {
                 if (likeContainer) delete likeContainer.dataset.pending;
@@ -847,20 +907,145 @@
             }, { once: true });
         }
 
+        let currentSharePostId = null;
+        const postSharedByPost = {};
+        let postMatesFetchTimer = null;
+
+        function renderPostShareRows(mates) {
+            const list = document.getElementById('post-share-mates-list');
+            if (!list || !Array.isArray(mates)) return;
+            const emptyEl = document.getElementById('post-share-empty');
+            if (emptyEl && mates.length) emptyEl.remove();
+
+            const existingIds = new Set(
+                Array.from(list.querySelectorAll('.vip-send-btn')).map(b => b.getAttribute('data-friend-id'))
+            );
+            const frag = document.createDocumentFragment();
+            mates.forEach(mate => {
+                if (!mate || !mate.user_id || existingIds.has(mate.user_id)) return;
+                existingIds.add(mate.user_id);
+
+                const row = document.createElement('div');
+                row.className = 'post-share-row';
+                row.setAttribute('data-search', `${mate.user_id} ${mate.full_name || ''}`.toLowerCase());
+                row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;';
+
+                const left = document.createElement('div');
+                left.style.cssText = 'display: flex; align-items: center; gap: 12px; min-width: 0;';
+                const img = document.createElement('img');
+                img.src = mate.profile_picture || '/static/TMimage1/dd.png';
+                img.loading = 'lazy';
+                img.onerror = function () { this.src = '/static/TMimage1/dd.png'; };
+                img.style.cssText = 'width:42px; height:42px; border-radius:50%; border: 1px solid #222; object-fit: cover;';
+
+                const info = document.createElement('div');
+                info.style.minWidth = '0';
+                const u = document.createElement('span');
+                u.style.cssText = 'font-size:14px; font-weight:bold; color:white; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+                u.textContent = '@' + mate.user_id;
+                const rel = document.createElement('span');
+                rel.style.cssText = 'font-size:11px; color:#64748b;';
+                rel.textContent = mate.relation || 'Moon Mate';
+                info.append(u, rel);
+                left.append(img, info);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'vip-send-btn';
+                btn.setAttribute('data-friend-id', mate.user_id);
+                btn.textContent = 'Send';
+                btn.onclick = function () { sendShare(btn, mate.user_id); };
+
+                row.append(left, btn);
+                frag.appendChild(row);
+            });
+            if (!list.querySelector('.post-share-row') && !frag.childNodes.length) {
+                list.innerHTML = '<p id="post-share-empty" style="text-align: center; color: #666; font-size: 13px; margin-top: 15px;">No Moon Mates available right now.</p>';
+            } else {
+                list.appendChild(frag);
+            }
+            syncPostShareButtons();
+        }
+
+        function fetchPostShareMates(query) {
+            const url = '/api/share_moon_mates/' + (query ? ('?q=' + encodeURIComponent(query)) : '');
+            fetch(url, { credentials: 'same-origin' })
+                .then(res => (res.ok ? res.json() : null))
+                .then(data => {
+                    if (data && data.status === 'success') {
+                        renderPostShareRows(data.mates);
+                        filterPostShareMates(true);
+                    }
+                })
+                .catch(() => {});
+        }
+
+        function syncPostShareButtons() {
+            const sentSet = postSharedByPost[currentSharePostId] || new Set();
+            document.querySelectorAll('#post-share-mates-list .vip-send-btn').forEach(btn => {
+                const uid = btn.getAttribute('data-friend-id');
+                const alreadySent = uid && sentSet.has(uid);
+                btn.classList.toggle('sent', !!alreadySent);
+                btn.disabled = !!alreadySent;
+                btn.innerHTML = alreadySent ? '<i class="fa-solid fa-check"></i> Sent' : 'Send';
+            });
+        }
+
+        function filterPostShareMates(skipRemote) {
+            const input = document.getElementById('post-share-search');
+            const q = (input ? input.value : '').trim().toLowerCase();
+            let visible = 0;
+            document.querySelectorAll('#post-share-mates-list .post-share-row').forEach(row => {
+                const txt = row.getAttribute('data-search') || '';
+                const match = !q || txt.includes(q);
+                row.style.display = match ? 'flex' : 'none';
+                if (match) visible += 1;
+            });
+            if (!skipRemote && q.length >= 1 && visible < 4) {
+                window.clearTimeout(postMatesFetchTimer);
+                postMatesFetchTimer = window.setTimeout(() => fetchPostShareMates(q), 140);
+            }
+        }
+
         function openSheet(id) {
+            document.querySelectorAll('.options-dropdown.show').forEach(d => d.classList.remove('show'));
+            if (String(id).startsWith('share-')) {
+                currentSharePostId = String(id).slice('share-'.length);
+                const searchInput = document.getElementById('post-share-search');
+                if (searchInput) searchInput.value = '';
+                const statusEl = document.getElementById('post-share-status');
+                if (statusEl) {
+                    statusEl.textContent = '';
+                    statusEl.classList.remove('error');
+                }
+                syncPostShareButtons();
+                filterPostShareMates(true);
+                const shareSheet = document.getElementById('sheet-share-orbit');
+                const shareOverlay = document.getElementById('overlay-share-orbit');
+                if (shareSheet && shareOverlay) {
+                    shareSheet.classList.add('active');
+                    shareOverlay.style.display = 'block';
+                    document.body.style.overflow = 'hidden';
+                }
+                if (document.querySelectorAll('#post-share-mates-list .post-share-row').length < 12) {
+                    fetchPostShareMates('');
+                }
+                return;
+            }
             const sheet = document.getElementById('sheet-' + id);
             const overlay = document.getElementById('overlay-' + id);
-            if(sheet && overlay) {
+            if (sheet && overlay) {
                 sheet.classList.add('active');
                 overlay.style.display = 'block';
                 document.body.style.overflow = 'hidden';
             }
         }
-        
+
         function closeSheet(id) {
+            if (String(id).startsWith('share-')) id = 'share-orbit';
             const sheet = document.getElementById('sheet-' + id);
             const overlay = document.getElementById('overlay-' + id);
-            if(sheet && overlay) {
+            if (sheet && overlay) {
                 sheet.classList.remove('active');
                 overlay.style.display = 'none';
                 document.body.style.overflow = '';
@@ -872,95 +1057,156 @@
             const list = document.getElementById('list-' + postId);
             const preview = document.getElementById('preview-list-' + postId);
             const emptyMsg = document.getElementById('empty-comment-' + postId);
-            const text = input.value.trim();
-            if(!text) return;
-
             const btn = document.getElementById('submit-btn-' + postId);
-            const originalText = btn ? btn.innerText : "Send";
-            if(btn) {
-                btn.innerText = "...";
-                btn.disabled = true;
+            const text = input ? input.value.trim() : '';
+            if (!text || (btn && btn.dataset.pending === '1')) return;
+            if (btn) btn.dataset.pending = '1';
+
+            const activeUid = "{{ me.user_id|default:'you'|escapejs }}";
+            const p = document.createElement('p');
+            p.style.cssText = 'margin-bottom: 12px; font-size: 13px; line-height: 1.4; border-bottom: 1px solid #111; padding-bottom: 8px; opacity: 0.72; transition: opacity 0.2s;';
+            const pb = document.createElement('b');
+            pb.style.cssText = 'color:var(--moon-blue); font-size:13px;';
+            pb.textContent = `@${activeUid}: `;
+            p.append(pb, document.createTextNode(text));
+
+            const pPre = document.createElement('p');
+            pPre.style.cssText = 'font-size: 12px; margin: 4px 0; color: #bbb; opacity: 0.72; transition: opacity 0.2s;';
+            const preB = document.createElement('b');
+            preB.style.cssText = 'color:var(--moon-blue); font-size:12px;';
+            preB.textContent = `@${activeUid} `;
+            pPre.append(preB, document.createTextNode(text));
+
+            const wasEmptyVisible = emptyMsg && emptyMsg.style.display !== 'none';
+            if (emptyMsg) emptyMsg.style.display = 'none';
+            if (list) {
+                list.prepend(p);
+                list.scrollTop = 0;
             }
+            let removedPreNode = null;
+            if (preview) {
+                preview.prepend(pPre);
+                if (preview.children.length > 2) {
+                    removedPreNode = preview.lastElementChild;
+                    preview.removeChild(removedPreNode);
+                }
+            }
+
+            const mainCounter = document.getElementById('comment-count-display-' + postId);
+            const btnTextCounter = document.getElementById('view-all-btn-text-' + postId);
+            const origCountText = mainCounter ? mainCounter.innerText : '0';
+            const origCount = parseInt(origCountText, 10) || 0;
+            if (mainCounter) {
+                mainCounter.innerText = origCount + 1;
+                if (btnTextCounter) btnTextCounter.innerText = `View all ${origCount + 1} comments...`;
+            }
+            input.value = '';
 
             fetch('/add_comment/', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getPostCsrfToken() },
                 body: JSON.stringify({ 'post_id': postId, 'text': text })
             })
-            .then(res => res.json())
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not add comment.');
+                }
+                return data;
+            })
             .then(data => {
-                if(btn) {
-                    btn.innerText = originalText;
-                    btn.disabled = false;
+                p.style.opacity = '1';
+                pPre.style.opacity = '1';
+                if (data.user_id) {
+                    pb.textContent = `@${data.user_id}: `;
+                    preB.textContent = `@${data.user_id} `;
                 }
-
-                if(data.status === 'success') {
-                    if(emptyMsg) emptyMsg.remove();
-
-                    const commentHtml = `<b style="color:var(--moon-blue); font-size:13px;">@${data.user_id}:</b> ${data.text}`;
-                    
-                    const p = document.createElement('p');
-                    p.style = "margin-bottom: 12px; font-size: 13px; line-height: 1.4; border-bottom: 1px solid #111; padding-bottom: 8px;";
-                    p.innerHTML = commentHtml;
-                    list.prepend(p); 
-
-                    const pPre = document.createElement('p');
-                    pPre.style = "font-size: 12px; margin: 4px 0; color: #bbb;";
-                    pPre.innerHTML = `<b style="color:var(--moon-blue); font-size: 12px;">@${data.user_id}</b> ${data.text}`;
-                    preview.prepend(pPre);
-                    
-                    if(preview.children.length > 2) {
-                        preview.removeChild(preview.lastChild);
-                    }
-
-                    const mainCounter = document.getElementById('comment-count-display-' + postId);
-                    const btnTextCounter = document.getElementById('view-all-btn-text-' + postId);
-                    
-                    if(mainCounter) {
-                        let cnt = parseInt(mainCounter.innerText) || 0;
-                        mainCounter.innerText = cnt + 1;
-                        if(btnTextCounter) btnTextCounter.innerText = `View all ${cnt + 1} comments...`;
-                    }
-
-                    input.value = '';
-                    list.scrollTop = 0; 
-                }
+                if (emptyMsg && !emptyMsg.style.display) emptyMsg.remove();
             })
             .catch(err => {
-                if(btn) {
-                    btn.innerText = originalText;
-                    btn.disabled = false;
+                p.remove();
+                pPre.remove();
+                if (removedPreNode && preview) preview.appendChild(removedPreNode);
+                if (emptyMsg && wasEmptyVisible) emptyMsg.style.display = '';
+                if (mainCounter) {
+                    mainCounter.innerText = origCountText;
+                    if (btnTextCounter) btnTextCounter.innerText = `View all ${origCount} comments...`;
                 }
+                input.value = text;
+                showPostToast(err.message || 'Could not post comment.', true);
                 console.error("Comment Error:", err);
+            })
+            .finally(() => {
+                if (btn) delete btn.dataset.pending;
             });
         }
 
-        function sendShare(postId, friendId) {
-            const sbtn = document.getElementById(`sbtn-${postId}-${friendId}`);
-            sbtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+        function sendShare(postIdOrBtn, friendId) {
+            let sbtn = null;
+            let postId = currentSharePostId;
+            if (postIdOrBtn && typeof postIdOrBtn === 'object' && postIdOrBtn.nodeType === 1) {
+                sbtn = postIdOrBtn;
+            } else {
+                postId = postIdOrBtn || currentSharePostId;
+                sbtn = Array.from(document.querySelectorAll('#post-share-mates-list .vip-send-btn'))
+                    .find(b => b.getAttribute('data-friend-id') === friendId)
+                    || document.getElementById(`sbtn-${postId}-${friendId}`);
+            }
+            if (!postId || !friendId || !sbtn || sbtn.dataset.pending === '1') return;
+            sbtn.dataset.pending = '1';
+
+            const statusEl = document.getElementById('post-share-status');
+            const shareCount = document.getElementById('share-count-' + postId);
+            const origCountText = shareCount ? shareCount.innerText : '0';
+            const origCount = parseInt(origCountText, 10) || 0;
+
+            if (!postSharedByPost[postId]) postSharedByPost[postId] = new Set();
+            postSharedByPost[postId].add(friendId);
+            sbtn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+            sbtn.classList.add('sent');
             sbtn.disabled = true;
+            if (shareCount) shareCount.innerText = origCount + 1;
+            if (statusEl) {
+                statusEl.classList.remove('error');
+                statusEl.textContent = `Shared to @${friendId} ✓`;
+            }
 
             fetch('/share_post/', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getPostCsrfToken() },
                 body: JSON.stringify({ 'post_id': postId, 'receiver_id': friendId })
             })
-            .then(res => res.json())
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not share with @' + friendId);
+                }
+                return data;
+            })
             .then(data => {
-                if(data.status === 'success') {
-                    sbtn.innerText = 'Sent'; 
-                    sbtn.classList.add('sent');
-                    const shareCount = document.getElementById('share-count-'+postId);
-                    if(shareCount) shareCount.innerText = data.share_count;
-                } else {
-                    sbtn.innerText = 'Error';
-                    sbtn.disabled = false;
+                if (shareCount && typeof data.share_count === 'number') {
+                    shareCount.innerText = data.share_count;
                 }
             })
             .catch(err => {
-                sbtn.innerText = 'Error';
+                postSharedByPost[postId].delete(friendId);
+                sbtn.innerText = 'Send';
+                sbtn.classList.remove('sent');
                 sbtn.disabled = false;
+                if (shareCount) shareCount.innerText = origCountText;
+                const errMsg = err.message || 'Could not share right now.';
+                if (statusEl) {
+                    statusEl.classList.add('error');
+                    statusEl.textContent = errMsg;
+                } else {
+                    showPostToast(errMsg, true);
+                }
                 console.error("Share Error:", err);
+            })
+            .finally(() => {
+                delete sbtn.dataset.pending;
             });
         }
 
@@ -1042,31 +1288,71 @@
         }
 
         function giveStar(postId) {
+            const starBox = document.getElementById('star-box-' + postId);
             const starCountSpan = document.getElementById('star-count-' + postId);
             const userStarSpan = document.getElementById('user-star-count-' + postId);
+            if (!starCountSpan || !userStarSpan || (starBox && starBox.dataset.pending === '1')) return;
+
+            const iconsEl = document.getElementById('star-icons-' + postId);
+            const origUserStars = iconsEl ? iconsEl.querySelectorAll('.rating-star.is-given').length : 0;
+            const origTotalText = starCountSpan.textContent;
+            const origUserText = userStarSpan.textContent;
+            const origTotal = parseInt(origTotalText, 10) || 0;
+
+            if (origUserStars >= 5) {
+                showPostToast('You already gave the maximum 5 stars!');
+                return;
+            }
+
+            if (starBox) {
+                starBox.dataset.pending = '1';
+                starBox.classList.remove('star-pop');
+                void starBox.offsetWidth;
+                starBox.classList.add('star-pop');
+            }
+            const predictedStars = origUserStars + 1;
+            renderUserStars(postId, predictedStars);
+            starCountSpan.textContent = origTotal + 1;
+            userStarSpan.textContent = `You: ${predictedStars}/5`;
+
             fetch('/give_star/', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-CSRFToken': '{{ csrf_token }}'
+                    'X-CSRFToken': getPostCsrfToken()
                 },
                 body: JSON.stringify({post_id: postId})
             })
-            .then(response => response.json())
+            .then(async response => {
+                const data = await response.json();
+                if (!response.ok && data.status !== 'limit_reached') {
+                    throw new Error(data.message || 'Could not give a star.');
+                }
+                return data;
+            })
             .then(data => {
                 if (data.status === 'success') {
                     renderUserStars(postId, data.user_stars);
                     starCountSpan.textContent = data.total_stars;
                     userStarSpan.textContent = `You: ${data.user_stars}/5`;
                 } else if (data.status === 'limit_reached') {
-                    alert(data.message);
+                    renderUserStars(postId, data.user_stars || 5);
+                    starCountSpan.textContent = data.total_stars ?? origTotalText;
+                    showPostToast(data.message);
                 } else {
-                    alert(data.message || 'Could not give a star.');
+                    throw new Error(data.message || 'Could not give a star.');
                 }
             })
             .catch(error => {
+                renderUserStars(postId, origUserStars);
+                starCountSpan.textContent = origTotalText;
+                userStarSpan.textContent = origUserText;
                 console.error('Star error:', error);
-                alert('Could not give a star. Please try again.');
+                showPostToast(error.message || 'Could not give a star.', true);
+            })
+            .finally(() => {
+                if (starBox) delete starBox.dataset.pending;
             });
         }
 

@@ -78,8 +78,11 @@ from .views import (
     login_approval_view,
     login_signup_page,
     live_search,
+    share_moon_mates_api,
     share_post_direct,
+    share_to_user,
     show_user_posts,
+    toggle_save_post,
     switch_account_view,
     tm_enters_view,
     tm_feed_area_view,
@@ -4573,6 +4576,8 @@ class _MemRadioQS:
                 matched = actual in [cls._norm_cmp(x) for x in val]
             elif key.endswith('__iexact'):
                 matched = str(cls._get_field_val(obj, key[:-8]) or '').lower() == str(val).lower()
+            elif key.endswith('__icontains'):
+                matched = str(val).lower() in str(cls._get_field_val(obj, key[:-11]) or '').lower()
             else:
                 actual = cls._get_field_val(obj, key)
                 if isinstance(actual, (list, tuple, set)):
@@ -5879,6 +5884,197 @@ class TalkRoomAndPersonalChatTests(SimpleTestCase):
         for marker in ('reset-orbs', 'moon-back-orb', 'step-dots', 'resetCardEnter', 'moon-reset-badge'):
             self.assertIn(marker, reset_html)
         self.assertNotIn('Algerian', reset_html)
+
+
+class ProfileFeedShareAndSpeedTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.me = SimpleNamespace(
+            pk=1, user_id='alpha_me', first_name='Alpha', last_name='One',
+            profile_picture=None, is_private=False, who_can_read='all_over',
+            who_can_like='all_over', who_can_see_like='all_over',
+            who_can_comment='all_over', who_can_share='all_over',
+            who_can_message='all_over', who_can_story='all_over',
+            who_can_story_comment='all_over', chat_lock_type='unlocked',
+            chat_lock_value='', blocked_users=_MemRadioManager([], lambda oid: {}), blocked_by_me=_MemRadioManager([], lambda oid: {}),
+        )
+        self.mate_tracker = SimpleNamespace(
+            pk=2, user_id='tracker_bob', first_name='Bob', last_name='Moon',
+            profile_picture=None, is_private=False, who_can_read='all_over',
+            who_can_message='all_over', blocked_users=_MemRadioManager([], lambda oid: {}), blocked_by_me=_MemRadioManager([], lambda oid: {}),
+        )
+        self.mate_encoded = SimpleNamespace(
+            pk=3, user_id='Parth jain', first_name='Parth', last_name='Jain',
+            profile_picture=None, is_private=False, who_can_read='all_over',
+            who_can_message='all_over', blocked_users=_MemRadioManager([], lambda oid: {}), blocked_by_me=_MemRadioManager([], lambda oid: {}),
+        )
+        self.blocked_noone = SimpleNamespace(
+            pk=4, user_id='closed_user', first_name='Closed', last_name='Acc',
+            profile_picture=None, is_private=False, who_can_read='all_over',
+            who_can_message='no_one', blocked_users=_MemRadioManager([], lambda oid: {}), blocked_by_me=_MemRadioManager([], lambda oid: {}),
+        )
+
+    def test_can_access_owner_setting_short_circuits_public_all_over_without_follow_queries(self):
+        with patch('core.views._is_follower') as mock_follow:
+            allowed = _can_access_owner_setting(self.me, self.mate_tracker, 'who_can_read', cache={})
+            self.assertTrue(allowed)
+            mock_follow.assert_not_called()
+
+    def test_share_moon_mates_api_includes_trackers_dm_partners_and_filters_no_one(self):
+        from .views import _get_moon_mates_for_user
+        users_mgr = _MemRadioManager(
+            [self.me, self.mate_tracker, self.mate_encoded, self.blocked_noone],
+            lambda oid: {'pk': str(oid)}, UserProfile,
+        )
+        follows = [SimpleNamespace(follower_id='tracker_bob', following_id='alpha_me')]
+        follows_mgr = _MemRadioManager(follows, lambda oid: {}, follower_following)
+        msgs = [
+            SimpleNamespace(sender=self.me, sender_id=1, receiver=self.mate_encoded, receiver_id=3, timestamp=timezone.now()),
+        ]
+        msgs_mgr = _MemRadioManager(msgs, lambda oid: {}, Message)
+        block_mgr = _MemRadioManager([], lambda oid: {}, BlockList)
+
+        with patch('core.views.UserProfile.objects', users_mgr), \
+             patch('core.views.follower_following.objects', follows_mgr), \
+             patch('core.views.Message.objects', msgs_mgr), \
+             patch('core.views.BlockList.objects', block_mgr):
+            mates = _get_moon_mates_for_user(self.me, include_public_fallback=True)
+            mate_ids = [m.user_id for m in mates]
+            self.assertIn('tracker_bob', mate_ids)
+            self.assertIn('Parth jain', mate_ids)
+            self.assertNotIn('closed_user', mate_ids)
+
+            req = self.factory.get('/api/share_moon_mates/?q=Parth')
+            req.session = _FakeSession({'user_id': 'alpha_me'})
+            res = share_moon_mates_api(req)
+            self.assertEqual(res.status_code, 200)
+            payload = json.loads(res.content)
+            self.assertEqual([m['user_id'] for m in payload['mates']], ['Parth jain'])
+
+    def test_api_send_profile_link_decodes_url_encoded_handle_and_saves_message(self):
+        users_mgr = _MemRadioManager(
+            [self.me, self.mate_tracker, self.mate_encoded],
+            lambda oid: {'pk': str(oid)}, UserProfile,
+        )
+        follows_mgr = _MemRadioManager([], lambda oid: {}, follower_following)
+        block_mgr = _MemRadioManager([], lambda oid: {}, BlockList)
+        messages_store = []
+        msgs_mgr = _MemRadioManager(messages_store, lambda oid: {}, Message)
+        notif_store = []
+        notif_mgr = _MemRadioManager(notif_store, lambda oid: {}, Notification)
+
+        with patch('core.views.UserProfile.objects', users_mgr), \
+             patch('core.views.follower_following.objects', follows_mgr), \
+             patch('core.views.BlockList.objects', block_mgr), \
+             patch('core.views.Message.objects', msgs_mgr), \
+             patch('core.views.Notification.objects', notif_mgr):
+            req = self.factory.post(
+                '/api/send_link/',
+                data=json.dumps({
+                    'receiver_id': 'tracker_bob',
+                    'link': 'https://moon-run-mmdg.onrender.com/tm_profile/Parth%20jain/',
+                }),
+                content_type='application/json',
+            )
+            req.session = _FakeSession({'user_id': 'alpha_me'})
+            res = api_send_profile_link(req)
+            self.assertEqual(res.status_code, 200)
+            payload = json.loads(res.content)
+            self.assertEqual(payload['shared_user_id'], 'Parth jain')
+            self.assertEqual(len(messages_store), 1)
+            self.assertEqual(messages_store[0].body, 'moon-profile:Parth jain')
+
+            bad_req = self.factory.post('/api/send_link/', data=b'{bad', content_type='application/json')
+            bad_req.session = _FakeSession({'user_id': 'alpha_me'})
+            bad_res = api_send_profile_link(bad_req)
+            self.assertEqual(bad_res.status_code, 400)
+
+    def test_feed_profile_and_show_post_render_moon_mate_share_and_optimistic_clicks(self):
+        import pathlib
+        base = pathlib.Path(settings.BASE_DIR) / 'templates' / 'core'
+        feed_html = (base / 'TM feed.html').read_text(encoding='utf-8')
+        profile_html = (base / 'TM Profile.html').read_text(encoding='utf-8')
+        show_post_html = (base / 'TM show post.html').read_text(encoding='utf-8')
+        send_prof_html = (base / 'TM_send_profile.html').read_text(encoding='utf-8')
+
+        for marker in ('feed-share-sheet', 'feed-share-search', 'showFeedToast', 'api/share_moon_mates', 'Instant 0ms optimistic'):
+            self.assertIn(marker, feed_html)
+        for marker in ('Send to Moon Mates', 'openChatShare()', 'sharePanelStatus', 'navigateFastProfile', '0ms optimistic follow UI update'):
+            self.assertIn(marker, profile_html)
+        for marker in ('sheet-share-orbit', 'Share within Moon Orbit', '@{{ comment.author.user_id }}', 'post-share-search'):
+            self.assertIn(marker, show_post_html)
+        self.assertNotIn('@{{ comment.user.user_id }}', show_post_html)
+        self.assertIn('0ms optimistic feedback', send_prof_html)
+
+    def test_rendered_feed_profile_show_post_and_send_profile_views_have_zero_template_errors(self):
+        post_obj = SimpleNamespace(
+            id='507f1f77bcf86cd799439011', pk='507f1f77bcf86cd799439011',
+            author=self.mate_tracker, post_caption='Orbit check',
+            post_image=SimpleNamespace(url='/media/test.jpg'), media_type='image',
+            allow_stars=True, total_stars=2, total_likes=1,
+            likes=_MemRadioManager([], lambda oid: {}),
+            comments=_MemRadioManager([], lambda oid: {}),
+            shares=_MemRadioManager([], lambda oid: {}),
+            created_at=timezone.now(),
+        )
+        users_mgr = _MemRadioManager(
+            [self.me, self.mate_tracker, self.mate_encoded],
+            lambda oid: {'pk': str(oid)}, UserProfile,
+        )
+        follows_mgr = _MemRadioManager(
+            [SimpleNamespace(follower_id='alpha_me', following_id='tracker_bob')],
+            lambda oid: {}, follower_following,
+        )
+        posts_mgr = _MemRadioManager([post_obj], lambda oid: {}, UserPost)
+        empty_mgr = _MemRadioManager([], lambda oid: {})
+
+        with patch('core.views.get_object_or_404', side_effect=lambda cls, **kw: cls.objects.get(**kw)), \
+             patch('core.views.UserProfile.objects', users_mgr), \
+             patch('core.views.follower_following.objects', follows_mgr), \
+             patch('core.views.UserPost.objects', posts_mgr), \
+             patch('core.views.PostComment.objects', empty_mgr), \
+             patch('core.views.PostShare.objects', empty_mgr), \
+             patch('core.views.PostStar.objects', empty_mgr), \
+             patch('core.views.PostLike.objects', empty_mgr), \
+             patch('core.views.SavedPost.objects', empty_mgr), \
+             patch('core.views.Story.objects', empty_mgr), \
+             patch('core.views.Notification.objects', empty_mgr), \
+             patch('core.views.Message.objects', empty_mgr), \
+             patch('core.views.Group.objects', empty_mgr), \
+             patch('core.views.BlockList.objects', empty_mgr), \
+             patch('core.views.TrackRequest.objects', empty_mgr), \
+             patch('core.views.Product.objects', empty_mgr), \
+             patch('core.views.QA_Session.objects', empty_mgr), \
+             patch('core.views.VoiceNote.objects', empty_mgr), \
+             patch('core.views.MemoryFolder.objects', empty_mgr), \
+             patch('core.views.StoryMemory.objects', empty_mgr):
+            feed_req = self.factory.get('/tm_feed_area/')
+            feed_req.session = _FakeSession({'user_id': 'alpha_me'})
+            feed_res = tm_feed_area_view(feed_req)
+            self.assertEqual(feed_res.status_code, 200)
+            self.assertContains(feed_res, 'Orbit Share · Moon Mates')
+            self.assertContains(feed_res, '@tracker_bob')
+
+            prof_req = self.factory.get('/tm_profile/tracker_bob/')
+            prof_req.session = _FakeSession({'user_id': 'alpha_me'})
+            prof_res = profile_view(prof_req, 'tracker_bob')
+            self.assertEqual(prof_res.status_code, 200)
+            self.assertContains(prof_res, 'Send to Moon Mates')
+            self.assertContains(prof_res, '@Parth jain')
+
+            sp_req = self.factory.get('/show_user_posts/tracker_bob/')
+            sp_req.session = _FakeSession({'user_id': 'alpha_me'})
+            sp_res = show_user_posts(sp_req, 'tracker_bob')
+            self.assertEqual(sp_res.status_code, 200)
+            self.assertContains(sp_res, 'Share within Moon Orbit')
+            self.assertContains(sp_res, '@tracker_bob')
+
+            from .views import send_profile_page
+            spp_req = self.factory.get('/send_profile_to/?target_url=/tm_profile/tracker_bob/')
+            spp_req.session = _FakeSession({'user_id': 'alpha_me'})
+            spp_res = send_profile_page(spp_req)
+            self.assertEqual(spp_res.status_code, 200)
+            self.assertContains(spp_res, 'sendNow(this,')
 
 
 

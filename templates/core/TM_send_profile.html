@@ -44,10 +44,14 @@
         .user-ids span { font-size: 12px; color: #666; }
 
         .send-btn {
-            background: var(--moon-blue); color: black; border: none;
+            background: linear-gradient(135deg, #5FBDFF, #2F0D66); color: #fff; border: none;
             padding: 8px 18px; border-radius: 20px; font-weight: bold; cursor: pointer;
+            transition: transform 0.12s ease, opacity 0.15s ease;
         }
-        .send-btn.sent { background: #222; color: #555; cursor: default; }
+        .send-btn:active { transform: scale(0.92); }
+        .send-btn.sent { background: rgba(46, 204, 113, 0.18); color: #86efac; border: 1px solid rgba(46, 204, 113, 0.55); cursor: default; }
+        #send-profile-status { min-height: 18px; font-size: 12.5px; color: #7dd3fc; margin-top: 8px; }
+        #send-profile-status.error { color: #fda4af; }
     </style>
 </head>
 <body>
@@ -61,24 +65,25 @@
     <div class="search-container">
         <form action="" method="GET">
             <input type="hidden" name="target_url" value="{{ target_url }}">
-            <input type="text" name="q" class="search-box" placeholder="Search Moon ID..." value="{{ request.GET.q }}">
+            <input type="text" id="sendProfileSearchInput" name="q" class="search-box" placeholder="Search Moon ID or name..." value="{{ request.GET.q }}" oninput="filterSendProfileUsers()">
         </form>
+        <div id="send-profile-status" aria-live="polite"></div>
     </div>
 
     <div class="user-list">
         <h4 style="color: #444; margin-bottom: 15px; font-size: 12px; letter-spacing: 1px;">SUGGESTIONS</h4>
         {% for u in users %}
-        <div class="user-card">
+        <div class="user-card" data-search="{{ u.user_id|lower }} {{ u.first_name|default:''|lower }} {{ u.last_name|default:''|lower }}">
             <div class="user-info">
 <img src="{% if u.profile_picture %}{{ u.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" 
-     class="user-dp" 
+     class="user-dp" loading="lazy"
      onerror="this.src='{% static 'TMimage1/dd.png' %}'">              
 			  <div class="user-ids">
                     <b>@{{ u.user_id }}</b>
-                    <span>{{ u.first_name }} {{ u.last_name }}</span>
+                    <span>{{ u.first_name }} {{ u.last_name }}{% if u.mate_relation %} · {{ u.mate_relation }}{% endif %}</span>
                 </div>
             </div>
-            <button class="send-btn" onclick="sendNow(this, '{{ u.user_id }}')">Send</button>
+            <button type="button" class="send-btn" onclick="sendNow(this, '{{ u.user_id|escapejs }}')">Send</button>
         </div>
         {% empty %}
         <p style="text-align: center; color: #555; margin-top: 50px;">No users found in this orbit.</p>
@@ -86,25 +91,62 @@
     </div>
 
     <script>
+        function getSendProfileCsrf() {
+            const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+            return (m ? decodeURIComponent(m[1]) : '') || '{{ csrf_token }}';
+        }
+
+        function filterSendProfileUsers() {
+            const q = (document.getElementById('sendProfileSearchInput')?.value || '').trim().toLowerCase();
+            document.querySelectorAll('.user-list .user-card').forEach(card => {
+                const text = (card.getAttribute('data-search') || '').toLowerCase();
+                card.style.display = !q || text.includes(q) ? 'flex' : 'none';
+            });
+        }
+
         function sendNow(btn, receiverId) {
-            const targetLink = "{{ target_url }}";
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+            if (!btn || btn.dataset.pending === '1' || btn.classList.contains('sent')) return;
+            btn.dataset.pending = '1';
+
+            const targetLink = "{{ target_url|escapejs }}";
+            const statusEl = document.getElementById('send-profile-status');
+
+            // 0ms optimistic feedback
+            btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+            btn.classList.add('sent');
+            btn.disabled = true;
+            if (statusEl) {
+                statusEl.classList.remove('error');
+                statusEl.textContent = `Shared profile with @${receiverId} ✓`;
+            }
 
             fetch('/api/send_link/', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getSendProfileCsrf() },
                 body: JSON.stringify({ 
                     'receiver_id': receiverId, 
                     'link': targetLink 
                 })
             })
-            .then(res => res.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    btn.innerText = 'Sent';
-                    btn.classList.add('sent');
-                    btn.onclick = null;
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Unable to share profile right now.');
                 }
+                return data;
+            })
+            .catch(err => {
+                btn.textContent = 'Send';
+                btn.classList.remove('sent');
+                btn.disabled = false;
+                if (statusEl) {
+                    statusEl.classList.add('error');
+                    statusEl.textContent = err.message || 'Unable to share profile.';
+                }
+            })
+            .finally(() => {
+                delete btn.dataset.pending;
             });
         }
     </script>

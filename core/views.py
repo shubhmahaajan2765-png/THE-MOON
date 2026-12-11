@@ -4,6 +4,7 @@ import pymongo
 from bson import ObjectId
 from datetime import date, timedelta
 from urllib import request
+from urllib.parse import unquote
 from django.utils import timezone
 import json
 import hashlib
@@ -209,35 +210,37 @@ def _pending_track_requests_for(owner_user_id):
 def _can_access_owner_setting(viewer, owner, setting_name, cache=None):
     if viewer and viewer.user_id == owner.user_id:
         return True
+    setting = getattr(owner, setting_name, 'all_over')
+    if setting not in PRIVACY_CHOICES or setting == 'no_one':
+        return False
     viewer_id = viewer.user_id if viewer else None
     blocked_key = ('blocked', viewer_id, owner.user_id)
     if cache is not None and blocked_key in cache:
         if cache[blocked_key]:
             return False
-    elif viewer and (
-        owner.blocked_users.filter(pk=viewer.pk).exists()
-        or viewer.blocked_users.filter(pk=owner.pk).exists()
-    ):
+    elif viewer:
+        is_blocked = (
+            owner.blocked_users.filter(pk=viewer.pk).exists()
+            or viewer.blocked_users.filter(pk=owner.pk).exists()
+        )
         if cache is not None:
-            cache[blocked_key] = True
-        return False
+            cache[blocked_key] = is_blocked
+        if is_blocked:
+            return False
     elif cache is not None:
         cache[blocked_key] = False
 
-    setting = getattr(owner, setting_name, 'all_over')
-    if setting not in PRIVACY_CHOICES:
-        return False
-    if setting == 'no_one':
-        return False
+    if not owner.is_private and setting == 'all_over':
+        return True
 
     follow_key = ('follow', viewer_id, owner.user_id)
     if cache is not None and follow_key in cache:
-        is_follower, follows_back = cache[follow_key]
+        cached_val = cache[follow_key]
+        is_follower = cached_val[0] if isinstance(cached_val, tuple) else bool(cached_val)
     else:
         is_follower = _is_follower(viewer, owner)
-        follows_back = _is_follower(owner, viewer)
         if cache is not None:
-            cache[follow_key] = (is_follower, follows_back)
+            cache[follow_key] = (is_follower, False)
     if owner.is_private and not is_follower:
         return False
     if setting == 'trackers':
@@ -245,25 +248,35 @@ def _can_access_owner_setting(viewer, owner, setting_name, cache=None):
     return setting == 'all_over'
 
 
-def _can_message_user(viewer, owner):
+def _can_message_user(viewer, owner, cache=None):
     if not viewer or not owner or viewer.pk == owner.pk or viewer.user_id == owner.user_id:
         return False
-    if (
-        owner.blocked_users.filter(pk=viewer.pk).exists()
-        or viewer.blocked_users.filter(pk=owner.pk).exists()
-        or BlockList.objects.filter(blocker=owner, blocked=viewer).exists()
-        or BlockList.objects.filter(blocker=viewer, blocked=owner).exists()
-    ):
+    setting = getattr(owner, 'who_can_message', 'all_over')
+    if setting not in PRIVACY_CHOICES or setting == 'no_one':
         return False
 
-    setting = getattr(owner, 'who_can_message', 'all_over')
-    if setting not in PRIVACY_CHOICES:
-        return False
-    if setting == 'no_one':
-        return False
+    msg_block_key = ('msg_blocked', viewer.user_id, owner.user_id)
+    if cache is not None and msg_block_key in cache:
+        if cache[msg_block_key]:
+            return False
+    else:
+        is_blocked = (
+            owner.blocked_users.filter(pk=viewer.pk).exists()
+            or viewer.blocked_users.filter(pk=owner.pk).exists()
+            or BlockList.objects.filter(blocker=owner, blocked=viewer).exists()
+            or BlockList.objects.filter(blocker=viewer, blocked=owner).exists()
+        )
+        if cache is not None:
+            cache[msg_block_key] = is_blocked
+        if is_blocked:
+            return False
+
     if setting == 'all_over':
         return True
 
+    mutual_key = ('mutual_follow', viewer.user_id, owner.user_id)
+    if cache is not None and mutual_key in cache:
+        return cache[mutual_key]
     owner_follows_viewer = follower_following.objects.filter(
         follower_id=owner.user_id,
         following_id=viewer.user_id,
@@ -272,7 +285,155 @@ def _can_message_user(viewer, owner):
         follower_id=viewer.user_id,
         following_id=owner.user_id,
     ).exists()
-    return owner_follows_viewer and viewer_follows_owner
+    is_mutual = owner_follows_viewer and viewer_follows_owner
+    if cache is not None:
+        cache[mutual_key] = is_mutual
+    return is_mutual
+
+
+def _blocked_user_ids_for(user):
+    blocked_ids = set()
+    if not user or not getattr(user, 'user_id', None):
+        return blocked_ids
+    try:
+        if hasattr(user, 'blocked_users'):
+            blocked_ids.update(user.blocked_users.values_list('user_id', flat=True))
+    except Exception:
+        pass
+    try:
+        if hasattr(user, 'blocked_by_me'):
+            blocked_ids.update(user.blocked_by_me.values_list('user_id', flat=True))
+    except Exception:
+        pass
+    try:
+        for row in BlockList.objects.filter(
+            Q(blocker=user) | Q(blocked=user)
+        ).select_related('blocker', 'blocked'):
+            if getattr(row, 'blocker', None) and row.blocker.user_id != user.user_id:
+                blocked_ids.add(row.blocker.user_id)
+            if getattr(row, 'blocked', None) and row.blocked.user_id != user.user_id:
+                blocked_ids.add(row.blocked.user_id)
+    except Exception:
+        pass
+    return blocked_ids
+
+
+def _get_moon_mates_for_user(me, limit=60, include_public_fallback=False, following_ids=None):
+    if not me or not getattr(me, 'user_id', None):
+        return []
+    u_id = me.user_id
+    if following_ids is None:
+        following_ids = list(
+            follower_following.objects.filter(follower_id=u_id).values_list('following_id', flat=True)
+        )
+    else:
+        following_ids = list(following_ids)
+
+    follower_ids = list(
+        follower_following.objects.filter(following_id=u_id).values_list('follower_id', flat=True)
+    )
+    following_set = set(following_ids)
+    follower_set = set(follower_ids)
+
+    dm_partner_ids = []
+    try:
+        recent_msgs = list(
+            Message.objects.filter(Q(sender=me) | Q(receiver=me))
+            .select_related('sender', 'receiver')
+            .order_by('-timestamp')[:40]
+        )
+        for msg in recent_msgs:
+            other = msg.receiver if getattr(msg, 'sender_id', None) == getattr(me, 'pk', None) else msg.sender
+            other_id = getattr(other, 'user_id', None)
+            if other_id and other_id != u_id:
+                dm_partner_ids.append(other_id)
+    except Exception:
+        pass
+
+    blocked_ids = _blocked_user_ids_for(me)
+    ordered_ids = []
+    seen = {u_id} | blocked_ids
+    for candidate_id in (*following_ids, *follower_ids, *dm_partner_ids):
+        if candidate_id and candidate_id not in seen:
+            seen.add(candidate_id)
+            ordered_ids.append(candidate_id)
+            if len(ordered_ids) >= limit:
+                break
+
+    profiles_by_id = {}
+    if ordered_ids:
+        for prof in UserProfile.objects.filter(user_id__in=ordered_ids):
+            profiles_by_id[prof.user_id] = prof
+
+    mates = []
+    for candidate_id in ordered_ids:
+        prof = profiles_by_id.get(candidate_id)
+        if not prof:
+            continue
+        msg_setting = getattr(prof, 'who_can_message', 'all_over')
+        if msg_setting == 'no_one' or msg_setting not in PRIVACY_CHOICES:
+            continue
+        if msg_setting == 'trackers' and not (candidate_id in following_set and candidate_id in follower_set):
+            continue
+        if candidate_id in following_set and candidate_id in follower_set:
+            prof.mate_relation = 'Moon Mate'
+        elif candidate_id in following_set:
+            prof.mate_relation = 'Tracking'
+        elif candidate_id in follower_set:
+            prof.mate_relation = 'Tracker'
+        else:
+            prof.mate_relation = 'Chat Mate'
+        mates.append(prof)
+
+    if include_public_fallback and len(mates) < limit:
+        try:
+            fallback_qs = UserProfile.objects.exclude(user_id=u_id)[:limit * 2]
+            for prof in fallback_qs:
+                uid = getattr(prof, 'user_id', None)
+                if not uid or uid in seen:
+                    continue
+                seen.add(uid)
+                if getattr(prof, 'who_can_message', 'all_over') != 'all_over':
+                    continue
+                prof.mate_relation = 'Moon User'
+                mates.append(prof)
+                if len(mates) >= limit:
+                    break
+        except Exception:
+            pass
+    return mates
+
+
+def _attach_post_interaction_data(posts):
+    post_ids = [post.id for post in posts if getattr(post, 'id', None) is not None]
+    if not post_ids:
+        return
+    comments_by_post = {}
+    share_counts = {}
+    try:
+        comments_qs = PostComment.objects.filter(
+            post_id__in=post_ids,
+        ).select_related('author').order_by('created_at')
+        for comment in comments_qs:
+            pid = str(comment.post_id)
+            comments_by_post.setdefault(pid, []).append(comment)
+        for pid in PostShare.objects.filter(post_id__in=post_ids).values_list('post_id', flat=True):
+            key = str(pid)
+            share_counts[key] = share_counts.get(key, 0) + 1
+    except Exception:
+        for post in posts:
+            post.has_preloaded_meta = False
+        return
+
+    for post in posts:
+        pid = str(post.id)
+        comment_list = comments_by_post.get(pid, [])
+        post.has_preloaded_meta = True
+        post.preloaded_comments = comment_list
+        post.preloaded_comment_preview = comment_list[:3]
+        post.preloaded_comment_preview_two = comment_list[:2]
+        post.preloaded_comment_count = len(comment_list)
+        post.preloaded_share_count = share_counts.get(pid, 0)
 
 
 def _is_plain_text_chat_message(message):
@@ -1163,7 +1324,7 @@ def _get_post_by_id(post_id):
         object_id = ObjectId(str(post_id))
     except (InvalidId, TypeError, ValueError):
         return None
-    return UserPost.objects.filter(pk=object_id).first()
+    return UserPost.objects.select_related('author').filter(pk=object_id).first()
 
 
 def _shuffle_feed_posts(posts, request, user_id):
@@ -1227,9 +1388,15 @@ def tm_feed_area_view(request):
 
         # 🟢 4. SHARE LIST & FRIENDS STORIES (Single batched pass)
         access_cache = {}
+        my_friends = _get_moon_mates_for_user(
+            user_data,
+            limit=60,
+            include_public_fallback=False,
+            following_ids=tracking_ids,
+        )
         if tracking_ids:
-            my_friends = list(UserProfile.objects.filter(user_id__in=tracking_ids))
-            friend_map = {friend.user_id: friend for friend in my_friends}
+            following_profiles = list(UserProfile.objects.filter(user_id__in=tracking_ids))
+            friend_map = {friend.user_id: friend for friend in following_profiles}
             friend_stories = Story.objects.filter(
                 author__user_id__in=tracking_ids,
                 created_at__gt=time_threshold,
@@ -1248,7 +1415,6 @@ def tm_feed_area_view(request):
                 Q(author__user_id__in=tracking_ids) | Q(author=user_data)
             ).select_related('author').order_by('-created_at')
         else:
-            my_friends = []
             following_with_stories = []
             posts_qs = UserPost.objects.filter(
                 author=user_data
@@ -1272,6 +1438,7 @@ def tm_feed_area_view(request):
         posts = _shuffle_feed_posts(posts, request, u_id)
         if posts:
             _attach_post_star_state(posts, user_data)
+            _attach_post_interaction_data(posts)
             for post in posts:
                 post.can_view_likes = _can_access_owner_setting(
                     user_data,
@@ -1319,11 +1486,17 @@ def tm_feed_area_view(request):
             if not is_read
         )
         user_groups = list(Group.objects.filter(members=user_data))
-        unread_group = (
-            sum(_unread_group_message_count(group, user_data) for group in user_groups)
-            if user_groups
-            else 0
-        )
+        if user_groups:
+            read_states_by_group = {
+                str(rs.group_id): rs.last_read_at
+                for rs in GroupReadState.objects.filter(user=user_data)
+            }
+            unread_group = sum(
+                _unread_group_message_count(group, user_data, read_state_map=read_states_by_group)
+                for group in user_groups
+            )
+        else:
+            unread_group = 0
 
         response = render(request, 'core/TM feed.html', {
             'user': user_data,
@@ -1353,10 +1526,6 @@ def give_star_view(request):
         try:
             data = json.loads(request.body)
             post_id = data.get('post_id')
-            
-            # 🟢 Debugging ke liye terminal mein print karayein
-            print("RECEIVED POST ID FROM JS:", post_id, "Type:", type(post_id))
-
             post = _get_post_by_id(post_id)
 
             if not post:
@@ -1365,10 +1534,13 @@ def give_star_view(request):
             user_id = request.session.get('user_id')
             if not user_id:
                 return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
-            user_profile = UserProfile.objects.get(user_id=user_id)
+            user_profile = UserProfile.objects.filter(user_id=user_id).first()
+            if not user_profile:
+                return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
             if not post.allow_stars:
                 return JsonResponse({'status': 'error', 'message': 'Stars are disabled for this post.'}, status=403)
-            if not _can_access_owner_setting(user_profile, post.author, 'who_can_read'):
+            access_cache = {}
+            if not _can_access_owner_setting(user_profile, post.author, 'who_can_read', cache=access_cache):
                 return JsonResponse({'status': 'error', 'message': 'You cannot access this post.'}, status=403)
             star_obj, created = PostStar.objects.get_or_create(post=post, user=user_profile)
 
@@ -1449,22 +1621,25 @@ def add_comment_view(request):
         try:
             data = json.loads(request.body)
             post_id = data.get('post_id')
-            comment_text = data.get('text')
+            comment_text = (data.get('text') or '').strip()
             u_id = request.session.get('user_id')
-            
-            if not post_id or not comment_text or not u_id:
-                return JsonResponse({'status': 'error', 'message': 'Missing required fields!'}, status=400)
-            
-            user = UserProfile.objects.get(user_id=u_id)
-            
-            # MongoDB ObjectId conversion for safe lookup
-            obj_id = ObjectId(post_id)
-            post = UserPost.objects.get(pk=obj_id)
 
+            if not u_id:
+                return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+            if not post_id or not comment_text:
+                return JsonResponse({'status': 'error', 'message': 'Missing required fields!'}, status=400)
+
+            user = UserProfile.objects.get(user_id=u_id)
+            post = _get_post_by_id(post_id)
+            if not post:
+                return JsonResponse({'status': 'error', 'message': 'Post not found.'}, status=404)
+
+            access_cache = {}
             if not _can_access_owner_setting(
                 user,
                 post.author,
                 'who_can_read',
+                cache=access_cache,
             ):
                 return JsonResponse(
                     {'status': 'error', 'message': 'You cannot view this post.'},
@@ -1474,6 +1649,7 @@ def add_comment_view(request):
                 user,
                 post.author,
                 'who_can_comment',
+                cache=access_cache,
             ):
                 return JsonResponse(
                     {'status': 'error', 'message': 'Comments are disabled for this post.'},
@@ -1521,35 +1697,47 @@ def share_post_direct(request):
         try:
             data = json.loads(request.body)
             post_id = data.get('post_id')
-            receiver_id = data.get('receiver_id')
+            receiver_id = (data.get('receiver_id') or '').strip()
             u_id = request.session.get('user_id')
-            
-            if not post_id or not receiver_id or not u_id:
+
+            if not u_id:
+                return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+            if not post_id or not receiver_id:
                 return JsonResponse({'status': 'error', 'message': 'Missing required fields!'}, status=400)
-            
-            sender = UserProfile.objects.get(user_id=u_id)
-            receiver = UserProfile.objects.get(user_id=receiver_id)
-            if not _can_message_user(sender, receiver):
+
+            sender = UserProfile.objects.filter(user_id=u_id).first()
+            receiver = UserProfile.objects.filter(user_id=receiver_id).first()
+            if not sender or not receiver:
+                return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+            access_cache = {}
+            if not _can_message_user(sender, receiver, cache=access_cache):
                 return JsonResponse(
                     {'status': 'error', 'message': 'Messaging is unavailable for this recipient.'},
                     status=403,
                 )
-            
-            # MongoDB ke liye ObjectId conversion aur try-except
-            obj_id = ObjectId(post_id)
-            post = UserPost.objects.get(pk=obj_id)
+
+            post = _get_post_by_id(post_id)
+            if not post:
+                return JsonResponse({'status': 'error', 'message': 'Post not found.'}, status=404)
             if not _can_access_owner_setting(
                 sender,
                 post.author,
                 'who_can_share',
+                cache=access_cache,
             ):
                 return JsonResponse(
                     {'status': 'error', 'message': 'Sharing is disabled for this post.'},
                     status=403,
                 )
-            if not _can_access_owner_setting(receiver, post.author, 'who_can_read'):
+            if not _can_access_owner_setting(
+                receiver,
+                post.author,
+                'who_can_read',
+                cache=access_cache,
+            ):
                 return JsonResponse(
-                    {'status': 'error', 'message': 'The recipient cannot view this post.'},
+                    {'status': 'error', 'message': f'@{receiver.user_id} cannot view this private post.'},
                     status=403,
                 )
             # 1. Share Table mein entry
@@ -2141,8 +2329,8 @@ def profile_view(request, u_id=None):
         show_real_stats = True
         can_pick_chat = False
     else:
-        is_blocked_by_me = target_user in me.blocked_users.all()
-        is_blocked_by_target = me in target_user.blocked_users.all()
+        is_blocked_by_me = me.blocked_users.filter(pk=target_user.pk).exists()
+        is_blocked_by_target = target_user.blocked_users.filter(pk=me.pk).exists()
 
         if is_blocked_by_me or is_blocked_by_target:
             return render(request, 'core/TM blocked  error.html', {
@@ -2150,8 +2338,10 @@ def profile_view(request, u_id=None):
                 'is_blocked_by_me': is_blocked_by_me
             })
 
+        access_cache = {}
         is_following = follower_following.objects.filter(follower_id=my_id, following_id=u_id).exists()
         is_follower_of_me = follower_following.objects.filter(follower_id=u_id, following_id=my_id).exists()
+        access_cache[('follow', my_id, u_id)] = (is_following, is_follower_of_me)
         is_outgoing_request = TrackRequest.objects.filter(requester_id=my_id, target_id=u_id).exists()
         incoming_request_from_target = TrackRequest.objects.filter(requester_id=u_id, target_id=my_id).exists()
         pending_track_requests = []
@@ -2160,12 +2350,12 @@ def profile_view(request, u_id=None):
         show_real_stats = True
 
         if hasattr(target_user, 'who_can_read') and target_user.who_can_read:
-            if not _can_access_owner_setting(me, target_user, 'who_can_read'):
+            if not _can_access_owner_setting(me, target_user, 'who_can_read', cache=access_cache):
                 can_view_content = False
                 show_real_stats = False
 
         # 🟢 CHAT PRIVACY LOGIC (Everyone, Noone, My Following)
-        can_pick_chat = _can_message_user(me, target_user)
+        can_pick_chat = _can_message_user(me, target_user, cache=access_cache)
         if not can_pick_chat:
             can_pick_chat = Message.objects.filter(
                 Q(sender=me, receiver=target_user) | Q(sender=target_user, receiver=me)
@@ -2213,7 +2403,7 @@ def profile_view(request, u_id=None):
         'pending_track_requests': pending_track_requests,
         'can_view_content': can_view_content,
         'can_pick_chat': can_pick_chat, # 🟢 Passed to template
-        'share_users': list(UserProfile.objects.exclude(user_id=my_id)[:50]) if (can_view_content or is_own_profile) else [],
+        'share_users': _get_moon_mates_for_user(me, limit=50, include_public_fallback=True) if (can_view_content or is_own_profile) else [],
         'memory_folders': memory_folders,
         'memory_stories': memory_stories,
     }
@@ -2584,9 +2774,10 @@ def show_user_posts(request, user_id):
     u_id = request.session.get('user_id')
     me = UserProfile.objects.filter(user_id=u_id).first()
     target_user = get_object_or_404(UserProfile, user_id=user_id)
-    if not _can_access_owner_setting(me, target_user, 'who_can_read'):
+    access_cache = {}
+    if not _can_access_owner_setting(me, target_user, 'who_can_read', cache=access_cache):
         return redirect('tm_profile', u_id=user_id)
-    user_posts = UserPost.objects.filter(author=target_user).order_by('-created_at')
+    user_posts = UserPost.objects.filter(author=target_user).select_related('author').order_by('-created_at')
     user_posts = list(user_posts)
     selected_post_id = request.GET.get('post_id', '').strip()
     if selected_post_id:
@@ -2605,35 +2796,23 @@ def show_user_posts(request, user_id):
             if created and post_view_count in CONTENT_MILESTONES:
                 _post_milestone_notification(selected_post, post_view_count, 'views')
     _attach_post_star_state(user_posts, me)
+    _attach_post_interaction_data(user_posts)
+    can_view_likes = _can_access_owner_setting(me, target_user, 'who_can_see_like', cache=access_cache)
+    can_comment = _can_access_owner_setting(me, target_user, 'who_can_comment', cache=access_cache)
+    can_like = _can_access_owner_setting(me, target_user, 'who_can_like', cache=access_cache)
+    can_share = _can_access_owner_setting(me, target_user, 'who_can_share', cache=access_cache)
     for post in user_posts:
-        post.can_view_likes = _can_access_owner_setting(
-            me,
-            target_user,
-            'who_can_see_like',
-        )
-        post.can_comment = _can_access_owner_setting(
-            me,
-            target_user,
-            'who_can_comment',
-        )
-        post.can_like = _can_access_owner_setting(
-            me,
-            target_user,
-            'who_can_like',
-        )
-        post.can_share = _can_access_owner_setting(
-            me,
-            target_user,
-            'who_can_share',
-        )
+        post.can_view_likes = can_view_likes
+        post.can_comment = can_comment
+        post.can_like = can_like
+        post.can_share = can_share
         post.can_save_to_gallery = True
-    
+
     # Liked Post IDs for persistent heart state
     user_liked_post_ids = PostLike.objects.filter(user=me).values_list('post_id', flat=True) if me else []
-    
-    # Friends list for internal sharing
-    following_ids = follower_following.objects.filter(follower_id=u_id).values_list('following_id', flat=True) if u_id else []
-    my_friends = UserProfile.objects.filter(user_id__in=following_ids)
+
+    # Moon Mates list for internal sharing (prioritizes followed, trackers, recent DM chats)
+    my_friends = _get_moon_mates_for_user(me, limit=60, include_public_fallback=False) if me else []
 
     context = {
         'me': me,
@@ -3843,67 +4022,164 @@ import json
 
 def send_profile_page(request):
     u_id = request.session.get('user_id')
-    if not u_id: return redirect('tm_enters')
-    
-    # Apne aap ko chhod kar baaki users fetch karein
-    # Search query agar user ne bheji ho
-    query = request.GET.get('q', '')
-    if query:
-        users = UserProfile.objects.filter(
-            Q(user_id__icontains=query) | Q(first_name__icontains=query)
-        ).exclude(user_id=u_id)[:50]
-    else:
-        users = UserProfile.objects.exclude(user_id=u_id)[:50]
+    if not u_id:
+        return redirect('tm_enters')
 
-    # Jis profile ko share karna hai uska URL (Referer se uthayenge)
-    target_profile_url = request.GET.get('target_url', '')
+    me = UserProfile.objects.filter(user_id=u_id).first()
+    if not me:
+        return redirect('tm_enters')
+
+    query = (request.GET.get('q') or '').strip()
+    if query:
+        blocked_ids = _blocked_user_ids_for(me)
+        raw_users = list(
+            UserProfile.objects.filter(
+                Q(user_id__icontains=query) | Q(first_name__icontains=query) | Q(last_name__icontains=query)
+            ).exclude(user_id=u_id)[:50]
+        )
+        users = [u for u in raw_users if u.user_id not in blocked_ids]
+    else:
+        users = _get_moon_mates_for_user(me, limit=50, include_public_fallback=True)
+
+    target_profile_url = (request.GET.get('target_url') or '').strip() or f'/tm_profile/{u_id}/'
 
     return render(request, 'core/TM_send_profile.html', {
         'users': users,
         'target_url': target_profile_url
     })
 
-def api_send_profile_link(request):
-    if request.method == 'POST':
-        data = json.loads(request.body)
-        me = UserProfile.objects.get(user_id=request.session.get('user_id'))
-        partner = UserProfile.objects.get(user_id=data.get('receiver_id'))
-        if not _can_message_user(me, partner):
-            return JsonResponse(
-                {'status': 'error', 'message': 'Messaging is unavailable for this recipient.'},
-                status=403,
-            )
-        link = data.get('link')
 
+@csrf_exempt
+def api_send_profile_link(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'POST method required.'}, status=405)
+
+    u_id = request.session.get('user_id')
+    if not u_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({'status': 'error', 'message': 'Invalid share payload.'}, status=400)
+
+    receiver_id = str(data.get('receiver_id') or '').strip()
+    if not receiver_id:
+        return JsonResponse({'status': 'error', 'message': 'Recipient is required.'}, status=400)
+
+    me = UserProfile.objects.filter(user_id=u_id).first()
+    partner = UserProfile.objects.filter(user_id=receiver_id).first()
+    if not me or not partner:
+        return JsonResponse({'status': 'error', 'message': 'Recipient not found.'}, status=404)
+
+    if not _can_message_user(me, partner):
+        return JsonResponse(
+            {'status': 'error', 'message': 'Messaging is unavailable for this recipient.'},
+            status=403,
+        )
+
+    profile_user_id = str(data.get('profile_user_id') or '').strip()
+    link = str(data.get('link') or '').strip()
+    if not profile_user_id and link:
         match = re.search(
             r'/tm_profile/([^/?]+)|[?&]u_id=([^&\s]+)',
-            link or '',
+            link,
         )
-        profile_user_id = next(
+        raw_profile_id = next(
             (value for value in match.groups() if value),
             None,
         ) if match else None
-        if not profile_user_id:
-            return JsonResponse({'status': 'error', 'message': 'Invalid profile share.'}, status=400)
-        shared_profile = UserProfile.objects.filter(user_id=profile_user_id).first()
-        if not shared_profile:
-            return JsonResponse({'status': 'error', 'message': 'Profile not found.'}, status=404)
+        if raw_profile_id:
+            profile_user_id = unquote(raw_profile_id).strip()
 
-        Message.objects.create(
-            sender=me,
-            receiver=partner,
-            body=f"moon-profile:{shared_profile.user_id}"
+    if not profile_user_id:
+        return JsonResponse({'status': 'error', 'message': 'Invalid profile share.'}, status=400)
+
+    shared_profile = UserProfile.objects.filter(user_id=profile_user_id).first()
+    if not shared_profile:
+        return JsonResponse({'status': 'error', 'message': 'Profile not found.'}, status=404)
+
+    Message.objects.create(
+        sender=me,
+        receiver=partner,
+        body=f"moon-profile:{shared_profile.user_id}"
+    )
+    if shared_profile.user_id != me.user_id:
+        Notification.objects.create(
+            user_id=shared_profile.user_id,
+            display_id=me.user_id,
+            sender_id=shared_profile.user_id,
+            notification_type='PROFILE_SHARE',
+            message=f'shared your profile with @{partner.user_id}.',
+            is_read=False,
         )
-        if profile_user_id and profile_user_id != me.user_id:
-            Notification.objects.create(
-                user_id=profile_user_id,
-                display_id=me.user_id,
-                sender_id=profile_user_id,
-                notification_type='PROFILE_SHARE',
-                message=f'shared your profile with @{partner.user_id}.',
-                is_read=False,
-            )
-        return JsonResponse({'status': 'success'})
+    return JsonResponse({
+        'status': 'success',
+        'receiver_id': partner.user_id,
+        'shared_user_id': shared_profile.user_id,
+        'message': f'Shared with @{partner.user_id}',
+    })
+
+
+def share_moon_mates_api(request):
+    u_id = request.session.get('user_id')
+    if not u_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+    me = UserProfile.objects.filter(user_id=u_id).first()
+    if not me:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+    query = (request.GET.get('q') or '').strip()
+    if query:
+        blocked_ids = _blocked_user_ids_for(me)
+        following_set = set(
+            follower_following.objects.filter(follower_id=u_id).values_list('following_id', flat=True)
+        )
+        follower_set = set(
+            follower_following.objects.filter(following_id=u_id).values_list('follower_id', flat=True)
+        )
+        raw_matches = list(
+            UserProfile.objects.filter(
+                Q(user_id__icontains=query) | Q(first_name__icontains=query) | Q(last_name__icontains=query)
+            ).exclude(user_id=u_id)[:40]
+        )
+        candidates = []
+        for prof in raw_matches:
+            if prof.user_id in blocked_ids:
+                continue
+            msg_setting = getattr(prof, 'who_can_message', 'all_over')
+            if msg_setting == 'no_one' or msg_setting not in PRIVACY_CHOICES:
+                continue
+            if msg_setting == 'trackers' and not (prof.user_id in following_set and prof.user_id in follower_set):
+                continue
+            if prof.user_id in following_set and prof.user_id in follower_set:
+                prof.mate_relation = 'Moon Mate'
+            elif prof.user_id in following_set:
+                prof.mate_relation = 'Tracking'
+            elif prof.user_id in follower_set:
+                prof.mate_relation = 'Tracker'
+            else:
+                prof.mate_relation = 'Moon User'
+            candidates.append(prof)
+    else:
+        candidates = _get_moon_mates_for_user(me, limit=50, include_public_fallback=True)
+
+    mates = []
+    for prof in candidates:
+        pic_url = '/static/TMimage1/dd.png'
+        if getattr(prof, 'profile_picture', None):
+            try:
+                pic_url = prof.profile_picture.url
+            except Exception:
+                pic_url = '/static/TMimage1/dd.png'
+        full_name = f"{getattr(prof, 'first_name', '') or ''} {getattr(prof, 'last_name', '') or ''}".strip()
+        mates.append({
+            'user_id': prof.user_id,
+            'full_name': full_name,
+            'profile_picture': pic_url,
+            'relation': getattr(prof, 'mate_relation', 'Moon Mate'),
+        })
+    return JsonResponse({'status': 'success', 'mates': mates})
 
 from django.shortcuts import render, redirect
 from django.http import JsonResponse
@@ -4144,12 +4420,12 @@ def watch_view(request):
     if not me:
         return redirect('tm_enters')
     
-    # Sirf videos / reels fetch karein
+    access_cache = {}
     video_posts = [
         post for post in UserPost.objects.filter(
             media_type='video',
-        ).order_by('-created_at')
-        if _can_access_owner_setting(me, post.author, 'who_can_read')
+        ).select_related('author').order_by('-created_at')
+        if _can_access_owner_setting(me, post.author, 'who_can_read', cache=access_cache)
     ]
     if request.session.get('watch_post_order_user') != u_id:
         request.session.pop('watch_post_order', None)
@@ -4164,33 +4440,39 @@ def watch_view(request):
             me,
             post.author,
             'who_can_see_like',
+            cache=access_cache,
         )
         post.can_comment = _can_access_owner_setting(
             me,
             post.author,
             'who_can_comment',
+            cache=access_cache,
         )
         post.can_like = _can_access_owner_setting(
             me,
             post.author,
             'who_can_like',
+            cache=access_cache,
         )
         post.can_share = _can_access_owner_setting(
             me,
             post.author,
             'who_can_share',
+            cache=access_cache,
         )
-    
-    # Friends list for sharing sheet
-    following_ids = follower_following.objects.filter(follower_id=u_id).values_list('following_id', flat=True) if u_id else []
-    my_friends = UserProfile.objects.filter(user_id__in=following_ids)
-    
-    # Liked Post IDs
+
+    # Moon Mates list for sharing sheet
+    my_friends = _get_moon_mates_for_user(me, limit=60, include_public_fallback=False) if me else []
+
+    # Liked Post IDs (batched)
     user_liked_post_ids = []
-    if me:
-        for p in video_posts:
-            if me in p.likes.all():
-                user_liked_post_ids.append(str(p.id))
+    if me and hasattr(me, 'liked_posts'):
+        try:
+            user_liked_post_ids = [str(pid) for pid in me.liked_posts.values_list('id', flat=True)]
+        except Exception:
+            for p in video_posts:
+                if p.likes.filter(pk=me.pk).exists():
+                    user_liked_post_ids.append(str(p.id))
 
     context = {
         'me': me,
@@ -6209,8 +6491,8 @@ def toggle_follow_view(request):
             return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
 
         is_blocked = (
-            target_user in me.blocked_users.all()
-            or me in target_user.blocked_users.all()
+            me.blocked_users.filter(pk=target_user.pk).exists()
+            or target_user.blocked_users.filter(pk=me.pk).exists()
             or BlockList.objects.filter(
                 Q(blocker=me, blocked=target_user) | Q(blocker=target_user, blocked=me)
             ).exists()
@@ -6425,16 +6707,17 @@ def toggle_like_view(request):
             except Exception:
                 post_object_id = post_id
 
-            post_obj = UserPost.objects.filter(id=post_object_id).first()
+            post_obj = UserPost.objects.select_related('author').filter(id=post_object_id).first()
             if post_obj is None:
                 return JsonResponse({'status': 'error', 'message': 'Post item not found in data registries.'}, status=404)
 
-            if not _can_access_owner_setting(current_user, post_obj.author, 'who_can_read'):
+            access_cache = {}
+            if not _can_access_owner_setting(current_user, post_obj.author, 'who_can_read', cache=access_cache):
                 return JsonResponse(
                     {'status': 'error', 'message': 'You cannot view this post.'},
                     status=403,
                 )
-            if not _can_access_owner_setting(current_user, post_obj.author, 'who_can_like'):
+            if not _can_access_owner_setting(current_user, post_obj.author, 'who_can_like', cache=access_cache):
                 return JsonResponse(
                     {'status': 'error', 'message': 'Likes are disabled for this post.'},
                     status=403,
@@ -6458,9 +6741,17 @@ def toggle_like_view(request):
                 post_obj.likes.add(current_user)
                 PostLike.objects.get_or_create(post=post_obj, user=current_user)
                 liked_state = True
-                
-            post_obj.save()
-            likes_count = _post_like_count(post_obj)
+
+            can_see_likes = _can_access_owner_setting(
+                current_user,
+                post_obj.author,
+                'who_can_see_like',
+                cache=access_cache,
+            )
+            likes_count = None
+            if can_see_likes or (liked_state and current_user.user_id != post_obj.author.user_id):
+                likes_count = _post_like_count(post_obj)
+
             if liked_state and current_user.user_id != post_obj.author.user_id:
                 _create_notification(
                     user_id=post_obj.author.user_id,
@@ -6471,19 +6762,11 @@ def toggle_like_view(request):
                 )
                 if likes_count in CONTENT_MILESTONES:
                     _post_milestone_notification(post_obj, likes_count, 'likes')
-                
+
             return JsonResponse({
                 'status': 'success',
                 'liked': liked_state,
-                'likes_count': (
-                    likes_count
-                    if _can_access_owner_setting(
-                        current_user,
-                        post_obj.author,
-                        'who_can_see_like',
-                    )
-                    else None
-                ),
+                'likes_count': likes_count if can_see_likes else None,
             })
             
         except Exception as like_engine_crash:
@@ -6688,21 +6971,39 @@ def share_video_count(request, post_id):
     post.save()
     return JsonResponse({'status': 'success', 'count': post.share_count})
 
-def share_to_user(request, post_id):
+@csrf_exempt
+def share_to_user(request, post_id=None):
     if request.method == 'POST':
-        u_id = request.session.get('user_id')
-        data = json.loads(request.body)
-        target_user_id = data.get('target_user') # Jise share karna hai
-        
-        sender = UserProfile.objects.get(user_id=u_id)
-        receiver = UserProfile.objects.get(user_id=target_user_id)
-        video_post = UserPost.objects.get(id=post_id)
+        try:
+            data = json.loads(request.body.decode('utf-8'))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({'status': 'error', 'message': 'Invalid request.'}, status=400)
 
-        # Aapke Message model mein video link store karna
-        # Example logic:
-        # Message.objects.create(sender=sender, receiver=receiver, content=f"Check this: {video_post.id}", is_video_share=True)
-        
-        return JsonResponse({'status': 'success', 'message': f'Shared with @{target_user_id} 🚀'})
+        u_id = request.session.get('user_id')
+        resolved_post_id = post_id or data.get('post_id')
+        target_user_id = (data.get('receiver_id') or data.get('target_user') or '').strip()
+        if not u_id or not resolved_post_id or not target_user_id:
+            return JsonResponse({'status': 'error', 'message': 'Missing required fields!'}, status=400)
+
+        sender = UserProfile.objects.filter(user_id=u_id).first()
+        receiver = UserProfile.objects.filter(user_id=target_user_id).first()
+        post = _get_post_by_id(resolved_post_id)
+        if not sender or not receiver or not post:
+            return JsonResponse({'status': 'error', 'message': 'Not found.'}, status=404)
+
+        access_cache = {}
+        if not _can_message_user(sender, receiver, cache=access_cache):
+            return JsonResponse({'status': 'error', 'message': 'Messaging is unavailable for this recipient.'}, status=403)
+        if not _can_access_owner_setting(sender, post.author, 'who_can_share', cache=access_cache):
+            return JsonResponse({'status': 'error', 'message': 'Sharing is disabled for this post.'}, status=403)
+        if not _can_access_owner_setting(receiver, post.author, 'who_can_read', cache=access_cache):
+            return JsonResponse({'status': 'error', 'message': f'@{receiver.user_id} cannot view this private post.'}, status=403)
+
+        PostShare.objects.create(post=post, shared_by=sender, shared_to=receiver)
+        Message.objects.create(sender=sender, receiver=receiver, body=f'moon-post:{post.id}')
+        share_count = PostShare.objects.filter(post=post).count()
+        return JsonResponse({'status': 'success', 'share_count': share_count, 'message': f'Shared with @{target_user_id} 🚀'})
+    return JsonResponse({'status': 'error', 'message': 'POST required.'}, status=405)
 import json
 from django.http import JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
@@ -7886,24 +8187,24 @@ def change_account_satus(request):
 import json
 from django.http import JsonResponse
 
+@csrf_exempt
 def toggle_save_post(request):
     if request.method == 'POST':
-        data = json.loads(request.body)
+        try:
+            data = json.loads(request.body.decode('utf-8'))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({'status': 'error', 'message': 'Invalid request.'}, status=400)
         post_id = data.get('post_id')
         user_id = request.session.get('user_id')
-        
+
         if not user_id:
             return JsonResponse({'status': 'error', 'message': 'Login required'}, status=401)
-            
+
         user = UserProfile.objects.filter(user_id=user_id).first()
         if not user:
             return JsonResponse({'status': 'error', 'message': 'User not found'}, status=404)
-            
-        try:
-            post = UserPost.objects.filter(pk=ObjectId(post_id)).first()
-        except (InvalidId, TypeError, ValueError):
-            post = None
-            
+
+        post = _get_post_by_id(post_id)
         if not post:
             return JsonResponse({'status': 'error', 'message': 'Post not found'}, status=404)
 
@@ -7917,9 +8218,9 @@ def toggle_save_post(request):
         else:
             SavedPost.objects.create(user=user, post=post)
             is_saved = True
-            
+
         return JsonResponse({'status': 'success', 'is_saved': is_saved})
-        
+
     return JsonResponse({'status': 'error', 'message': 'Invalid method'}, status=405)
 
 toggle_saved_post = toggle_save_post
