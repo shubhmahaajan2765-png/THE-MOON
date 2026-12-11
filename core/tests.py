@@ -5822,6 +5822,13 @@ class TalkRoomAndPersonalChatTests(SimpleTestCase):
         self.assertNotIn('.container::before', enters_html)
         self.assertNotIn('.container::after', enters_html)
 
+    def test_tm_reset_renders_moon_glass_card_and_steps(self):
+        import pathlib
+        reset_html = (pathlib.Path(settings.BASE_DIR) / 'templates' / 'core' / 'TM reset.html').read_text(encoding='utf-8')
+        for marker in ('reset-orbs', 'moon-back-orb', 'step-dots', 'resetCardEnter', 'moon-reset-badge'):
+            self.assertIn(marker, reset_html)
+        self.assertNotIn('Algerian', reset_html)
+
 
 
 

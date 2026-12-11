@@ -4,127 +4,514 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
- 
+
     <title>The Moon - Reset Password</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/css/bootstrap.min.css" />
     <link rel="icon" type="image/x-icon" href="{% static 'TMimage1/Moon01.ico' %}">
     <style>
-        /* --- Background & Animation (Original Theme) --- */
+        :root {
+            --moon-blue: #5FBDFF;
+            --moon-violet: #7B66FF;
+            --moon-pink: #ff2e93;
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
         body {
-            margin: 0; padding: 0; background: black; color: white;
-            font-family: 'Roboto', sans-serif; height: 100vh;
-            display: flex; justify-content: center; align-items: center;
-            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', 'Roboto', sans-serif;
+            background: #03050c;
+            color: #fff;
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 28px 16px;
+            overflow-x: hidden;
+            overflow-y: auto;
         }
 
         .bg-anim {
-            position: fixed; inset: -20vmax; z-index: -1;
-            background: radial-gradient(55vmax 45vmax at 20% 30%, #2F0D66 0%, transparent 60%),
-                        radial-gradient(55vmax 55vmax at 80% 25%, #123030 0%, transparent 60%);
-            animation: hue 28s linear infinite;
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(60vmax 50vmax at 18% 22%, rgba(47, 13, 102, 0.55) 0%, transparent 62%),
+                radial-gradient(50vmax 45vmax at 84% 18%, rgba(18, 56, 74, 0.45) 0%, transparent 60%),
+                radial-gradient(55vmax 50vmax at 74% 82%, rgba(20, 47, 69, 0.5) 0%, transparent 62%),
+                radial-gradient(45vmax 40vmax at 20% 82%, rgba(74, 17, 79, 0.35) 0%, transparent 60%),
+                #03050c;
+            animation: cosmosBreathe 10s ease-in-out infinite alternate;
         }
-        @keyframes hue { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+        @keyframes cosmosBreathe {
+            0% { opacity: 0.88; transform: scale(1); }
+            100% { opacity: 1; transform: scale(1.04); }
+        }
 
         .stars {
-            position: absolute; width: 100%; height: 200%;
+            position: fixed;
+            inset: -120px;
             background: transparent url("https://www.transparenttextures.com/patterns/stardust.png") repeat;
-            animation: moveStars 100s linear infinite; z-index: 0;
+            background-size: 320px 320px;
+            animation: moveStars 90s linear infinite;
+            opacity: 0.55;
+            pointer-events: none;
+            z-index: 1;
         }
-        @keyframes moveStars { from { transform: translate(0, 0); } to { transform: translate(-500px, -500px); } }
+        @keyframes moveStars {
+            from { transform: translate3d(0, 0, 0); }
+            to { transform: translate3d(-240px, -240px, 0); }
+        }
 
-        /* --- Reset Card Design --- */
+        .shooting-star {
+            position: fixed;
+            top: 16%;
+            left: 72%;
+            width: 140px;
+            height: 2px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #ffffff, rgba(95, 189, 255, 0.65), transparent);
+            box-shadow: 0 0 10px rgba(95, 189, 255, 0.7);
+            animation: shoot 5.5s ease-in-out infinite;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 2;
+        }
+        @keyframes shoot {
+            0% { transform: translate3d(0, 0, 0) rotate(138deg); opacity: 0; }
+            8% { opacity: 1; }
+            30% { transform: translate3d(-340px, 310px, 0) rotate(138deg); opacity: 0; }
+            100% { opacity: 0; }
+        }
+
+        .back-container {
+            position: fixed;
+            top: max(16px, env(safe-area-inset-top));
+            left: 16px;
+            z-index: 30;
+        }
+        .moon-back-orb {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            border: 1px solid rgba(95, 189, 255, 0.45);
+            background: linear-gradient(145deg, rgba(16, 26, 48, 0.88), rgba(8, 12, 24, 0.92));
+            color: #eef8ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 16px rgba(95, 189, 255, 0.22);
+            transition: transform 0.18s cubic-bezier(0.22, 1.3, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+        }
+        .moon-back-orb:hover {
+            border-color: var(--moon-blue);
+            box-shadow: 0 6px 22px rgba(95, 189, 255, 0.42);
+        }
+        .moon-back-orb:active {
+            transform: scale(0.92) translateX(-2px);
+        }
+
+        /* Reset Glass Card with Contained Smaller Blur Orbs */
         .reset-card {
-            position: relative; width: 450px; padding: 40px;
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(127, 255, 212, 0.3);
-            border-radius: 20px; backdrop-filter: blur(20px);
-            box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
-            z-index: 10; text-align: center;
+            position: relative;
+            width: min(92vw, 430px);
+            padding: 32px 26px 28px;
+            background: linear-gradient(155deg, rgba(16, 22, 42, 0.86), rgba(8, 11, 22, 0.92));
+            border: 1px solid rgba(95, 189, 255, 0.34);
+            border-radius: 26px;
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 32px rgba(95, 189, 255, 0.14);
+            z-index: 10;
+            text-align: center;
+            overflow: hidden;
+            animation: resetCardEnter 520ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+        }
+        .reset-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -45%;
+            width: 55%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--moon-blue), var(--moon-pink), transparent);
+            animation: rimShimmer 3.8s ease-in-out infinite;
+            z-index: 3;
+            pointer-events: none;
+        }
+        @keyframes resetCardEnter {
+            0% { opacity: 0; transform: translateY(18px) scale(0.96); }
+            100% { opacity: 1; transform: none; }
+        }
+        @keyframes rimShimmer {
+            0% { left: -55%; opacity: 0.4; }
+            50% { opacity: 1; }
+            100% { left: 110%; opacity: 0.4; }
         }
 
-        h2 { color: #7fffd4; font-family: 'Algerian', sans-serif; margin-bottom: 30px; font-size: 2rem; }
+        .reset-orbs {
+            position: absolute;
+            inset: 14px;
+            border-radius: 20px;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .reset-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(34px);
+            opacity: 0.58;
+            will-change: transform;
+        }
+        .reset-orb.orb-violet {
+            width: 124px;
+            height: 124px;
+            top: 6%;
+            left: 8%;
+            background: radial-gradient(circle, #8a75ff 0%, rgba(123, 102, 255, 0.16) 72%, transparent 100%);
+            animation: resetOrb1 8s ease-in-out infinite alternate;
+        }
+        .reset-orb.orb-cyan {
+            width: 116px;
+            height: 116px;
+            bottom: 8%;
+            right: 8%;
+            background: radial-gradient(circle, #5FBDFF 0%, rgba(95, 189, 255, 0.16) 72%, transparent 100%);
+            animation: resetOrb2 9s ease-in-out infinite alternate;
+        }
+        .reset-orb.orb-pink {
+            width: 96px;
+            height: 96px;
+            top: 44%;
+            left: 36%;
+            background: radial-gradient(circle, rgba(255, 46, 147, 0.68) 0%, rgba(255, 46, 147, 0.1) 72%, transparent 100%);
+            animation: resetOrb3 10s ease-in-out infinite alternate;
+        }
+        @keyframes resetOrb1 {
+            0% { transform: translate3d(0, 0, 0) scale(0.92); }
+            100% { transform: translate3d(22px, 24px, 0) scale(1.06); }
+        }
+        @keyframes resetOrb2 {
+            0% { transform: translate3d(0, 0, 0) scale(0.94); }
+            100% { transform: translate3d(-22px, -20px, 0) scale(1.06); }
+        }
+        @keyframes resetOrb3 {
+            0% { transform: translate3d(-12px, 8px, 0) scale(0.88); }
+            100% { transform: translate3d(16px, -12px, 0) scale(1.04); }
+        }
 
+        .reset-inner {
+            position: relative;
+            z-index: 2;
+        }
+
+        .moon-reset-badge {
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 12px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(145deg, rgba(95, 189, 255, 0.2), rgba(123, 102, 255, 0.22));
+            border: 1px solid rgba(95, 189, 255, 0.5);
+            box-shadow: 0 0 22px rgba(95, 189, 255, 0.26);
+            color: var(--moon-blue);
+            font-size: 22px;
+            animation: badgeFloat 4s ease-in-out infinite;
+        }
+        @keyframes badgeFloat {
+            0%, 100% { transform: translateY(0); box-shadow: 0 0 20px rgba(95, 189, 255, 0.24); }
+            50% { transform: translateY(-4px); box-shadow: 0 0 30px rgba(123, 102, 255, 0.44); }
+        }
+
+        h2 {
+            color: #fff;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            margin-bottom: 6px;
+            font-size: 1.55rem;
+        }
+        .reset-subtitle {
+            font-size: 12.5px;
+            color: #9bb1c9;
+            margin-bottom: 18px;
+        }
+
+        .step-dots {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 22px;
+        }
+        .step-dot {
+            width: 24px;
+            height: 5px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14);
+            transition: width 0.28s ease, background 0.28s ease, box-shadow 0.28s ease;
+        }
+        .step-dot.active {
+            width: 38px;
+            background: linear-gradient(90deg, var(--moon-blue), var(--moon-violet));
+            box-shadow: 0 0 12px rgba(95, 189, 255, 0.55);
+        }
+        .step-dot.done {
+            background: rgba(95, 189, 255, 0.55);
+        }
+
+        .step-panel {
+            animation: stepReveal 260ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+        }
+        @keyframes stepReveal {
+            0% { opacity: 0; transform: translateY(10px) scale(0.98); }
+            100% { opacity: 1; transform: none; }
+        }
+        .step-label {
+            font-size: 13.5px;
+            color: #d6e4f2;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        .field-wrap {
+            position: relative;
+            margin-bottom: 10px;
+        }
+        .field-wrap > i {
+            position: absolute;
+            top: 50%;
+            right: 15px;
+            transform: translateY(-50%);
+            color: rgba(255, 255, 255, 0.65);
+            font-size: 15px;
+            pointer-events: none;
+            transition: color 0.2s ease, transform 0.2s ease;
+        }
+        .field-wrap:focus-within > i {
+            color: var(--moon-blue);
+            transform: translateY(-50%) scale(1.08);
+        }
         .form-control {
-            background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.4);
-            color: white; border-radius: 10px; padding: 12px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            color: #fff;
+            border-radius: 14px;
+            padding: 13px 40px 13px 15px;
+            outline: none;
+            transition: border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
         }
-        .form-control:focus { background: rgba(255, 255, 255, 0.15); color: white; border-color: #7fffd4; }
+        .form-control::placeholder {
+            color: rgba(215, 228, 244, 0.55);
+        }
+        .form-control:focus {
+            background: rgba(255, 255, 255, 0.13);
+            color: #fff;
+            border-color: var(--moon-blue);
+            box-shadow: 0 0 0 3px rgba(95, 189, 255, 0.2);
+        }
 
         .btn-reset {
-            width: 100%; padding: 12px; background: #7fffd4; color: black;
-            border: none; border-radius: 10px; font-weight: bold;
-            transition: 0.3s; cursor: pointer;
+            width: 100%;
+            padding: 13px 16px;
+            background: linear-gradient(120deg, #5FBDFF, #7B66FF, #ff2e93);
+            background-size: 180% 180%;
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.26);
+            border-radius: 14px;
+            font-weight: 800;
+            font-size: 15px;
+            letter-spacing: 0.4px;
+            box-shadow: 0 10px 26px rgba(95, 189, 255, 0.28);
+            transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), box-shadow 0.22s ease, background-position 0.35s ease, opacity 0.2s ease;
+            cursor: pointer;
         }
-        .btn-reset:hover { background: white; transform: scale(1.05); }
+        .btn-reset:hover:not(:disabled) {
+            background-position: 100% 50%;
+            box-shadow: 0 12px 32px rgba(123, 102, 255, 0.44);
+        }
+        .btn-reset:active:not(:disabled) {
+            transform: scale(0.96);
+        }
+        .btn-reset:disabled {
+            opacity: 0.65;
+            cursor: wait;
+        }
 
-        .input-error { color: #ff4c4c; font-size: 13px; display: none; margin-top: 5px; }
+        .input-error {
+            color: #ff6b7a;
+            font-size: 13px;
+            display: none;
+            margin: 6px 0 4px;
+            text-align: center;
+        }
         .hidden { display: none; }
-        
-        /* Masked Box Style */
-        .masked-box { 
-            background: rgba(127, 255, 212, 0.1); 
-            padding: 20px; 
-            border-radius: 15px; 
-            margin-bottom: 20px; 
-            border: 1px dashed #7fffd4; 
+
+        /* Masked Recovery Box */
+        .masked-box {
+            background: linear-gradient(145deg, rgba(95, 189, 255, 0.12), rgba(123, 102, 255, 0.1));
+            padding: 20px 16px;
+            border-radius: 18px;
+            margin-bottom: 14px;
+            border: 1px solid rgba(95, 189, 255, 0.36);
+            box-shadow: inset 0 0 18px rgba(95, 189, 255, 0.08);
         }
-        .masked-box i { font-size: 35px; color: #7fffd4; margin-bottom: 10px; }
-		
-		/* ✅ Back Button Styling */
-        .back-container { position: absolute; top: 20px; left: 20px; z-index: 30; }
-        .back-btn {
-            background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.2);
-            color: #5FBDFF; width: 40px; height: 40px; border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer; backdrop-filter: blur(5px); font-size: 18px; transition: 0.3s;
+        .masked-box i {
+            font-size: 30px;
+            color: var(--moon-blue);
+            margin-bottom: 10px;
+            filter: drop-shadow(0 0 10px rgba(95, 189, 255, 0.55));
         }
-        .back-btn:hover { background: #5FBDFF; color: black; box-shadow: 0 0 15px rgba(95, 189, 255, 0.5); transform: scale(1.1); }
+        #userMaskedInfo {
+            display: block;
+            font-weight: 700;
+            font-size: 15px;
+            color: #fff;
+            word-break: break-word;
+        }
+        #methodText {
+            color: #b7cde2;
+            font-size: 12.5px;
+            margin-bottom: 6px;
+        }
+
+        .back-link {
+            color: #a9dfff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 18px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+        .back-link:hover {
+            color: #fff;
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            .reset-card {
+                width: min(92vw, 400px);
+                padding: 28px 20px 24px;
+                border-radius: 22px;
+            }
+            .reset-orb.orb-violet { width: 104px; height: 104px; }
+            .reset-orb.orb-cyan { width: 98px; height: 98px; }
+            .reset-orb.orb-pink { width: 84px; height: 84px; }
+            h2 { font-size: 1.4rem; }
+        }
     </style>
 </head>
 <body>
     <div class="bg-anim"></div>
     <div class="stars"></div>
+    <div class="shooting-star"></div>
+
+    <div class="back-container">
+        <button type="button" class="moon-back-orb" onclick="location.href='{% url 'tm_enters' %}'" aria-label="Back to Login">
+            <i class="fa-solid fa-chevron-left"></i>
+        </button>
+    </div>
 
     <div class="reset-card">
-        <h2>RESET PASSWORD</h2>
-        
-        <div id="step1">
-            <p>Enter your User ID</p>
-            <input type="text" id="userId" class="form-control" placeholder="Username / ID">
-            <div id="idError" class="input-error">Could not check ID. Please try again.</div>
+        <div class="reset-orbs" aria-hidden="true">
+            <span class="reset-orb orb-violet"></span>
+            <span class="reset-orb orb-cyan"></span>
+            <span class="reset-orb orb-pink"></span>
         </div>
 
-        <div id="step2" class="hidden">
-            <div class="masked-box">
-                <i id="methodIcon" class="fa fa-envelope-open"></i><br>
-                <span id="userMaskedInfo"></span>
+        <div class="reset-inner">
+            <div class="moon-reset-badge" aria-hidden="true">
+                <i class="fa-solid fa-key"></i>
             </div>
-            <p id="methodText" class="small">Click Next to send OTP.</p>
-        </div>
+            <h2>Reset Password</h2>
+            <p class="reset-subtitle">Recover access to your MoonWay account</p>
 
-        <div id="step3" class="hidden">
-            <p>Verification code sent!</p>
-            <input type="text" id="otpValue" class="form-control text-center" placeholder="6-Digit OTP" maxlength="6" style="letter-spacing: 5px;">
-            <div id="otpError" class="input-error"></div>
-        </div>
+            <div class="step-dots" id="stepDots" aria-hidden="true">
+                <span class="step-dot active" data-step="1"></span>
+                <span class="step-dot" data-step="2"></span>
+                <span class="step-dot" data-step="3"></span>
+                <span class="step-dot" data-step="4"></span>
+            </div>
 
-        <div id="step4" class="hidden">
-            <p>Set your new password</p>
-            <input type="password" id="newPassword" class="form-control mb-2" placeholder="New Password">
-            <input type="password" id="confirmPassword" class="form-control" placeholder="Confirm Password">
-            <div id="finalError" class="input-error">Passwords mismatch or too short!</div>
-        </div>
+            <div id="step1" class="step-panel">
+                <p class="step-label">Enter your User ID</p>
+                <div class="field-wrap">
+                    <input type="text" id="userId" class="form-control" placeholder="Username / User ID" autocomplete="username">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+                <div id="idError" class="input-error">Could not check ID. Please try again.</div>
+            </div>
 
-        <button class="btn-reset mt-3" id="nextBtn">Continue</button>
-        <a href="/" class="back-link" style="color:#ccc; display:block; margin-top:20px; font-size:0.8rem;">Back to Login</a>
+            <div id="step2" class="step-panel hidden">
+                <div class="masked-box">
+                    <i id="methodIcon" class="fa fa-envelope-open"></i>
+                    <span id="userMaskedInfo"></span>
+                </div>
+                <p id="methodText" class="small">Tap Continue to send verification OTP.</p>
+            </div>
+
+            <div id="step3" class="step-panel hidden">
+                <p class="step-label">Verification code sent!</p>
+                <div class="field-wrap">
+                    <input type="text" id="otpValue" class="form-control text-center" placeholder="6-Digit OTP" maxlength="6" inputmode="numeric" style="letter-spacing: 6px; padding-right: 15px; font-weight: 700; font-size: 1.1rem;">
+                </div>
+                <div id="otpError" class="input-error"></div>
+            </div>
+
+            <div id="step4" class="step-panel hidden">
+                <p class="step-label">Set your new password</p>
+                <div class="field-wrap">
+                    <input type="password" id="newPassword" class="form-control" placeholder="New Password" autocomplete="new-password">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+                <div class="field-wrap">
+                    <input type="password" id="confirmPassword" class="form-control" placeholder="Confirm Password" autocomplete="new-password">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div id="finalError" class="input-error">Passwords mismatch or too short!</div>
+            </div>
+
+            <button class="btn-reset mt-3" id="nextBtn">Continue</button>
+            <a href="{% url 'tm_enters' %}" class="back-link"><i class="fa-solid fa-arrow-left"></i> Back to Login</a>
+        </div>
     </div>
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script>
         const csrftoken = "{{ csrf_token }}";
         let currentStep = 1;
-        let recoveryMethod = 'email'; // Default
+        let recoveryMethod = 'email';
+
+        function updateStepDots(step) {
+            document.querySelectorAll('#stepDots .step-dot').forEach(dot => {
+                const n = Number(dot.dataset.step);
+                dot.classList.toggle('active', n === step);
+                dot.classList.toggle('done', n < step);
+            });
+        }
+
+        document.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' && ev.target && ev.target.classList.contains('form-control')) {
+                ev.preventDefault();
+                $("#nextBtn").trigger('click');
+            }
+        });
 
         $("#nextBtn").click(function() {
             $(".input-error").hide();
@@ -142,9 +529,9 @@
 
             if (currentStep === 1) {
                 if(!uId) { $("#idError").text("Enter User ID").show(); return; }
-                sendAjax({ action: 'check_id', user_id: uId }, 
-                    (r) => { 
-                        // Backend decides logic: if email exists, use it, else phone
+                $("#nextBtn").text("Checking...").prop('disabled', true);
+                sendAjax({ action: 'check_id', user_id: uId },
+                    (r) => {
                         if(r.method === 'email') {
                             $("#methodIcon").attr('class', 'fa fa-envelope-open');
                             $("#userMaskedInfo").text(r.masked_email);
@@ -156,57 +543,68 @@
                             $("#methodText").text("An OTP will be sent via SMS.");
                             recoveryMethod = 'sms';
                         }
-                        $("#step1").hide(); 
-                        $("#step2").removeClass('hidden').show(); 
-                        currentStep = 2; 
+                        $("#step1").hide();
+                        $("#step2").removeClass('hidden').show();
+                        $("#nextBtn").text("Send OTP").prop('disabled', false);
+                        currentStep = 2;
+                        updateStepDots(2);
                     },
                     (res) => {
                         const message = res.responseJSON && res.responseJSON.message;
                         $("#idError").text(message || "Could not check ID. Please try again.").show();
+                        $("#nextBtn").text("Continue").prop('disabled', false);
                     });
-            } 
+            }
             else if (currentStep === 2) {
                 $("#nextBtn").text("Sending...").prop('disabled', true);
-                sendAjax({ action: 'send_otp', user_id: uId, method: recoveryMethod }, 
-                    () => { 
-                        $("#step2").hide(); 
-                        $("#step3").removeClass('hidden').show(); 
+                sendAjax({ action: 'send_otp', user_id: uId, method: recoveryMethod },
+                    () => {
+                        $("#step2").hide();
+                        $("#step3").removeClass('hidden').show();
                         $("#nextBtn").text("Verify OTP").prop('disabled', false);
-                        currentStep = 3; 
+                        currentStep = 3;
+                        updateStepDots(3);
                     },
                     (res) => {
                         const message = res.responseJSON && res.responseJSON.message;
                         $("#methodText").text(message || "Error sending OTP. Please try again.");
-                        $("#nextBtn").text("Continue").prop('disabled', false);
+                        $("#nextBtn").text("Send OTP").prop('disabled', false);
                     });
-            } 
+            }
             else if (currentStep === 3) {
                 const otp = $("#otpValue").val().trim();
                 if(!otp) { $("#otpError").text("Please enter OTP").show(); return; }
-
+                $("#nextBtn").text("Verifying...").prop('disabled', true);
                 sendAjax({ action: 'verify_otp', otp: otp, user_id: uId },
-                    () => { 
-                        $("#step3").hide(); 
-                        $("#step4").removeClass('hidden').show(); 
-                        $("#nextBtn").text("Finish Reset"); 
-                        currentStep = 4; 
+                    () => {
+                        $("#step3").hide();
+                        $("#step4").removeClass('hidden').show();
+                        $("#nextBtn").text("Finish Reset").prop('disabled', false);
+                        currentStep = 4;
+                        updateStepDots(4);
                     },
-                    (res) => { 
-                        $("#otpError").text(res.responseJSON.message || "Invalid OTP").show(); 
+                    (res) => {
+                        const message = res.responseJSON && res.responseJSON.message;
+                        $("#otpError").text(message || "Invalid OTP").show();
+                        $("#nextBtn").text("Verify OTP").prop('disabled', false);
                     });
-            } 
+            }
             else if (currentStep === 4) {
                 const p1 = $("#newPassword").val();
                 const p2 = $("#confirmPassword").val();
 
-                if (p1 !== p2 || p1.length < 6) { 
-                    $("#finalError").text(p1 !== p2 ? "Passwords mismatch!" : "Too short (min 6)!").show(); 
-                    return; 
+                if (p1 !== p2 || p1.length < 6) {
+                    $("#finalError").text(p1 !== p2 ? "Passwords mismatch!" : "Too short (min 6)!").show();
+                    return;
                 }
-
+                $("#nextBtn").text("Updating...").prop('disabled', true);
                 sendAjax({ action: 'reset_now', new_password: p1, user_id: uId },
                     () => { window.location.href = "{% url 'tm_enters' %}"; },
-                    (res) => { $("#finalError").text(res.responseJSON.message || "Error!").show(); }
+                    (res) => {
+                        const message = res.responseJSON && res.responseJSON.message;
+                        $("#finalError").text(message || "Error resetting password!").show();
+                        $("#nextBtn").text("Finish Reset").prop('disabled', false);
+                    }
                 );
             }
         });
