@@ -4580,7 +4580,7 @@ class _MemRadioQS:
                 matched = str(val).lower() in str(cls._get_field_val(obj, key[:-11]) or '').lower()
             else:
                 actual = cls._get_field_val(obj, key)
-                if isinstance(actual, (list, tuple, set)):
+                if isinstance(actual, (cls, list, tuple, set)):
                     target_cmp = str(cls._norm_cmp(val))
                     matched = any(str(cls._norm_cmp(el)) == target_cmp for el in actual)
                 elif key in ('pk', 'id', '_id') or key.endswith('_id') or hasattr(val, '_id') or hasattr(val, 'pk'):
@@ -4610,6 +4610,9 @@ class _MemRadioQS:
         matched = any(results) if q_obj.connector == Q.OR else all(results)
         return (not matched) if q_obj.negated else matched
 
+    def all(self):
+        return self
+
     def filter(self, *args, **kwargs):
         matched_items = [
             o for o in self._items
@@ -4627,6 +4630,16 @@ class _MemRadioQS:
             attr = field[1:] if desc else field
             items.sort(key=lambda o: (getattr(o, attr, None) is None, getattr(o, attr, '') or ''), reverse=desc)
         return _MemRadioQS(self._store, items)
+
+    def distinct(self):
+        seen = []
+        unique = []
+        for obj in self._items:
+            marker = getattr(obj, 'pk', None) or getattr(obj, 'id', None) or id(obj)
+            if marker not in seen:
+                seen.append(marker)
+                unique.append(obj)
+        return _MemRadioQS(self._store, unique)
 
     def values_list(self, *fields, flat=False):
         if flat and len(fields) == 1:
@@ -4720,7 +4733,13 @@ class _MemRadioManager:
 
     def create(self, **kwargs):
         oid = self._next_oid()
-        defaults = self._defaults_fn(oid)
+        defaults = dict(self._defaults_fn(oid))
+        for k, v in kwargs.items():
+            if not k.endswith('_id') and f'{k}_id' not in defaults and f'{k}_id' not in kwargs:
+                if hasattr(v, 'pk'):
+                    defaults[f'{k}_id'] = v.pk
+                elif hasattr(v, 'id'):
+                    defaults[f'{k}_id'] = v.id
         obj = _FakeRadioObject(self._store, defaults=defaults, **kwargs)
         obj.save()
         return obj
@@ -5475,6 +5494,7 @@ class PrivateOrbitTrackRequestTests(SimpleTestCase):
         stack.enter_context(patch('core.views.MemoryFolder.objects', _MemRadioManager([], lambda oid: {}, MemoryFolder)))
         stack.enter_context(patch('core.views.StoryMemory.objects', _MemRadioManager([], lambda oid: {}, StoryMemory)))
         stack.enter_context(patch('core.views.Message.objects', _MemRadioManager([], lambda oid: {}, Message)))
+        stack.enter_context(patch('core.views.Group.objects', _MemRadioManager([], lambda oid: {}, Group)))
         return stack
 
     def test_private_orbit_request_waiting_confirm_retrack_and_dual_private(self):
@@ -6197,6 +6217,189 @@ class ProfileFeedShareAndSpeedTests(SimpleTestCase):
             self.assertContains(res, '3h ago')
             self.assertContains(res, 'data-time-iso=')
             self.assertContains(res, 'formatRelativeChatTime')
+
+    def test_share_post_and_profile_to_group_renders_cards_in_group_chat(self):
+        from .views import (
+            api_send_profile_link,
+            group_chat_view,
+            profile_view,
+            send_profile_page,
+            share_moon_mates_api,
+            share_post_direct,
+            show_user_posts,
+            tm_feed_area_view,
+        )
+
+        group_id = '507f1f77bcf86cd799439022'
+        outsider = SimpleNamespace(
+            id=9, pk=9, user_id='outsider_sam', first_name='Sam', last_name='Out',
+            bio='', mood='', hobbies='', interests='', is_private=False,
+            who_can_read='everyone', dp=None, blocked_users=_MemRadioQS([], []),
+            profile_picture=SimpleNamespace(url='/static/TMimage1/dd.png'),
+        )
+        group_obj = SimpleNamespace(
+            id=group_id,
+            pk=group_id,
+            name='Moon Squad GP',
+            dp=None,
+            created_by=self.me,
+            created_at=timezone.now(),
+            member_blocks={},
+            admin_ids=['alpha_me'],
+            members=_MemRadioQS([self.me, self.mate_tracker], [self.me, self.mate_tracker]),
+        )
+        post_obj = SimpleNamespace(
+            id='507f1f77bcf86cd799439011',
+            pk='507f1f77bcf86cd799439011',
+            author=self.mate_tracker,
+            post_caption='Group Post Preview',
+            post_image=SimpleNamespace(url='/media/grouppost.jpg'),
+            media_type='image',
+            likes=_MemRadioQS([], []),
+            created_at=timezone.now(),
+        )
+        users_mgr = _MemRadioManager(
+            [self.me, self.mate_tracker, self.mate_encoded, outsider],
+            lambda oid: {'pk': str(oid)}, UserProfile,
+        )
+        posts_mgr = _MemRadioManager([post_obj], lambda oid: {}, UserPost)
+        groups_mgr = _MemRadioManager([group_obj], lambda oid: {'pk': str(oid)}, Group)
+        group_messages_store = []
+        group_msgs_mgr = _MemRadioManager(
+            group_messages_store,
+            lambda oid: {
+                'id': str(oid),
+                'timestamp': timezone.now(),
+                'is_system': False,
+                'media': SimpleNamespace(name=''),
+                'video_note': SimpleNamespace(name=''),
+                'voice_note': SimpleNamespace(name=''),
+            },
+            GroupMessage,
+        )
+        read_states_mgr = _MemRadioManager([], lambda oid: {}, GroupReadState)
+        empty_mgr = _MemRadioManager([], lambda oid: {})
+
+        from contextlib import ExitStack
+        with ExitStack() as stack:
+            for target, new_obj in [
+                ('core.views.get_object_or_404', lambda cls, **kw: cls.objects.get(**kw)),
+                ('core.views.UserProfile.objects', users_mgr),
+                ('core.views.UserPost.objects', posts_mgr),
+                ('core.views.Group.objects', groups_mgr),
+                ('core.views.GroupMessage.objects', group_msgs_mgr),
+                ('core.views.GroupReadState.objects', read_states_mgr),
+                ('core.views.PostShare.objects', empty_mgr),
+                ('core.views.PostLike.objects', empty_mgr),
+                ('core.views.PostStar.objects', empty_mgr),
+                ('core.views.PostComment.objects', empty_mgr),
+                ('core.views.SavedPost.objects', empty_mgr),
+                ('core.views.BlockList.objects', empty_mgr),
+                ('core.views.follower_following.objects', empty_mgr),
+                ('core.views.TrackRequest.objects', empty_mgr),
+                ('core.views.Notification.objects', empty_mgr),
+                ('core.views.Story.objects', empty_mgr),
+                ('core.views.StoryMemory.objects', empty_mgr),
+                ('core.views.MemoryFolder.objects', empty_mgr),
+                ('core.views.Product.objects', empty_mgr),
+                ('core.views.QA_Session.objects', empty_mgr),
+                ('core.views.VoiceNote.objects', empty_mgr),
+                ('core.views.Message.objects', empty_mgr),
+                ('core.views.ActiveVoiceRecording.objects', empty_mgr),
+                ('core.views.SavedChatMessage.objects', empty_mgr),
+                ('core.views.HiddenPersonalChat.objects', empty_mgr),
+            ]:
+                if target == 'core.views.get_object_or_404':
+                    stack.enter_context(patch(target, side_effect=new_obj))
+                else:
+                    stack.enter_context(patch(target, new_obj))
+            # 1. Non-member cannot share post or profile to group (403)
+            denied_post_req = self.factory.post(
+                '/share_post/',
+                data=json.dumps({'post_id': str(post_obj.id), 'group_id': group_id}),
+                content_type='application/json',
+            )
+            denied_post_req.session = _FakeSession({'user_id': 'outsider_sam'})
+            self.assertEqual(share_post_direct(denied_post_req).status_code, 403)
+
+            denied_prof_req = self.factory.post(
+                '/api/send_link/',
+                data=json.dumps({'group_id': group_id, 'profile_user_id': 'Parth jain', 'link': '/tm_profile/Parth%20jain/'}),
+                content_type='application/json',
+            )
+            denied_prof_req.session = _FakeSession({'user_id': 'outsider_sam'})
+            self.assertEqual(api_send_profile_link(denied_prof_req).status_code, 403)
+
+            # 2. Member shares post & profile into group
+            post_req = self.factory.post(
+                '/share_post/',
+                data=json.dumps({'post_id': str(post_obj.id), 'group_id': group_id}),
+                content_type='application/json',
+            )
+            post_req.session = _FakeSession({'user_id': 'alpha_me'})
+            post_res = share_post_direct(post_req)
+            self.assertEqual(post_res.status_code, 200)
+            self.assertEqual(json.loads(post_res.content)['chat_url'], f'/group_chat/{group_id}/')
+
+            prof_req = self.factory.post(
+                '/api/send_link/',
+                data=json.dumps({'group_id': group_id, 'profile_user_id': 'Parth jain', 'link': '/tm_profile/Parth%20jain/'}),
+                content_type='application/json',
+            )
+            prof_req.session = _FakeSession({'user_id': 'alpha_me'})
+            prof_res = api_send_profile_link(prof_req)
+            self.assertEqual(prof_res.status_code, 200)
+            self.assertEqual(json.loads(prof_res.content)['chat_url'], f'/group_chat/{group_id}/')
+            self.assertEqual(len(group_messages_store), 2)
+
+            # 3. Group chat renders shared post + shared profile cards with private, no-store
+            gc_req = self.factory.get(f'/group_chat/{group_id}/')
+            gc_req.session = _FakeSession({'user_id': 'alpha_me'})
+            gc_res = group_chat_view(gc_req, group_id)
+            self.assertEqual(gc_res.status_code, 200)
+            self.assertEqual(gc_res.get('Cache-Control'), 'private, no-store')
+            self.assertContains(gc_res, 'share-card')
+            self.assertContains(gc_res, 'Group Post Preview')
+            self.assertContains(gc_res, f'/show_user_posts/tracker_bob/?post_id={post_obj.id}')
+            self.assertContains(gc_res, '/tm_profile/Parth jain/')
+            self.assertContains(gc_res, '@Parth jain')
+
+            # 4. API & share sheets expose Groups (GP) tab and handlers
+            api_req = self.factory.get('/api/share_moon_mates/')
+            api_req.session = _FakeSession({'user_id': 'alpha_me'})
+            api_res = share_moon_mates_api(api_req)
+            self.assertEqual(api_res.status_code, 200)
+            api_data = json.loads(api_res.content)
+            self.assertEqual(api_data['groups'][0]['id'], group_id)
+            self.assertEqual(api_data['groups'][0]['name'], 'Moon Squad GP')
+
+            feed_req = self.factory.get('/feed/')
+            feed_req.session = _FakeSession({'user_id': 'alpha_me'})
+            feed_res = tm_feed_area_view(feed_req)
+            self.assertEqual(feed_res.status_code, 200)
+            self.assertContains(feed_res, 'Groups (GP)')
+            self.assertContains(feed_res, 'sendGroupPostShare')
+
+            prof_page_req = self.factory.get('/tm_profile/tracker_bob/')
+            prof_page_req.session = _FakeSession({'user_id': 'alpha_me'})
+            prof_page_res = profile_view(prof_page_req, 'tracker_bob')
+            self.assertEqual(prof_page_res.status_code, 200)
+            self.assertContains(prof_page_res, 'Groups (GP)')
+            self.assertContains(prof_page_res, 'sendProfileToGroup')
+
+            posts_page_req = self.factory.get('/show_user_posts/tracker_bob/')
+            posts_page_req.session = _FakeSession({'user_id': 'alpha_me'})
+            posts_page_res = show_user_posts(posts_page_req, 'tracker_bob')
+            self.assertEqual(posts_page_res.status_code, 200)
+            self.assertContains(posts_page_res, 'Groups (GP)')
+            self.assertContains(posts_page_res, 'sendPostShareToGroup')
+
+            send_page_req = self.factory.get('/send-profile-to/')
+            send_page_req.session = _FakeSession({'user_id': 'alpha_me'})
+            send_page_res = send_profile_page(send_page_req)
+            self.assertEqual(send_page_res.status_code, 200)
+            self.assertContains(send_page_res, 'Groups (GP)')
+            self.assertContains(send_page_res, 'sendNowToGroup')
 
 
 

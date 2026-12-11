@@ -52,6 +52,19 @@
         .send-btn.sent { background: rgba(46, 204, 113, 0.18); color: #86efac; border: 1px solid rgba(46, 204, 113, 0.55); cursor: default; }
         #send-profile-status { min-height: 18px; font-size: 12.5px; color: #7dd3fc; margin-top: 8px; }
         #send-profile-status.error { color: #fda4af; }
+        .moon-share-tabs { display: flex; gap: 8px; margin-top: 12px; }
+        .moon-share-tab {
+            flex: 1; padding: 9px 12px; border-radius: 999px;
+            border: 1px solid rgba(255,255,255,0.14);
+            background: rgba(255,255,255,0.05); color: #94a3b8;
+            font-size: 12.5px; font-weight: 700; cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .moon-share-tab.active {
+            background: linear-gradient(135deg, rgba(95,189,255,0.22), rgba(47,13,102,0.5));
+            border-color: var(--moon-blue); color: #fff;
+            box-shadow: 0 4px 14px rgba(95,189,255,0.22);
+        }
     </style>
 </head>
 <body>
@@ -65,12 +78,16 @@
     <div class="search-container">
         <form action="" method="GET">
             <input type="hidden" name="target_url" value="{{ target_url }}">
-            <input type="text" id="sendProfileSearchInput" name="q" class="search-box" placeholder="Search Moon ID or name..." value="{{ request.GET.q }}" oninput="filterSendProfileUsers()">
+            <input type="text" id="sendProfileSearchInput" name="q" class="search-box" placeholder="Search Moon Mate or Group..." value="{{ request.GET.q }}" oninput="filterSendProfileUsers()">
         </form>
+        <div class="moon-share-tabs">
+            <button type="button" class="moon-share-tab active" data-share-tab="mates" onclick="switchSendProfileTab('mates')">Moon Mates</button>
+            <button type="button" class="moon-share-tab" data-share-tab="groups" onclick="switchSendProfileTab('groups')"><i class="fa-solid fa-users"></i> Groups (GP)</button>
+        </div>
         <div id="send-profile-status" aria-live="polite"></div>
     </div>
 
-    <div class="user-list">
+    <div class="user-list" id="sendProfileMatesList">
         <h4 style="color: #444; margin-bottom: 15px; font-size: 12px; letter-spacing: 1px;">SUGGESTIONS</h4>
         {% for u in users %}
         <div class="user-card" data-search="{{ u.user_id|lower }} {{ u.first_name|default:''|lower }} {{ u.last_name|default:''|lower }}">
@@ -90,15 +107,47 @@
         {% endfor %}
     </div>
 
+    <div class="user-list" id="sendProfileGroupList" style="display: none;">
+        <h4 style="color: #444; margin-bottom: 15px; font-size: 12px; letter-spacing: 1px;">GROUPS (GP)</h4>
+        {% for gp in my_groups %}
+        <div class="user-card" data-search="{{ gp.name|lower }}">
+            <div class="user-info">
+                <img src="{% if gp.dp %}{{ gp.dp.url }}{% else %}{% static 'TMimage1/gpdef.png' %}{% endif %}"
+                     class="user-dp" loading="lazy"
+                     onerror="this.src='{% static 'TMimage1/gpdef.png' %}'">
+                <div class="user-ids">
+                    <b>{{ gp.name }}</b>
+                    <span style="color:#7dd3fc;">Group Chat</span>
+                </div>
+            </div>
+            <button type="button" class="send-btn" onclick="sendNowToGroup(this, '{{ gp.id|escapejs }}', '{{ gp.name|escapejs }}')">Send</button>
+        </div>
+        {% empty %}
+        <p style="text-align: center; color: #555; margin-top: 50px;">No groups yet. Create one in Talk Room to share here.</p>
+        {% endfor %}
+    </div>
+
     <script>
         function getSendProfileCsrf() {
             const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
             return (m ? decodeURIComponent(m[1]) : '') || '{{ csrf_token }}';
         }
 
+        function switchSendProfileTab(tabName) {
+            const active = tabName === 'groups' ? 'groups' : 'mates';
+            document.querySelectorAll('.moon-share-tab').forEach(tab => {
+                tab.classList.toggle('active', tab.getAttribute('data-share-tab') === active);
+            });
+            const matesList = document.getElementById('sendProfileMatesList');
+            const groupsList = document.getElementById('sendProfileGroupList');
+            if (matesList) matesList.style.display = active === 'mates' ? 'block' : 'none';
+            if (groupsList) groupsList.style.display = active === 'groups' ? 'block' : 'none';
+            filterSendProfileUsers();
+        }
+
         function filterSendProfileUsers() {
             const q = (document.getElementById('sendProfileSearchInput')?.value || '').trim().toLowerCase();
-            document.querySelectorAll('.user-list .user-card').forEach(card => {
+            document.querySelectorAll('#sendProfileMatesList .user-card, #sendProfileGroupList .user-card').forEach(card => {
                 const text = (card.getAttribute('data-search') || '').toLowerCase();
                 card.style.display = !q || text.includes(q) ? 'flex' : 'none';
             });
@@ -149,6 +198,69 @@
                     const link = document.createElement('a');
                     link.href = chatHref;
                     link.textContent = 'View in Chat →';
+                    link.style.cssText = 'color:#5FBDFF; font-weight:700; text-decoration:underline; margin-left:6px;';
+                    statusEl.append(msgSpan, link);
+                }
+            })
+            .catch(err => {
+                btn.textContent = 'Send';
+                btn.classList.remove('sent');
+                btn.disabled = false;
+                if (statusEl) {
+                    statusEl.classList.add('error');
+                    statusEl.textContent = err.message || 'Unable to share profile.';
+                }
+            })
+            .finally(() => {
+                delete btn.dataset.pending;
+            });
+        }
+
+        function sendNowToGroup(btn, groupId, groupName) {
+            if (!btn || !groupId || btn.dataset.pending === '1' || btn.classList.contains('sent')) return;
+            btn.dataset.pending = '1';
+
+            const targetLink = "{{ target_url|escapejs }}";
+            const statusEl = document.getElementById('send-profile-status');
+            const label = groupName || 'Group';
+
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+            btn.disabled = true;
+            if (statusEl) {
+                statusEl.classList.remove('error');
+                statusEl.textContent = `Sending profile to ${label}...`;
+            }
+
+            fetch('/api/send_link/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getSendProfileCsrf() },
+                body: JSON.stringify({
+                    'group_id': groupId,
+                    'link': targetLink
+                })
+            })
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Unable to share profile right now.');
+                }
+                return data;
+            })
+            .then(data => {
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+                btn.classList.add('sent');
+                btn.disabled = true;
+                const chatHref = data.chat_url || `/group_chat/${encodeURIComponent(groupId)}/`;
+                if (statusEl) {
+                    statusEl.classList.remove('error');
+                    statusEl.replaceChildren();
+                    const msgSpan = document.createElement('span');
+                    msgSpan.textContent = `Shared profile to ${label} ✓ `;
+                    const link = document.createElement('a');
+                    link.href = chatHref;
+                    link.textContent = 'View Group →';
                     link.style.cssText = 'color:#5FBDFF; font-weight:700; text-decoration:underline; margin-left:6px;';
                     statusEl.append(msgSpan, link);
                 }

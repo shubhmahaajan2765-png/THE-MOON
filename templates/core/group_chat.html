@@ -81,6 +81,12 @@
         .member-trigger { border: 1px solid #303944; background: #151b22; color: #dce7f2; border-radius: 999px; padding: 7px 11px; display:flex; align-items:center; gap:7px; cursor:pointer; }
         .member-trigger span { font-size: 12px; }
         .chat-container.wallpaper { background-size: cover; background-position: center; }
+        .share-card { display:block; width:min(260px, 100%); max-width:100%; overflow:hidden; border-radius:14px; background:rgba(0,0,0,.62); color:#fff; text-decoration:none; border:1px solid rgba(95,189,255,.28); margin-top:4px; }
+        .share-card img, .share-card video { display:block; width:100%; max-height:240px; object-fit:cover; margin-top:0; border-radius:0; }
+        .share-card-copy { display:block; padding:10px 12px; min-width:0; }
+        .share-card-title { display:block; font-size:14px; font-weight:bold; overflow-wrap:anywhere; }
+        .share-card-subtitle { display:block; margin-top:4px; color:#7dd3fc; font-size:12px; overflow-wrap:anywhere; }
+        .shared-post-caption { display:block; margin-top:5px; color:#d5d5d5; font-size:12px; line-height:1.35; overflow-wrap:anywhere; }
         .msg.system { align-self:center; max-width:92%; padding:7px 12px; border:1px solid rgba(95,189,255,.2); background:rgba(16,25,34,.86); color:#b8c8d8; border-radius:999px; text-align:center; font-size:12px; animation:popIn .35s ease both; }
         .member-overlay, .leave-overlay { position:fixed; inset:0; z-index:30; display:none; background:rgba(0,0,0,.64); backdrop-filter:blur(7px); }
         .member-overlay.active, .leave-overlay.active { display:flex; }
@@ -150,7 +156,34 @@
                     <div style="color:var(--moon-blue); font-size: 0.7rem; font-weight: bold; margin-bottom: 3px;">@{{ msg.sender.user_id }}</div>
                 {% endif %}
                 
-                {% if msg.body %}
+                {% if msg.shared_post %}
+                    <a class="share-card moon-gp-anim" href="/show_user_posts/{{ msg.shared_post.author.user_id }}/?post_id={{ msg.shared_post.id }}">
+                        {% if msg.shared_post.post_image %}
+                            {% if msg.shared_post.media_type == 'video' %}
+                                <video src="{{ msg.shared_post.post_image.url }}" muted playsinline preload="metadata"></video>
+                            {% else %}
+                                <img src="{{ msg.shared_post.post_image.url }}" alt="Shared post">
+                            {% endif %}
+                        {% endif %}
+                        <span class="share-card-copy">
+                            <span class="share-card-title">Shared post</span>
+                            <span class="share-card-subtitle">@{{ msg.shared_post.author.user_id }}</span>
+                            {% if msg.shared_post.post_caption %}<span class="shared-post-caption">{{ msg.shared_post.post_caption|truncatechars:140 }}</span>{% endif %}
+                        </span>
+                    </a>
+                {% elif msg.shared_profile %}
+                    <a class="share-card moon-gp-anim" href="/tm_profile/{{ msg.shared_profile.user_id }}/">
+                        {% if msg.shared_profile.profile_picture %}
+                            <img src="{{ msg.shared_profile.profile_picture.url }}" alt="@{{ msg.shared_profile.user_id }}">
+                        {% endif %}
+                        <span class="share-card-copy">
+                            <span class="share-card-title">{{ msg.shared_profile.first_name }} {{ msg.shared_profile.last_name }}</span>
+                            <span class="share-card-subtitle">@{{ msg.shared_profile.user_id }}</span>
+                        </span>
+                    </a>
+                {% elif msg.shared_item_unavailable %}
+                    <div style="font-size: 0.9rem; color: #cbd5e1;">This shared post or profile is no longer available.</div>
+                {% elif msg.body %}
                     <div style="font-size: 0.95rem; word-break: break-word;">{{ msg.body }}</div>
                 {% endif %}
                 
@@ -434,8 +467,20 @@
             }
             window.location.href = url;
         }
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) window.location.reload();
+        });
+        document.querySelectorAll('#chatBox .share-card').forEach(card => {
+            card.addEventListener('click', event => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                const href = card.getAttribute('href');
+                if (!href) return;
+                event.preventDefault();
+                navigateGroupUrl(href, card, event, 'open');
+            });
+        });
         if (window.MoonChatFX) {
-            window.MoonChatFX.attachDelegatedTaps('button, .moon-orb-btn, .icon-btn, .send-btn, .tab, .close-btn, .member-trigger, .header-info, .group-dp, .drawer-close, .mini-action, .primary-action, .leave-cancel, .request-admin-menu summary, .grid-content img');
+            window.MoonChatFX.attachDelegatedTaps('button, .moon-orb-btn, .icon-btn, .send-btn, .tab, .close-btn, .member-trigger, .header-info, .group-dp, .drawer-close, .mini-action, .primary-action, .leave-cancel, .request-admin-menu summary, .grid-content img, .share-card');
         }
     </script>
 </body>

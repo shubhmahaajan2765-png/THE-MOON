@@ -436,6 +436,94 @@ def _attach_post_interaction_data(posts):
         post.preloaded_share_count = share_counts.get(pid, 0)
 
 
+def _get_user_groups_for_share(me):
+    if not me or not getattr(me, 'user_id', None):
+        return []
+    try:
+        return list(Group.objects.filter(members=me).order_by('-created_at'))
+    except Exception:
+        return []
+
+
+def _attach_shared_item_cards(messages, viewer, include_stories=True):
+    story_cache = {}
+    post_cache = {}
+    profile_cache = {}
+    access_cache = {}
+    now_dt = timezone.now()
+    story_cutoff = now_dt - timedelta(hours=24)
+
+    for msg in messages:
+        if getattr(msg, 'is_system', False):
+            continue
+        body = (getattr(msg, 'body', None) or '')
+        story_match = (
+            re.search(r'^moon-story:([a-fA-F0-9]{24})\n(.*)$', body, re.DOTALL)
+            if include_stories
+            else None
+        )
+        post_match = re.search(
+            r'(?:moon-post:|/show_user_posts/[^/?]+/\?post_id=)([a-fA-F0-9]{24})',
+            body,
+        )
+        profile_match = re.search(
+            r'moon-profile:([^/?\s]+)|/tm_profile/([^/?]+)|[?&]u_id=([^&\s]+)',
+            body,
+        )
+        if story_match:
+            sid = story_match.group(1)
+            msg.story_reply_text = story_match.group(2)
+            if sid not in story_cache:
+                try:
+                    story_cache[sid] = _get_story_or_404(sid)
+                except Http404:
+                    story_cache[sid] = None
+            shared_story = story_cache[sid]
+            if (
+                shared_story
+                and shared_story.created_at > story_cutoff
+                and _can_view_story(viewer, shared_story, cache=access_cache)
+            ):
+                msg.shared_story = shared_story
+            else:
+                msg.shared_story_unavailable = True
+        elif post_match:
+            pid = post_match.group(1)
+            if pid not in post_cache:
+                post_cache[pid] = _get_post_by_id(pid)
+            shared_post = post_cache[pid]
+            if shared_post and _can_access_owner_setting(
+                viewer,
+                shared_post.author,
+                'who_can_read',
+                cache=access_cache,
+            ):
+                msg.shared_post = shared_post
+            else:
+                msg.shared_item_unavailable = True
+        elif profile_match or body.strip().startswith('moon-profile:'):
+            stripped_body = body.strip()
+            if stripped_body.startswith('moon-profile:'):
+                shared_user_id = unquote(stripped_body.split(':', 1)[1].strip())
+            else:
+                raw_uid = next(
+                    (value for value in profile_match.groups() if value),
+                    None,
+                )
+                shared_user_id = unquote(raw_uid).strip() if raw_uid else None
+            if shared_user_id not in profile_cache:
+                profile_cache[shared_user_id] = (
+                    UserProfile.objects.filter(user_id=shared_user_id).first()
+                    if shared_user_id
+                    else None
+                )
+            shared_profile = profile_cache[shared_user_id]
+            if shared_profile:
+                msg.shared_profile = shared_profile
+            else:
+                msg.shared_item_unavailable = True
+
+
 def _is_plain_text_chat_message(message):
     body = (message.body or '').strip()
     if not body:
@@ -1011,73 +1099,10 @@ def personal_chat(request, receiver_id):
         )
     }
 
-    story_cache = {}
-    post_cache = {}
-    profile_cache = {}
-    access_cache = {}
-    now_dt = timezone.now()
-    story_cutoff = now_dt - timedelta(hours=24)
-
     for msg in messages:
-        body = msg.body or ''
         msg.is_plain_text = _is_plain_text_chat_message(msg)
         msg.is_saved_by_me = str(msg.id) in saved_message_ids
-        story_match = re.search(r'^moon-story:([a-fA-F0-9]{24})\n(.*)$', body, re.DOTALL)
-        post_match = re.search(
-            r'(?:moon-post:|/show_user_posts/[^/?]+/\?post_id=)([a-fA-F0-9]{24})',
-            body,
-        )
-        profile_match = re.search(
-            r'moon-profile:([^/?\s]+)|/tm_profile/([^/?]+)|[?&]u_id=([^&\s]+)',
-            body,
-        )
-        if story_match:
-            sid = story_match.group(1)
-            msg.story_reply_text = story_match.group(2)
-            if sid not in story_cache:
-                try:
-                    story_cache[sid] = _get_story_or_404(sid)
-                except Http404:
-                    story_cache[sid] = None
-            shared_story = story_cache[sid]
-            if (
-                shared_story
-                and shared_story.created_at > story_cutoff
-                and _can_view_story(me, shared_story, cache=access_cache)
-            ):
-                msg.shared_story = shared_story
-            else:
-                msg.shared_story_unavailable = True
-        elif post_match:
-            pid = post_match.group(1)
-            if pid not in post_cache:
-                post_cache[pid] = _get_post_by_id(pid)
-            shared_post = post_cache[pid]
-            if shared_post and _can_access_owner_setting(me, shared_post.author, 'who_can_read', cache=access_cache):
-                msg.shared_post = shared_post
-            else:
-                msg.shared_item_unavailable = True
-        elif profile_match or body.strip().startswith('moon-profile:'):
-            stripped_body = body.strip()
-            if stripped_body.startswith('moon-profile:'):
-                shared_user_id = unquote(stripped_body.split(':', 1)[1].strip())
-            else:
-                raw_uid = next(
-                    (value for value in profile_match.groups() if value),
-                    None,
-                )
-                shared_user_id = unquote(raw_uid).strip() if raw_uid else None
-            if shared_user_id not in profile_cache:
-                profile_cache[shared_user_id] = (
-                    UserProfile.objects.filter(user_id=shared_user_id).first()
-                    if shared_user_id
-                    else None
-                )
-            shared_profile = profile_cache[shared_user_id]
-            if shared_profile:
-                msg.shared_profile = shared_profile
-            else:
-                msg.shared_item_unavailable = True
+    _attach_shared_item_cards(messages, me, include_stories=True)
     
     # Pinned messages ke liye simple filter (Djongo ke liye safe approach)
     pinned_messages = [msg for msg in messages if getattr(msg, 'is_pinned', False)]
@@ -1571,6 +1596,11 @@ def tm_feed_area_view(request):
             'saved_post_ids': user_saved_post_ids,
             'user_liked_post_ids': user_liked_post_ids,
             'my_friends': my_friends, # 👈 Ab share sheet mein IDs dikhengi
+            'my_groups': sorted(
+                user_groups,
+                key=lambda g: getattr(g, 'created_at', timezone.now()),
+                reverse=True,
+            ),
             'chat_is_protected': (
                 (getattr(user_data, 'chat_lock_type', None) or 'unlocked') in {'pin', 'pattern'}
                 and bool(getattr(user_data, 'chat_lock_value', ''))
@@ -1763,25 +1793,19 @@ def share_post_direct(request):
             data = json.loads(request.body)
             post_id = data.get('post_id')
             receiver_id = (data.get('receiver_id') or '').strip()
+            group_id = str(data.get('group_id') or '').strip()
             u_id = request.session.get('user_id')
 
             if not u_id:
                 return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
-            if not post_id or not receiver_id:
+            if not post_id or (not receiver_id and not group_id):
                 return JsonResponse({'status': 'error', 'message': 'Missing required fields!'}, status=400)
 
             sender = UserProfile.objects.filter(user_id=u_id).first()
-            receiver = UserProfile.objects.filter(user_id=receiver_id).first()
-            if not sender or not receiver:
+            if not sender:
                 return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
 
             access_cache = {}
-            if not _can_message_user(sender, receiver, cache=access_cache):
-                return JsonResponse(
-                    {'status': 'error', 'message': 'Messaging is unavailable for this recipient.'},
-                    status=403,
-                )
-
             post = _get_post_by_id(post_id)
             if not post:
                 return JsonResponse({'status': 'error', 'message': 'Post not found.'}, status=404)
@@ -1793,6 +1817,44 @@ def share_post_direct(request):
             ):
                 return JsonResponse(
                     {'status': 'error', 'message': 'Sharing is disabled for this post.'},
+                    status=403,
+                )
+
+            if group_id:
+                try:
+                    group_oid = ObjectId(group_id)
+                except (InvalidId, TypeError, ValueError):
+                    return JsonResponse({'status': 'error', 'message': 'Group not found.'}, status=404)
+                group = Group.objects.filter(pk=group_oid).first()
+                if not group:
+                    return JsonResponse({'status': 'error', 'message': 'Group not found.'}, status=404)
+                if not group.members.filter(user_id=u_id).exists():
+                    return JsonResponse({'status': 'error', 'message': 'You are not a member of this group.'}, status=403)
+                if not _can_access_owner_setting(sender, post.author, 'who_can_read', cache=access_cache):
+                    return JsonResponse({'status': 'error', 'message': 'You cannot share this private post.'}, status=403)
+
+                GroupMessage.objects.create(
+                    group=group,
+                    sender=sender,
+                    body=f"moon-post:{post.id}",
+                )
+                share_count = PostShare.objects.filter(post=post).count()
+                return JsonResponse({
+                    'status': 'success',
+                    'share_count': share_count,
+                    'group_id': str(group.id),
+                    'group_name': group.name,
+                    'chat_url': f'/group_chat/{group.id}/',
+                    'message': f'Shared in {group.name}',
+                })
+
+            receiver = UserProfile.objects.filter(user_id=receiver_id).first()
+            if not receiver:
+                return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+            if not _can_message_user(sender, receiver, cache=access_cache):
+                return JsonResponse(
+                    {'status': 'error', 'message': 'Messaging is unavailable for this recipient.'},
                     status=403,
                 )
             if not _can_access_owner_setting(
@@ -2478,6 +2540,7 @@ def profile_view(request, u_id=None):
         'can_view_content': can_view_content,
         'can_pick_chat': can_pick_chat, # 🟢 Passed to template
         'share_users': _get_moon_mates_for_user(me, limit=50, include_public_fallback=True) if (can_view_content or is_own_profile) else [],
+        'my_groups': _get_user_groups_for_share(me) if (can_view_content or is_own_profile) else [],
         'memory_folders': memory_folders,
         'memory_stories': memory_stories,
     }
@@ -2887,6 +2950,7 @@ def show_user_posts(request, user_id):
 
     # Moon Mates list for internal sharing (prioritizes followed, trackers, recent DM chats)
     my_friends = _get_moon_mates_for_user(me, limit=60, include_public_fallback=False) if me else []
+    my_groups = _get_user_groups_for_share(me) if me else []
 
     context = {
         'me': me,
@@ -2895,6 +2959,7 @@ def show_user_posts(request, user_id):
         'selected_post_id': selected_post_id,
         'user_liked_post_ids': list(user_liked_post_ids),
         'my_friends': my_friends,
+        'my_groups': my_groups,
     }
     return render(request, 'core/TM show post.html', context)
 
@@ -4119,6 +4184,7 @@ def send_profile_page(request):
 
     return render(request, 'core/TM_send_profile.html', {
         'users': users,
+        'my_groups': _get_user_groups_for_share(me),
         'target_url': target_profile_url
     })
 
@@ -4138,19 +4204,13 @@ def api_send_profile_link(request):
         return JsonResponse({'status': 'error', 'message': 'Invalid share payload.'}, status=400)
 
     receiver_id = str(data.get('receiver_id') or '').strip()
-    if not receiver_id:
-        return JsonResponse({'status': 'error', 'message': 'Recipient is required.'}, status=400)
+    group_id = str(data.get('group_id') or '').strip()
+    if not receiver_id and not group_id:
+        return JsonResponse({'status': 'error', 'message': 'Recipient or group is required.'}, status=400)
 
     me = UserProfile.objects.filter(user_id=u_id).first()
-    partner = UserProfile.objects.filter(user_id=receiver_id).first()
-    if not me or not partner:
+    if not me:
         return JsonResponse({'status': 'error', 'message': 'Recipient not found.'}, status=404)
-
-    if not _can_message_user(me, partner):
-        return JsonResponse(
-            {'status': 'error', 'message': 'Messaging is unavailable for this recipient.'},
-            status=403,
-        )
 
     profile_user_id = str(data.get('profile_user_id') or '').strip()
     link = str(data.get('link') or '').strip()
@@ -4172,6 +4232,52 @@ def api_send_profile_link(request):
     shared_profile = UserProfile.objects.filter(user_id=profile_user_id).first()
     if not shared_profile:
         return JsonResponse({'status': 'error', 'message': 'Profile not found.'}, status=404)
+
+    if group_id:
+        try:
+            group_oid = ObjectId(group_id)
+        except (InvalidId, TypeError, ValueError):
+            return JsonResponse({'status': 'error', 'message': 'Group not found.'}, status=404)
+        group = Group.objects.filter(pk=group_oid).first()
+        if not group:
+            return JsonResponse({'status': 'error', 'message': 'Group not found.'}, status=404)
+        if not group.members.filter(user_id=u_id).exists():
+            return JsonResponse({'status': 'error', 'message': 'You are not a member of this group.'}, status=403)
+        GroupMessage.objects.create(
+            group=group,
+            sender=me,
+            body=f"moon-profile:{shared_profile.user_id}",
+        )
+        if shared_profile.user_id != me.user_id:
+            try:
+                Notification.objects.create(
+                    user_id=shared_profile.user_id,
+                    display_id=me.user_id,
+                    sender_id=shared_profile.user_id,
+                    notification_type='PROFILE_SHARE',
+                    message=f'shared your profile in {group.name}.',
+                    is_read=False,
+                )
+            except Exception as notif_err:
+                print("PROFILE GROUP SHARE NOTIF WARN:", notif_err)
+        return JsonResponse({
+            'status': 'success',
+            'group_id': str(group.id),
+            'group_name': group.name,
+            'shared_user_id': shared_profile.user_id,
+            'chat_url': f'/group_chat/{group.id}/',
+            'message': f'Shared in {group.name}',
+        })
+
+    partner = UserProfile.objects.filter(user_id=receiver_id).first()
+    if not partner:
+        return JsonResponse({'status': 'error', 'message': 'Recipient not found.'}, status=404)
+
+    if not _can_message_user(me, partner):
+        return JsonResponse(
+            {'status': 'error', 'message': 'Messaging is unavailable for this recipient.'},
+            status=403,
+        )
 
     Message.objects.create(
         sender=me,
@@ -4257,7 +4363,23 @@ def share_moon_mates_api(request):
             'profile_picture': pic_url,
             'relation': getattr(prof, 'mate_relation', 'Moon Mate'),
         })
-    return JsonResponse({'status': 'success', 'mates': mates})
+    groups = []
+    for gp in _get_user_groups_for_share(me):
+        gp_name = (getattr(gp, 'name', '') or 'Group Chat').strip()
+        if query and query.lower() not in gp_name.lower():
+            continue
+        dp_url = '/static/TMimage1/gpdef.png'
+        if getattr(gp, 'dp', None):
+            try:
+                dp_url = gp.dp.url
+            except Exception:
+                dp_url = '/static/TMimage1/gpdef.png'
+        groups.append({
+            'id': str(gp.id),
+            'name': gp_name,
+            'dp': dp_url,
+        })
+    return JsonResponse({'status': 'success', 'mates': mates, 'groups': groups})
 
 from django.shortcuts import render, redirect
 from django.http import JsonResponse
@@ -6489,7 +6611,12 @@ def live_notifications_feed_api(request):
                 continue
             group_unread_count += 1
             gm_body = (getattr(gm, 'body', None) or '').strip()
-            if not gm_body:
+            if gm_body.startswith('moon-post:') or '/show_user_posts/' in gm_body:
+                gm_body = 'Shared a post in group'
+            elif gm_body.startswith('moon-profile:'):
+                shared_uid = gm_body.split(':', 1)[1].strip()
+                gm_body = f'Shared @{shared_uid} profile in group' if shared_uid else 'Shared a profile in group'
+            elif not gm_body:
                 if getattr(gm, 'image', None):
                     gm_body = 'Sent media in group'
                 elif getattr(gm, 'voice_note', None):
@@ -7771,6 +7898,7 @@ def group_chat_view(request, group_id):
             message for message in GroupMessage.objects.filter(group=group).select_related('sender').order_by('timestamp')
             if message.is_system or message.sender.user_id not in blocked_ids
         ]
+        _attach_shared_item_cards(messages, current_user, include_stories=False)
         read_state = GroupReadState.objects.filter(group=group, user=current_user).first()
         if read_state:
             read_state.last_read_at = timezone.now()
@@ -7783,8 +7911,8 @@ def group_chat_view(request, group_id):
             )
         admin_ids = _group_admin_ids(group)
         is_admin = current_user.user_id in admin_ids
-        
-        return render(request, 'core/group_chat.html', {
+
+        response = render(request, 'core/group_chat.html', {
             'group': group,
             'messages': messages,
             'current_user': current_user,
@@ -7794,6 +7922,8 @@ def group_chat_view(request, group_id):
             'available_users': available_users,
             'blocked_ids': blocked_ids,
         })
+        response['Cache-Control'] = 'private, no-store'
+        return response
     except (Group.DoesNotExist, ValueError):
         return redirect('chat_mate')
    

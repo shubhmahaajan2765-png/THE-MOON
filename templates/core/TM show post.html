@@ -172,6 +172,17 @@
         .moon-share-search:focus { border-color: var(--moon-blue); }
         .moon-share-status { min-height: 18px; font-size: 12px; color: #7dd3fc; margin-bottom: 8px; flex-shrink: 0; }
         .moon-share-status.error { color: #fda4af; }
+        .moon-share-tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-shrink: 0; }
+        .moon-share-tab {
+            flex: 1; padding: 8px 12px; border-radius: 12px;
+            background: #12131c; border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #94a3b8; font-size: 12.5px; font-weight: 700; cursor: pointer;
+            transition: all 0.16s ease;
+        }
+        .moon-share-tab.active {
+            background: rgba(95, 189, 255, 0.16); border-color: rgba(95, 189, 255, 0.55);
+            color: #7dd3fc;
+        }
         #moon-showpost-toast {
             position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(14px);
             background: rgba(14, 18, 32, 0.96); color: #f8fafc;
@@ -483,24 +494,46 @@
             <h3>Share within Moon Orbit</h3>
             <i class="fa-solid fa-circle-xmark" style="color: #555; font-size: 22px; cursor:pointer;" onclick="closeSheet('share-orbit')"></i>
         </div>
-        <p style="color:#aaa; font-size:12px; margin:0 0 8px;">Send this post to a Moon Mate.</p>
-        <input type="search" id="post-share-search" class="moon-share-search" placeholder="Search Moon Mate (@id or name)..." oninput="filterPostShareMates()">
+        <p style="color:#aaa; font-size:12px; margin:0 0 8px;">Send this post to a Moon Mate or Group.</p>
+        <input type="search" id="post-share-search" class="moon-share-search" placeholder="Search Moon Mate or Group..." oninput="filterPostShareMates()">
+        <div class="moon-share-tabs">
+            <button type="button" class="moon-share-tab active" data-share-tab="mates" onclick="switchPostShareTab('mates')">Moon Mates</button>
+            <button type="button" class="moon-share-tab" data-share-tab="groups" onclick="switchPostShareTab('groups')"><i class="fa-solid fa-users"></i> Groups (GP)</button>
+        </div>
         <div id="post-share-status" class="moon-share-status" aria-live="polite"></div>
         <div id="post-share-mates-list" style="flex: 1; overflow-y: auto; padding: 5px;">
-            {% for friend in my_friends %}
-            <div class="post-share-row" data-search="{{ friend.user_id|lower }} {{ friend.first_name|default:''|lower }} {{ friend.last_name|default:''|lower }}" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                    <img src="{% if friend.profile_picture %}{{ friend.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" loading="lazy" onerror="this.src='{% static 'TMimage1/dd.png' %}'" style="width:42px; height:42px; border-radius:50%; border: 1px solid #222; object-fit: cover;">
-                    <div style="min-width: 0;">
-                        <span style="font-size:14px; font-weight:bold; color:white; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@{{ friend.user_id }}</span>
-                        <span style="font-size:11px; color:#64748b;">{{ friend.mate_relation|default:"Moon Mate" }}</span>
+            <div id="post-share-mates-pane">
+                {% for friend in my_friends %}
+                <div class="post-share-row" data-search="{{ friend.user_id|lower }} {{ friend.first_name|default:''|lower }} {{ friend.last_name|default:''|lower }}" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <img src="{% if friend.profile_picture %}{{ friend.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" loading="lazy" onerror="this.src='{% static 'TMimage1/dd.png' %}'" style="width:42px; height:42px; border-radius:50%; border: 1px solid #222; object-fit: cover;">
+                        <div style="min-width: 0;">
+                            <span style="font-size:14px; font-weight:bold; color:white; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@{{ friend.user_id }}</span>
+                            <span style="font-size:11px; color:#64748b;">{{ friend.mate_relation|default:"Moon Mate" }}</span>
+                        </div>
                     </div>
+                    <button type="button" class="vip-send-btn" data-friend-id="{{ friend.user_id }}" onclick="sendShare(this, '{{ friend.user_id|escapejs }}')">Send</button>
                 </div>
-                <button type="button" class="vip-send-btn" data-friend-id="{{ friend.user_id }}" onclick="sendShare(this, '{{ friend.user_id|escapejs }}')">Send</button>
+                {% empty %}
+                <p id="post-share-empty" style="text-align: center; color: #666; font-size: 13px; margin-top: 15px;">Loading Moon Mates...</p>
+                {% endfor %}
             </div>
-            {% empty %}
-            <p id="post-share-empty" style="text-align: center; color: #666; font-size: 13px; margin-top: 15px;">Loading Moon Mates...</p>
-            {% endfor %}
+            <div id="post-share-groups-pane" style="display: none;">
+                {% for gp in my_groups %}
+                <div class="post-group-row" data-search="{{ gp.name|lower }}" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <img src="{% if gp.dp %}{{ gp.dp.url }}{% else %}{% static 'TMimage1/gpdef.png' %}{% endif %}" loading="lazy" onerror="this.src='{% static 'TMimage1/gpdef.png' %}'" style="width:42px; height:42px; border-radius:50%; border: 1px solid var(--moon-blue); object-fit: cover;">
+                        <div style="min-width: 0;">
+                            <span style="font-size:14px; font-weight:bold; color:white; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ gp.name }}</span>
+                            <span style="font-size:11px; color:#7dd3fc;">Group Chat</span>
+                        </div>
+                    </div>
+                    <button type="button" class="vip-send-btn" data-group-id="{{ gp.id }}" onclick="sendPostShareToGroup(this, '{{ gp.id|escapejs }}', '{{ gp.name|escapejs }}')">Send</button>
+                </div>
+                {% empty %}
+                <p id="post-share-groups-empty" style="text-align: center; color: #666; font-size: 13px; margin-top: 15px;">No groups yet. Create one in Talk Room to share here.</p>
+                {% endfor %}
+            </div>
         </div>
     </div>
 
@@ -908,11 +941,25 @@
         }
 
         let currentSharePostId = null;
+        let activePostShareTab = 'mates';
         const postSharedByPost = {};
+        const postSharedGroupsByPost = {};
         let postMatesFetchTimer = null;
 
+        function switchPostShareTab(tabName) {
+            activePostShareTab = tabName === 'groups' ? 'groups' : 'mates';
+            document.querySelectorAll('#sheet-share-orbit .moon-share-tab').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-share-tab') === activePostShareTab);
+            });
+            const matesPane = document.getElementById('post-share-mates-pane');
+            const groupsPane = document.getElementById('post-share-groups-pane');
+            if (matesPane) matesPane.style.display = activePostShareTab === 'mates' ? 'block' : 'none';
+            if (groupsPane) groupsPane.style.display = activePostShareTab === 'groups' ? 'block' : 'none';
+            filterPostShareMates(true);
+        }
+
         function renderPostShareRows(mates) {
-            const list = document.getElementById('post-share-mates-list');
+            const list = document.getElementById('post-share-mates-pane');
             if (!list || !Array.isArray(mates)) return;
             const emptyEl = document.getElementById('post-share-empty');
             if (emptyEl && mates.length) emptyEl.remove();
@@ -967,6 +1014,62 @@
             syncPostShareButtons();
         }
 
+        function renderPostShareGroups(groups) {
+            const pane = document.getElementById('post-share-groups-pane');
+            if (!pane || !Array.isArray(groups)) return;
+            const emptyEl = document.getElementById('post-share-groups-empty');
+            if (emptyEl && groups.length) emptyEl.remove();
+
+            const existingIds = new Set(
+                Array.from(pane.querySelectorAll('.vip-send-btn')).map(b => b.getAttribute('data-group-id'))
+            );
+            const frag = document.createDocumentFragment();
+            groups.forEach(gp => {
+                if (!gp || !gp.id || existingIds.has(gp.id)) return;
+                existingIds.add(gp.id);
+
+                const row = document.createElement('div');
+                row.className = 'post-group-row';
+                row.setAttribute('data-search', (gp.name || '').toLowerCase());
+                row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;';
+
+                const left = document.createElement('div');
+                left.style.cssText = 'display: flex; align-items: center; gap: 12px; min-width: 0;';
+                const img = document.createElement('img');
+                img.src = gp.dp || '/static/TMimage1/gpdef.png';
+                img.loading = 'lazy';
+                img.onerror = function () { this.src = '/static/TMimage1/gpdef.png'; };
+                img.style.cssText = 'width:42px; height:42px; border-radius:50%; border: 1px solid var(--moon-blue); object-fit: cover;';
+
+                const info = document.createElement('div');
+                info.style.minWidth = '0';
+                const u = document.createElement('span');
+                u.style.cssText = 'font-size:14px; font-weight:bold; color:white; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+                u.textContent = gp.name || 'Group Chat';
+                const rel = document.createElement('span');
+                rel.style.cssText = 'font-size:11px; color:#7dd3fc;';
+                rel.textContent = 'Group Chat';
+                info.append(u, rel);
+                left.append(img, info);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'vip-send-btn';
+                btn.setAttribute('data-group-id', gp.id);
+                btn.textContent = 'Send';
+                btn.onclick = function () { sendPostShareToGroup(btn, gp.id, gp.name || 'Group Chat'); };
+
+                row.append(left, btn);
+                frag.appendChild(row);
+            });
+            if (!pane.querySelector('.post-group-row') && !frag.childNodes.length) {
+                pane.innerHTML = '<p id="post-share-groups-empty" style="text-align: center; color: #666; font-size: 13px; margin-top: 15px;">No groups yet. Create one in Talk Room to share here.</p>';
+            } else {
+                pane.appendChild(frag);
+            }
+            syncPostShareButtons();
+        }
+
         function fetchPostShareMates(query) {
             const url = '/api/share_moon_mates/' + (query ? ('?q=' + encodeURIComponent(query)) : '');
             fetch(url, { credentials: 'same-origin' })
@@ -974,6 +1077,9 @@
                 .then(data => {
                     if (data && data.status === 'success') {
                         renderPostShareRows(data.mates);
+                        if (Array.isArray(data.groups)) {
+                            renderPostShareGroups(data.groups);
+                        }
                         filterPostShareMates(true);
                     }
                 })
@@ -982,9 +1088,17 @@
 
         function syncPostShareButtons() {
             const sentSet = postSharedByPost[currentSharePostId] || new Set();
-            document.querySelectorAll('#post-share-mates-list .vip-send-btn').forEach(btn => {
+            document.querySelectorAll('#post-share-mates-pane .vip-send-btn').forEach(btn => {
                 const uid = btn.getAttribute('data-friend-id');
                 const alreadySent = uid && sentSet.has(uid);
+                btn.classList.toggle('sent', !!alreadySent);
+                btn.disabled = !!alreadySent;
+                btn.innerHTML = alreadySent ? '<i class="fa-solid fa-check"></i> Sent' : 'Send';
+            });
+            const sentGroupSet = postSharedGroupsByPost[currentSharePostId] || new Set();
+            document.querySelectorAll('#post-share-groups-pane .vip-send-btn').forEach(btn => {
+                const gid = btn.getAttribute('data-group-id');
+                const alreadySent = gid && sentGroupSet.has(gid);
                 btn.classList.toggle('sent', !!alreadySent);
                 btn.disabled = !!alreadySent;
                 btn.innerHTML = alreadySent ? '<i class="fa-solid fa-check"></i> Sent' : 'Send';
@@ -995,13 +1109,18 @@
             const input = document.getElementById('post-share-search');
             const q = (input ? input.value : '').trim().toLowerCase();
             let visible = 0;
-            document.querySelectorAll('#post-share-mates-list .post-share-row').forEach(row => {
+            document.querySelectorAll('#post-share-mates-pane .post-share-row').forEach(row => {
                 const txt = row.getAttribute('data-search') || '';
                 const match = !q || txt.includes(q);
                 row.style.display = match ? 'flex' : 'none';
-                if (match) visible += 1;
+                if (match && activePostShareTab === 'mates') visible += 1;
             });
-            if (!skipRemote && q.length >= 1 && visible < 4) {
+            document.querySelectorAll('#post-share-groups-pane .post-group-row').forEach(row => {
+                const txt = row.getAttribute('data-search') || '';
+                const match = !q || txt.includes(q);
+                row.style.display = match ? 'flex' : 'none';
+            });
+            if (!skipRemote && activePostShareTab === 'mates' && q.length >= 1 && visible < 4) {
                 window.clearTimeout(postMatesFetchTimer);
                 postMatesFetchTimer = window.setTimeout(() => fetchPostShareMates(q), 140);
             }
@@ -1018,6 +1137,7 @@
                     statusEl.textContent = '';
                     statusEl.classList.remove('error');
                 }
+                switchPostShareTab('mates');
                 syncPostShareButtons();
                 filterPostShareMates(true);
                 const shareSheet = document.getElementById('sheet-share-orbit');
@@ -1027,7 +1147,10 @@
                     shareOverlay.style.display = 'block';
                     document.body.style.overflow = 'hidden';
                 }
-                if (document.querySelectorAll('#post-share-mates-list .post-share-row').length < 12) {
+                if (
+                    document.querySelectorAll('#post-share-mates-pane .post-share-row').length < 12 ||
+                    document.querySelectorAll('#post-share-groups-pane .post-group-row').length === 0
+                ) {
                     fetchPostShareMates('');
                 }
                 return;
@@ -1217,6 +1340,81 @@
                 }
                 showPostToast(errMsg, true);
                 console.error("Share Error:", err);
+            })
+            .finally(() => {
+                delete sbtn.dataset.pending;
+            });
+        }
+
+        function sendPostShareToGroup(btn, groupId, groupName) {
+            const postId = currentSharePostId;
+            const sbtn = btn && btn.nodeType === 1
+                ? btn
+                : document.querySelector(`#post-share-groups-pane .vip-send-btn[data-group-id="${groupId}"]`);
+            if (!postId || !groupId || !sbtn || sbtn.dataset.pending === '1') return;
+            sbtn.dataset.pending = '1';
+
+            const statusEl = document.getElementById('post-share-status');
+            const shareCount = document.getElementById('share-count-' + postId);
+            const origCountText = shareCount ? shareCount.innerText : '0';
+            const label = groupName || 'Group';
+
+            sbtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+            sbtn.disabled = true;
+            if (statusEl) {
+                statusEl.classList.remove('error');
+                statusEl.textContent = `Sending to ${label}...`;
+            }
+
+            fetch('/share_post/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getPostCsrfToken() },
+                body: JSON.stringify({ 'post_id': postId, 'group_id': groupId })
+            })
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not share to ' + label);
+                }
+                return data;
+            })
+            .then(data => {
+                if (!postSharedGroupsByPost[postId]) postSharedGroupsByPost[postId] = new Set();
+                postSharedGroupsByPost[postId].add(groupId);
+                sbtn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+                sbtn.classList.add('sent');
+                sbtn.disabled = true;
+                if (shareCount && typeof data.share_count === 'number') {
+                    shareCount.innerText = data.share_count;
+                }
+                const chatHref = data.chat_url || `/group_chat/${encodeURIComponent(groupId)}/`;
+                if (statusEl) {
+                    statusEl.classList.remove('error');
+                    statusEl.replaceChildren();
+                    const msgSpan = document.createElement('span');
+                    msgSpan.textContent = `Shared to ${label} ✓ `;
+                    const link = document.createElement('a');
+                    link.href = chatHref;
+                    link.textContent = 'View Group →';
+                    link.style.cssText = 'color:#5FBDFF; font-weight:700; text-decoration:underline; margin-left:6px;';
+                    statusEl.append(msgSpan, link);
+                }
+                showPostToast(`Shared to ${label} ✓`);
+            })
+            .catch(err => {
+                sbtn.innerText = 'Send';
+                sbtn.classList.remove('sent');
+                sbtn.disabled = false;
+                if (shareCount) shareCount.innerText = origCountText;
+                const errMsg = err.message || 'Could not share right now.';
+                if (statusEl) {
+                    statusEl.classList.add('error');
+                    statusEl.textContent = errMsg;
+                }
+                showPostToast(errMsg, true);
+                console.error("Group Share Error:", err);
             })
             .finally(() => {
                 delete sbtn.dataset.pending;
