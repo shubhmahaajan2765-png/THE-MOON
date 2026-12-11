@@ -1974,24 +1974,18 @@ function submitComment(postId) {
 			const origCountText = countElement ? countElement.innerText : '0';
 			const origCount = parseInt(origCountText, 10) || 0;
 
-			// 0ms optimistic visual confirmation
-			if (!feedSharedByPost[postId]) feedSharedByPost[postId] = new Set();
-			feedSharedByPost[postId].add(friendId);
-			btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
-			btn.classList.add('sent');
+			// Instant 0ms Sending state; confirm Sent only after server saves chat message
+			btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
 			btn.disabled = true;
-			if (countElement) {
-				countElement.innerText = origCount + 1;
-				countElement.style.color = 'var(--moon-blue)';
-			}
 			if (statusEl) {
 				statusEl.classList.remove('error');
-				statusEl.textContent = `Shared to @${friendId} ✓`;
+				statusEl.textContent = `Sending to @${friendId}...`;
 			}
 
 			fetch('/share_post/', {
 				method: 'POST',
 				credentials: 'same-origin',
+				keepalive: true,
 				headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getFeedCsrfToken() },
 				body: JSON.stringify({ 'post_id': postId, 'receiver_id': friendId })
 			})
@@ -2003,13 +1997,31 @@ function submitComment(postId) {
 				return data;
 			})
 			.then(data => {
-				if (countElement && typeof data.share_count === 'number') {
-					countElement.innerText = data.share_count;
+				if (!feedSharedByPost[postId]) feedSharedByPost[postId] = new Set();
+				feedSharedByPost[postId].add(friendId);
+				btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+				btn.classList.add('sent');
+				btn.disabled = true;
+				if (countElement) {
+					countElement.innerText = typeof data.share_count === 'number' ? data.share_count : (origCount + 1);
 					countElement.style.color = 'var(--moon-blue)';
 				}
+				const chatHref = data.chat_url || `/personal_chat/${encodeURIComponent(friendId)}/`;
+				if (statusEl) {
+					statusEl.classList.remove('error');
+					statusEl.replaceChildren();
+					const msgSpan = document.createElement('span');
+					msgSpan.textContent = `Shared to @${friendId} ✓ `;
+					const link = document.createElement('a');
+					link.href = chatHref;
+					link.textContent = 'View in Chat →';
+					link.style.cssText = 'color:#5FBDFF; font-weight:700; text-decoration:underline; margin-left:6px;';
+					link.onclick = ev => { ev.preventDefault(); navigateFast(chatHref); };
+					statusEl.append(msgSpan, link);
+				}
+				showFeedToast(`Shared with @${friendId} ✓`);
 			})
 			.catch(err => {
-				feedSharedByPost[postId].delete(friendId);
 				btn.innerHTML = 'Send';
 				btn.classList.remove('sent');
 				btn.disabled = false;
@@ -2020,9 +2032,8 @@ function submitComment(postId) {
 				if (statusEl) {
 					statusEl.classList.add('error');
 					statusEl.textContent = errMsg;
-				} else {
-					showFeedToast(errMsg, true);
 				}
+				showFeedToast(errMsg, true);
 			})
 			.finally(() => {
 				delete btn.dataset.pending;

@@ -1161,20 +1161,17 @@
             const origCountText = shareCount ? shareCount.innerText : '0';
             const origCount = parseInt(origCountText, 10) || 0;
 
-            if (!postSharedByPost[postId]) postSharedByPost[postId] = new Set();
-            postSharedByPost[postId].add(friendId);
-            sbtn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
-            sbtn.classList.add('sent');
+            sbtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
             sbtn.disabled = true;
-            if (shareCount) shareCount.innerText = origCount + 1;
             if (statusEl) {
                 statusEl.classList.remove('error');
-                statusEl.textContent = `Shared to @${friendId} ✓`;
+                statusEl.textContent = `Sending to @${friendId}...`;
             }
 
             fetch('/share_post/', {
                 method: 'POST',
                 credentials: 'same-origin',
+                keepalive: true,
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getPostCsrfToken() },
                 body: JSON.stringify({ 'post_id': postId, 'receiver_id': friendId })
             })
@@ -1186,12 +1183,29 @@
                 return data;
             })
             .then(data => {
-                if (shareCount && typeof data.share_count === 'number') {
-                    shareCount.innerText = data.share_count;
+                if (!postSharedByPost[postId]) postSharedByPost[postId] = new Set();
+                postSharedByPost[postId].add(friendId);
+                sbtn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+                sbtn.classList.add('sent');
+                sbtn.disabled = true;
+                if (shareCount) {
+                    shareCount.innerText = typeof data.share_count === 'number' ? data.share_count : (origCount + 1);
                 }
+                const chatHref = data.chat_url || `/personal_chat/${encodeURIComponent(friendId)}/`;
+                if (statusEl) {
+                    statusEl.classList.remove('error');
+                    statusEl.replaceChildren();
+                    const msgSpan = document.createElement('span');
+                    msgSpan.textContent = `Shared to @${friendId} ✓ `;
+                    const link = document.createElement('a');
+                    link.href = chatHref;
+                    link.textContent = 'View in Chat →';
+                    link.style.cssText = 'color:#5FBDFF; font-weight:700; text-decoration:underline; margin-left:6px;';
+                    statusEl.append(msgSpan, link);
+                }
+                showPostToast(`Shared with @${friendId} ✓`);
             })
             .catch(err => {
-                postSharedByPost[postId].delete(friendId);
                 sbtn.innerText = 'Send';
                 sbtn.classList.remove('sent');
                 sbtn.disabled = false;
@@ -1200,9 +1214,8 @@
                 if (statusEl) {
                     statusEl.classList.add('error');
                     statusEl.textContent = errMsg;
-                } else {
-                    showPostToast(errMsg, true);
                 }
+                showPostToast(errMsg, true);
                 console.error("Share Error:", err);
             })
             .finally(() => {

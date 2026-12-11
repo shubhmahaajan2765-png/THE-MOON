@@ -406,6 +406,9 @@
                 alert(error.message || 'Could not create group.');
             }
         }
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) window.location.reload();
+        });
         async function handleAction(type) { closeMenu(); if(type === 'hide') { if (!activeCanHide) { alert('This chat is already hidden.'); return; } document.getElementById('hideChatForm').reset(); const hideModal = document.getElementById('hideChatModal'); if (window.MoonChatFX) window.MoonChatFX.openModal(hideModal, 'flex'); else hideModal.style.display = 'flex'; return; } if(type === 'pin') { const isPinned = pinnedUsers.includes(activeUser); if (!isPinned && pinnedUsers.length >= 3) alert("You can pin a maximum of 3 chats."); else { pinnedUsers = isPinned ? pinnedUsers.filter(id => id !== activeUser) : [...pinnedUsers, activeUser]; localStorage.setItem('pinnedUsers', JSON.stringify(pinnedUsers)); location.reload(); } } else if(type === 'delete') { if (await moonConfirm("Delete this conversation?")) { await fetch(`/chat_actions/${activeUser}/?action=delete`); location.reload(); } } }
     </script>
 </body>

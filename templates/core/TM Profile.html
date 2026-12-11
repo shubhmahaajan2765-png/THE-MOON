@@ -1557,20 +1557,18 @@ function switchTab(type, element) {
         const targetUid = '{{ user.user_id|escapejs }}';
         const profileLink = `${window.location.origin}/tm_profile/${encodeURIComponent(targetUid)}/`;
 
-        // 0ms optimistic sent feedback
-        if (btn) {
-            btn.classList.add('sent');
-            btn.disabled = true;
-        }
-        if (pill) pill.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+        // Instant Sending state; mark Sent only after server confirms message creation
+        if (btn) btn.disabled = true;
+        if (pill) pill.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
         if (statusEl) {
             statusEl.style.color = '#7dd3fc';
-            statusEl.textContent = `Shared @${targetUid} with @${receiverId} ✓`;
+            statusEl.textContent = `Sending @${targetUid} to @${receiverId}...`;
         }
 
         fetch('/api/send_link/', {
             method: 'POST',
             credentials: 'same-origin',
+            keepalive: true,
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getProfileCsrfToken() },
             body: JSON.stringify({
                 receiver_id: receiverId,
@@ -1585,7 +1583,25 @@ function switchTab(type, element) {
             }
             return data;
         })
-        .then(() => {
+        .then(data => {
+            if (btn) {
+                btn.classList.add('sent');
+                btn.disabled = true;
+            }
+            if (pill) pill.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+            const chatHref = data.chat_url || `/personal_chat/${encodeURIComponent(receiverId)}/`;
+            if (statusEl) {
+                statusEl.style.color = '#7dd3fc';
+                statusEl.replaceChildren();
+                const msgSpan = document.createElement('span');
+                msgSpan.textContent = `Shared @${targetUid} with @${receiverId} ✓ `;
+                const link = document.createElement('a');
+                link.href = chatHref;
+                link.textContent = 'View in Chat →';
+                link.style.cssText = 'color:#5FBDFF; font-weight:700; text-decoration:underline; margin-left:6px;';
+                link.onclick = ev => { ev.preventDefault(); navigateFastProfile(chatHref); };
+                statusEl.append(msgSpan, link);
+            }
             showProfileToast(`Profile shared to @${receiverId} ✓`);
         })
         .catch(err => {
@@ -1594,12 +1610,12 @@ function switchTab(type, element) {
                 btn.disabled = false;
             }
             if (pill) pill.textContent = 'Send';
+            const errMsg = err.message || 'Unable to share profile.';
             if (statusEl) {
                 statusEl.style.color = '#fda4af';
-                statusEl.textContent = err.message || 'Unable to share profile.';
-            } else {
-                showProfileToast(err.message || 'Unable to share profile.', true);
+                statusEl.textContent = errMsg;
             }
+            showProfileToast(errMsg, true);
         })
         .finally(() => {
             if (btn) delete btn.dataset.pending;

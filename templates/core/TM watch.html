@@ -378,29 +378,37 @@
                 closeShareSheet();
             }
         }
+        function getWatchCsrf() {
+            const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+            return (m ? decodeURIComponent(m[1]) : '') || '{{ csrf_token }}';
+        }
         function sendToUser(friendId) {
             if(!postToShare) return;
             const btn = document.getElementById(`sbtn-${friendId}`);
-            if(btn) btn.innerText = "...";
+            if(btn) { btn.innerText = "..."; btn.disabled = true; }
 
             fetch('/share_post/', {
                 method: 'POST',
-                headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'X-CSRFToken': getWatchCsrf(), 'Content-Type': 'application/json' },
                 body: JSON.stringify({ post_id: postToShare, receiver_id: friendId })
             })
-            .then(res => res.json())
-            .then(data => {
-                if(data.status === 'success') {
-                    if(btn) { btn.innerText = "SENT"; btn.style.background = "#333"; btn.style.color = "#fff"; }
-                    const shareCount = document.getElementById('v-share-' + postToShare);
-                    if(shareCount) shareCount.innerText = data.share_count;
-                } else {
-                    alert(data.message || "Could not share");
-                    if(btn) btn.innerText = "SEND";
+            .then(async res => {
+                const data = await res.json();
+                if(!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || "Could not share");
                 }
+                return data;
+            })
+            .then(data => {
+                if(btn) { btn.innerText = "SENT"; btn.style.background = "#333"; btn.style.color = "#fff"; btn.disabled = true; }
+                const shareCount = document.getElementById('v-share-' + postToShare);
+                if(shareCount) shareCount.innerText = data.share_count;
             }).catch(err => {
                 console.error("Share error:", err);
-                if(btn) btn.innerText = "SEND";
+                alert(err.message || "Could not share");
+                if(btn) { btn.innerText = "SEND"; btn.disabled = false; }
             });
         }
 

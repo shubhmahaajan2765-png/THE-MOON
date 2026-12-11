@@ -111,18 +111,18 @@
             const targetLink = "{{ target_url|escapejs }}";
             const statusEl = document.getElementById('send-profile-status');
 
-            // 0ms optimistic feedback
-            btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
-            btn.classList.add('sent');
+            // Instant Sending state; mark Sent only after server confirms message creation
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
             btn.disabled = true;
             if (statusEl) {
                 statusEl.classList.remove('error');
-                statusEl.textContent = `Shared profile with @${receiverId} ✓`;
+                statusEl.textContent = `Sending profile to @${receiverId}...`;
             }
 
             fetch('/api/send_link/', {
                 method: 'POST',
                 credentials: 'same-origin',
+                keepalive: true,
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getSendProfileCsrf() },
                 body: JSON.stringify({ 
                     'receiver_id': receiverId, 
@@ -135,6 +135,23 @@
                     throw new Error(data.message || 'Unable to share profile right now.');
                 }
                 return data;
+            })
+            .then(data => {
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+                btn.classList.add('sent');
+                btn.disabled = true;
+                const chatHref = data.chat_url || `/personal_chat/${encodeURIComponent(receiverId)}/`;
+                if (statusEl) {
+                    statusEl.classList.remove('error');
+                    statusEl.replaceChildren();
+                    const msgSpan = document.createElement('span');
+                    msgSpan.textContent = `Shared profile with @${receiverId} ✓ `;
+                    const link = document.createElement('a');
+                    link.href = chatHref;
+                    link.textContent = 'View in Chat →';
+                    link.style.cssText = 'color:#5FBDFF; font-weight:700; text-decoration:underline; margin-left:6px;';
+                    statusEl.append(msgSpan, link);
+                }
             })
             .catch(err => {
                 btn.textContent = 'Send';

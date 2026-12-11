@@ -441,7 +441,7 @@ def _is_plain_text_chat_message(message):
     if not body:
         return False
     if any(
-        getattr(message, field_name).name
+        getattr(getattr(message, field_name, None), 'name', None)
         for field_name in ('post_media', 'audio_file', 'video_note', 'voice_note')
     ):
         return False
@@ -721,7 +721,7 @@ def talk_view(request):
     group_mates = group_following_mates + group_other_mates
     chat_mates = following_mates + other_mates
 
-    return render(request, 'core/TM talk room.html', {
+    response = render(request, 'core/TM talk room.html', {
         'recent_mates': recent_mates,
         'following_mates': following_mates,
         'other_mates': other_mates,
@@ -731,6 +731,8 @@ def talk_view(request):
         'group_mates': group_mates,
         'my_id': me.user_id
     })
+    response['Cache-Control'] = 'private, no-store'
+    return response
 # 🟢 Chat Action Handlers
 def chat_actions(request, u_id):
     me = UserProfile.objects.get(user_id=request.session['user_id'])
@@ -1008,13 +1010,22 @@ def personal_chat(request, receiver_id):
                 msg.shared_post = shared_post
             else:
                 msg.shared_item_unavailable = True
-        elif profile_match:
-            shared_user_id = next(
-                (value for value in profile_match.groups() if value),
-                None,
-            )
+        elif profile_match or body.strip().startswith('moon-profile:'):
+            stripped_body = body.strip()
+            if stripped_body.startswith('moon-profile:'):
+                shared_user_id = unquote(stripped_body.split(':', 1)[1].strip())
+            else:
+                raw_uid = next(
+                    (value for value in profile_match.groups() if value),
+                    None,
+                )
+                shared_user_id = unquote(raw_uid).strip() if raw_uid else None
             if shared_user_id not in profile_cache:
-                profile_cache[shared_user_id] = UserProfile.objects.filter(user_id=shared_user_id).first()
+                profile_cache[shared_user_id] = (
+                    UserProfile.objects.filter(user_id=shared_user_id).first()
+                    if shared_user_id
+                    else None
+                )
             shared_profile = profile_cache[shared_user_id]
             if shared_profile:
                 msg.shared_profile = shared_profile
@@ -1078,8 +1089,7 @@ def personal_chat(request, receiver_id):
         'can_message': can_message,
         'hidden_chat': hidden_chat,
     })
-    if hidden_chat:
-        response['Cache-Control'] = 'no-store, private'
+    response['Cache-Control'] = 'private, no-store'
     return response
 
 
@@ -1103,9 +1113,17 @@ def personal_chat_seen_status(request, receiver_id):
         ).values_list('id', 'is_seen')
         if is_seen
     ]
+    conversation_msgs = list(
+        Message.objects.filter(
+            Q(sender=me, receiver=partner) | Q(sender=partner, receiver=me)
+        ).order_by('timestamp')
+    )
+    latest_message_id = str(conversation_msgs[-1].id) if conversation_msgs else ''
     response = JsonResponse({
         'status': 'success',
         'seen_message_ids': seen_message_ids,
+        'message_count': len(conversation_msgs),
+        'latest_message_id': latest_message_id,
     })
     response['Cache-Control'] = 'private, no-store'
     return response
@@ -1740,28 +1758,37 @@ def share_post_direct(request):
                     {'status': 'error', 'message': f'@{receiver.user_id} cannot view this private post.'},
                     status=403,
                 )
-            # 1. Share Table mein entry
-            PostShare.objects.create(post=post, shared_by=sender, shared_to=receiver)
-            if post.author.user_id != sender.user_id:
-                _create_notification(
-                    user_id=post.author.user_id,
-                    display_id=sender.user_id,
-                    related_id=str(post.id),
-                    notification_type='POST_SHARE',
-                    message=f'shared your post with @{receiver.user_id}.',
-                )
-            
-            # 2. Chat mein message bhejna
+            # 1. Chat mein message bhejna (save first so personal chat always reflects share)
             Message.objects.create(
-                sender=sender, 
-                receiver=receiver, 
+                sender=sender,
+                receiver=receiver,
                 body=f"moon-post:{post.id}"
             )
-            
+
+            # 2. Share Table mein entry + safe notification
+            PostShare.objects.create(post=post, shared_by=sender, shared_to=receiver)
+            if post.author.user_id != sender.user_id:
+                try:
+                    _create_notification(
+                        user_id=post.author.user_id,
+                        display_id=sender.user_id,
+                        related_id=str(post.id),
+                        notification_type='POST_SHARE',
+                        message=f'shared your post with @{receiver.user_id}.',
+                    )
+                except Exception as notif_err:
+                    print("POST SHARE NOTIF WARN:", notif_err)
+
             # Count safe check agar related manager ya field ho
             share_count = PostShare.objects.filter(post=post).count()
-            
-            return JsonResponse({'status': 'success', 'share_count': share_count})
+
+            return JsonResponse({
+                'status': 'success',
+                'share_count': share_count,
+                'receiver_id': receiver.user_id,
+                'chat_url': f'/personal_chat/{receiver.user_id}/',
+                'message': f'Shared with @{receiver.user_id}',
+            })
             
         except UserPost.DoesNotExist:
             return JsonResponse({'status': 'error', 'message': 'Post not found.'}, status=404)
@@ -4105,18 +4132,22 @@ def api_send_profile_link(request):
         body=f"moon-profile:{shared_profile.user_id}"
     )
     if shared_profile.user_id != me.user_id:
-        Notification.objects.create(
-            user_id=shared_profile.user_id,
-            display_id=me.user_id,
-            sender_id=shared_profile.user_id,
-            notification_type='PROFILE_SHARE',
-            message=f'shared your profile with @{partner.user_id}.',
-            is_read=False,
-        )
+        try:
+            Notification.objects.create(
+                user_id=shared_profile.user_id,
+                display_id=me.user_id,
+                sender_id=shared_profile.user_id,
+                notification_type='PROFILE_SHARE',
+                message=f'shared your profile with @{partner.user_id}.',
+                is_read=False,
+            )
+        except Exception as notif_err:
+            print("PROFILE SHARE NOTIF WARN:", notif_err)
     return JsonResponse({
         'status': 'success',
         'receiver_id': partner.user_id,
         'shared_user_id': shared_profile.user_id,
+        'chat_url': f'/personal_chat/{partner.user_id}/',
         'message': f'Shared with @{partner.user_id}',
     })
 

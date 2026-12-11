@@ -4514,7 +4514,7 @@ class _FakeRadioObject(SimpleNamespace):
         self._store = store
 
     def save(self, *args, **kwargs):
-        for fk_name in ('host', 'room', 'user', 'speaker'):
+        for fk_name in ('host', 'room', 'user', 'speaker', 'sender', 'receiver'):
             fk_obj = getattr(self, fk_name, None)
             if fk_obj is not None:
                 setattr(self, f'{fk_name}_id', getattr(fk_obj, '_id', getattr(fk_obj, 'pk', getattr(fk_obj, 'id', None))))
@@ -6004,7 +6004,16 @@ class ProfileFeedShareAndSpeedTests(SimpleTestCase):
         for marker in ('sheet-share-orbit', 'Share within Moon Orbit', '@{{ comment.author.user_id }}', 'post-share-search'):
             self.assertIn(marker, show_post_html)
         self.assertNotIn('@{{ comment.user.user_id }}', show_post_html)
-        self.assertIn('0ms optimistic feedback', send_prof_html)
+        for html in (feed_html, profile_html, show_post_html, send_prof_html):
+            self.assertIn('keepalive: true', html)
+            self.assertIn('View in Chat', html)
+
+        personal_chat_html = (base / 'TM personal_chat.html').read_text(encoding='utf-8')
+        talk_html = (base / 'TM talk room.html').read_text(encoding='utf-8')
+        self.assertIn('data-latest-msg-id', personal_chat_html)
+        self.assertIn('hasNewMessages', personal_chat_html)
+        self.assertIn('event.persisted', personal_chat_html)
+        self.assertIn('event.persisted', talk_html)
 
     def test_rendered_feed_profile_show_post_and_send_profile_views_have_zero_template_errors(self):
         post_obj = SimpleNamespace(
@@ -6075,6 +6084,86 @@ class ProfileFeedShareAndSpeedTests(SimpleTestCase):
             spp_res = send_profile_page(spp_req)
             self.assertEqual(spp_res.status_code, 200)
             self.assertContains(spp_res, 'sendNow(this,')
+
+    def test_shared_post_and_profile_save_before_notification_and_appear_in_personal_chat(self):
+        post_obj = SimpleNamespace(
+            id='507f1f77bcf86cd799439011', pk='507f1f77bcf86cd799439011',
+            author=self.mate_tracker, post_caption='Visible In Chat',
+            post_image=SimpleNamespace(url='/media/chatpost.jpg'), media_type='image',
+        )
+        users_mgr = _MemRadioManager(
+            [self.me, self.mate_tracker, self.mate_encoded],
+            lambda oid: {'pk': str(oid)}, UserProfile,
+        )
+        posts_mgr = _MemRadioManager([post_obj], lambda oid: {}, UserPost)
+        follows_mgr = _MemRadioManager([], lambda oid: {}, follower_following)
+        block_mgr = _MemRadioManager([], lambda oid: {}, BlockList)
+        messages_store = []
+        msgs_mgr = _MemRadioManager(
+            messages_store,
+            lambda oid: {
+                'id': str(oid), 'timestamp': timezone.now(),
+                'is_read': False, 'is_seen': False, 'is_pinned': False,
+                'post_media': SimpleNamespace(name=''), 'audio_file': SimpleNamespace(name=''),
+                'video_note': SimpleNamespace(name=''), 'voice_note': SimpleNamespace(name=''),
+            },
+            Message,
+        )
+        shares_mgr = _MemRadioManager([], lambda oid: {}, PostShare)
+        empty_mgr = _MemRadioManager([], lambda oid: {})
+
+        with patch('core.views.UserProfile.objects', users_mgr), \
+             patch('core.views.UserPost.objects', posts_mgr), \
+             patch('core.views.follower_following.objects', follows_mgr), \
+             patch('core.views.BlockList.objects', block_mgr), \
+             patch('core.views.Message.objects', msgs_mgr), \
+             patch('core.views.PostShare.objects', shares_mgr), \
+             patch('core.views.Notification.objects', empty_mgr), \
+             patch('core.views.HiddenPersonalChat.objects', empty_mgr), \
+             patch('core.views.SavedChatMessage.objects', empty_mgr), \
+             patch('core.views._create_notification', side_effect=RuntimeError('notif failure')):
+            post_share_req = self.factory.post(
+                '/share_post/',
+                data=json.dumps({'post_id': str(post_obj.id), 'receiver_id': 'tracker_bob'}),
+                content_type='application/json',
+            )
+            post_share_req.session = _FakeSession({'user_id': 'alpha_me'})
+            post_share_res = share_post_direct(post_share_req)
+            self.assertEqual(post_share_res.status_code, 200)
+            self.assertEqual(json.loads(post_share_res.content)['chat_url'], '/personal_chat/tracker_bob/')
+
+            prof_share_req = self.factory.post(
+                '/api/send_link/',
+                data=json.dumps({
+                    'receiver_id': 'tracker_bob',
+                    'profile_user_id': 'Parth jain',
+                    'link': '/tm_profile/Parth%20jain/',
+                }),
+                content_type='application/json',
+            )
+            prof_share_req.session = _FakeSession({'user_id': 'alpha_me'})
+            prof_share_res = api_send_profile_link(prof_share_req)
+            self.assertEqual(prof_share_res.status_code, 200)
+            self.assertEqual(json.loads(prof_share_res.content)['chat_url'], '/personal_chat/tracker_bob/')
+
+            self.assertEqual(len(messages_store), 2)
+            chat_req = self.factory.get('/personal_chat/tracker_bob/')
+            chat_req.session = _FakeSession({'user_id': 'alpha_me'})
+            chat_res = personal_chat(chat_req, 'tracker_bob')
+            self.assertEqual(chat_res.status_code, 200)
+            self.assertEqual(chat_res.get('Cache-Control'), 'private, no-store')
+            self.assertContains(chat_res, 'Visible In Chat')
+            self.assertContains(chat_res, '/show_user_posts/tracker_bob/?post_id=507f1f77bcf86cd799439011')
+            self.assertContains(chat_res, '/tm_profile/Parth jain/')
+            self.assertContains(chat_res, '@Parth jain')
+
+            seen_req = self.factory.get('/personal_chat/tracker_bob/seen_status/')
+            seen_req.session = _FakeSession({'user_id': 'alpha_me'})
+            seen_res = personal_chat_seen_status(seen_req, 'tracker_bob')
+            self.assertEqual(seen_res.status_code, 200)
+            seen_payload = json.loads(seen_res.content)
+            self.assertEqual(seen_payload['message_count'], 2)
+            self.assertTrue(seen_payload['latest_message_id'])
 
 
 

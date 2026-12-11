@@ -242,7 +242,7 @@
         </div>
     </header>
 
-    <div class="chat-box" id="chatBox" data-seen-status-url="{% url 'personal_chat_seen_status' receiver.user_id %}">
+    <div class="chat-box" id="chatBox" data-seen-status-url="{% url 'personal_chat_seen_status' receiver.user_id %}" data-msg-count="{{ messages|length }}" data-latest-msg-id="{% if messages %}{% with last_msg=messages|last %}{{ last_msg.id }}{% endwith %}{% endif %}">
         {% for msg in messages %}
             <div class="bubble {% if msg.sender == me %}sent{% else %}received{% endif %}" id="message-{{ msg.id }}" data-msg-id="{{ msg.id }}" data-is-pinned="{% if msg.is_pinned %}true{% else %}false{% endif %}" data-is-sent="{% if msg.sender == me %}true{% else %}false{% endif %}" data-is-text="{% if msg.is_plain_text %}true{% else %}false{% endif %}" data-is-saved="{% if msg.is_saved_by_me %}true{% else %}false{% endif %}">
                 {% if msg.is_pinned %}
@@ -445,8 +445,9 @@
             });
         }
 
+        let liveChatReloadScheduled = false;
         async function refreshSeenMessageStatus() {
-            if (document.hidden) return;
+            if (document.hidden || liveChatReloadScheduled) return;
             const chatBox = document.getElementById('chatBox');
             try {
                 const response = await fetch(chatBox.dataset.seenStatusUrl, {
@@ -456,6 +457,24 @@
                 if (!response.ok) return;
                 const data = await response.json();
                 if (data.status !== 'success') return;
+
+                const knownCount = parseInt(chatBox.dataset.msgCount || '0', 10) || 0;
+                const knownLatestId = chatBox.dataset.latestMsgId || '';
+                const hasNewMessages = (
+                    (typeof data.message_count === 'number' && data.message_count !== knownCount)
+                    || (data.latest_message_id && data.latest_message_id !== knownLatestId)
+                );
+                if (hasNewMessages) {
+                    const inputEl = document.getElementById('msgInput');
+                    const menuOpen = document.getElementById('msgContextMenu')?.style.display === 'block';
+                    const modalOpen = !document.getElementById('msgActionModal')?.hidden;
+                    const typingActive = document.activeElement === inputEl && (inputEl?.value || '').length > 0;
+                    if (!menuOpen && !modalOpen && !typingActive) {
+                        liveChatReloadScheduled = true;
+                        window.location.reload();
+                        return;
+                    }
+                }
 
                 const seenIds = new Set(data.seen_message_ids);
                 document.querySelectorAll('[data-seen-message-id]').forEach(dot => {
@@ -470,9 +489,17 @@
             }
         }
 
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) {
+                window.location.reload();
+                return;
+            }
+            refreshSeenMessageStatus();
+        });
+
         formatLocalMessageTimes();
         refreshSeenMessageStatus();
-        window.setInterval(refreshSeenMessageStatus, 4000);
+        window.setInterval(refreshSeenMessageStatus, 3000);
         window.addEventListener('focus', refreshSeenMessageStatus);
 
         const chatBox = document.getElementById('chatBox');
