@@ -7069,11 +7069,13 @@ class ResponsiveSizeAndUniqueGroupUiTests(SimpleTestCase):
             gc_res = group_chat_view(gc_req, group_id)
             self.assertEqual(gc_res.status_code, 200)
             for marker in (
-                'moon-gp-chamber',
-                'orbit-cosmos',
-                'orbit-header',
-                'gp-dp-orbit',
-                'gpBubbleRise',
+                'moon-gp-screen',
+                'moon-space-bg',
+                'moon-gp-header',
+                'moonCapsulePulse',
+                'gpBubblePop',
+                'moonNeonBeam',
+                'height: 100vh;\n            height: 100dvh;',
                 'chatBox.scrollTop = chatBox.scrollHeight',
                 'navigateGroupUrl',
                 'group_manage',
@@ -7086,10 +7088,10 @@ class ResponsiveSizeAndUniqueGroupUiTests(SimpleTestCase):
             gs_res = group_chat_settings(gs_req, group_id)
             self.assertEqual(gs_res.status_code, 200)
             for marker in (
-                'orbit-deck-header',
-                'deck-hero-card',
-                'haloRotate',
-                'deckCardRise',
+                'moon-setting-header',
+                'hero-capsule-block',
+                'moonCapsulePulse',
+                'moonNeonBeam',
                 'heroNameLive',
                 'settingsForm',
                 'wallpaperInput',
