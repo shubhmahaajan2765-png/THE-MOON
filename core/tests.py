@@ -6621,6 +6621,7 @@ class ListenVoiceInteractionsTests(SimpleTestCase):
             self.assertContains(page_res, 'toggleVoiceLike')
             self.assertContains(page_res, 'toggleVoiceCommentRecorder')
             self.assertContains(page_res, 'MediaRecorder')
+            self.assertNotContains(page_res, 'voiceCommentTextInput')
             self.assertContains(page_res, 'Moon Voice GP')
             self.assertContains(page_res, 'sendVoiceToGroup')
             self.assertContains(page_res, 'sendVoiceToChat')
@@ -6644,11 +6645,19 @@ class ListenVoiceInteractionsTests(SimpleTestCase):
             self.assertFalse(unlike_data['liked'])
             self.assertEqual(unlike_data['likes_count'], 0)
 
-            # 3. Other user records a voice comment (+ caption) and fetches voice comments
-            clip = SimpleUploadedFile('reply.webm', b'OggS-mock-audio', content_type='audio/webm')
+            # 3. Text-only comments are rejected; recorded voice comments succeed
+            text_only_req = self.factory.post(
+                f'/voice_comments/{voice_id}/',
+                data=json.dumps({'text': 'Text not allowed'}),
+                content_type='application/json',
+            )
+            text_only_req.session = _FakeSession({'user_id': 'listener_amy'})
+            self.assertEqual(voice_comments_api(text_only_req, voice_id).status_code, 400)
+
+            clip = SimpleUploadedFile('reply.webm', b'OggS-mock-audio', content_type='video/webm;codecs=opus')
             comment_post_req = self.factory.post(
                 f'/voice_comments/{voice_id}/',
-                data={'audio': clip, 'text': 'Awesome voice reply!', 'duration': '3.5'},
+                data={'audio': clip, 'text': 'Should be stripped', 'duration': '3.5'},
             )
             comment_post_req.session = _FakeSession({'user_id': 'listener_amy'})
             comment_post_res = voice_comments_api(comment_post_req, voice_id)
@@ -6656,7 +6665,7 @@ class ListenVoiceInteractionsTests(SimpleTestCase):
             comment_payload = json.loads(comment_post_res.content)
             self.assertEqual(comment_payload['comment_count'], 1)
             self.assertEqual(comment_payload['comment']['user'], 'listener_amy')
-            self.assertEqual(comment_payload['comment']['text'], 'Awesome voice reply!')
+            self.assertEqual(comment_payload['comment']['text'], '')
             self.assertTrue(comment_payload['comment']['audio_url'])
 
             comment_get_req = self.factory.get(f'/voice_comments/{voice_id}/')

@@ -5190,37 +5190,28 @@ def voice_comments_api(request, voice_id):
     if not _can_access_owner_setting(user, voice.user, 'who_can_comment', cache=access_cache):
         return JsonResponse({'status': 'error', 'message': 'Comments are restricted on this voice note.'}, status=403)
 
-    audio_file = request.FILES.get('audio')
-    if audio_file is not None:
-        ext = os.path.splitext(audio_file.name or '')[1].lower()
-        ctype = (getattr(audio_file, 'content_type', '') or '').lower()
-        if not ctype.startswith('audio/') and ext not in {'.m4a', '.webm', '.ogg', '.mp3', '.wav', '.aac', '.mp4'}:
-            return JsonResponse({'status': 'error', 'message': 'Unsupported audio format.'}, status=400)
+    audio_file = request.FILES.get('audio') or request.FILES.get('voice_note')
+    if not audio_file:
+        return JsonResponse({'status': 'error', 'message': 'Only recorded voice comments are allowed.'}, status=400)
 
-    if request.content_type and 'application/json' in request.content_type:
-        try:
-            payload = json.loads(request.body or '{}')
-        except json.JSONDecodeError:
-            payload = {}
-        text = (payload.get('text') or '').strip()[:500]
-        raw_duration = payload.get('duration', 0)
-    else:
-        text = (request.POST.get('text') or '').strip()[:500]
-        raw_duration = request.POST.get('duration', 0)
+    ext = os.path.splitext(audio_file.name or '')[1].lower()
+    ctype = (getattr(audio_file, 'content_type', '') or '').lower().split(';', 1)[0].strip()
+    allowed_exts = {'.m4a', '.webm', '.weba', '.ogg', '.opus', '.mp3', '.wav', '.aac', '.mp4', '.3gp'}
+    allowed_ctypes = {'video/webm', 'application/ogg', 'application/octet-stream', ''}
+    if not ctype.startswith('audio/') and ctype not in allowed_ctypes and ext not in allowed_exts:
+        return JsonResponse({'status': 'error', 'message': 'Unsupported audio format.'}, status=400)
 
+    raw_duration = request.POST.get('duration', 0)
     try:
         duration_seconds = max(0.0, float(raw_duration or 0))
     except (TypeError, ValueError):
         duration_seconds = 0.0
 
-    if not audio_file and not text:
-        return JsonResponse({'status': 'error', 'message': 'Record a voice comment or write a message.'}, status=400)
-
     created_comment = VoiceNoteComment.objects.create(
         voice=voice,
         user=user,
         audio_file=audio_file,
-        text=text,
+        text='',
         duration_seconds=duration_seconds,
     )
     if voice.user.user_id != user.user_id:
@@ -5230,7 +5221,7 @@ def voice_comments_api(request, voice_id):
                 display_id=user.user_id,
                 related_id=str(voice.id),
                 notification_type='COMMENT',
-                message='added a voice comment on your recording.' if audio_file else f'commented on your voice recording: "{text[:40]}"',
+                message='added a voice comment on your recording.',
             )
         except Exception:
             pass

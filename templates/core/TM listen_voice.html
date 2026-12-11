@@ -359,16 +359,23 @@
         }
         .voice-rec-timer { font-size: 12px; font-weight: 700; color: #fda4af; min-width: 40px; display: none; }
         .voice-rec-timer.active { display: inline-block; }
-        .voice-comment-input {
+        .voice-rec-label {
             flex: 1;
+            min-width: 0;
             background: #131726;
-            border: 1px solid rgba(95, 189, 255, 0.28);
-            color: #fff;
+            border: 1px solid rgba(95, 189, 255, 0.24);
+            color: #94a3b8;
             padding: 11px 14px;
             border-radius: 999px;
-            outline: none;
-            font-size: 13px;
+            font-size: 12.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
         }
+        .voice-rec-label.live { color: #fda4af; border-color: rgba(255, 46, 147, 0.55); }
+        .voice-rec-label.ready { color: #86efac; border-color: rgba(46, 204, 113, 0.55); }
         .voice-comment-send {
             background: linear-gradient(135deg, #5FBDFF, #5b21b6);
             border: none; color: #fff; font-weight: 800; font-size: 12.5px;
@@ -546,7 +553,7 @@
         </div>
         <div class="sheet-scroll" id="voiceCommentList"></div>
         <div class="voice-recorder-panel">
-            <div id="voiceCommentStatus" aria-live="polite">Tap mic to record a voice comment, or type below.</div>
+            <div id="voiceCommentStatus" aria-live="polite">Tap mic to record a voice comment (voice-only).</div>
             <div class="voice-preview-bar" id="voicePreviewBar">
                 <audio id="voiceRecPreviewAudio" controls></audio>
                 <button type="button" class="voice-discard-btn" title="Discard recorded clip" onclick="discardVoiceCommentClip()"><i class="fa-solid fa-trash"></i></button>
@@ -559,7 +566,7 @@
                     <span></span><span></span><span></span><span></span>
                 </div>
                 <span class="voice-rec-timer" id="voiceRecTimer">0:00</span>
-                <input type="text" id="voiceCommentTextInput" class="voice-comment-input" maxlength="500" placeholder="Add caption or text comment..." onkeydown="if(event.key==='Enter'){event.preventDefault();submitVoiceComment();}">
+                <button type="button" id="voiceRecStateLabel" class="voice-rec-label" onclick="toggleVoiceCommentRecorder()">Tap Mic to record voice reply</button>
                 <button type="button" id="voiceCommentPostBtn" class="voice-comment-send" onclick="submitVoiceComment()">
                     <span>Send</span>
                     <i class="fa-solid fa-paper-plane"></i>
@@ -639,6 +646,9 @@
         let recordTimerInterval = null;
         let recordSeconds = 0;
         let recordingActive = false;
+        let recorderStopResolver = null;
+        let activeNativeRecMode = false;
+        const nativeVoiceRecorder = window.MoonVoiceRecorder || null;
 
         function getVoiceCsrf() {
             const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
@@ -788,6 +798,14 @@
             el.classList.toggle('error', !!isError);
         }
 
+        function setVoiceRecLabel(text, mode) {
+            const lbl = document.getElementById('voiceRecStateLabel');
+            if (!lbl) return;
+            lbl.textContent = text;
+            lbl.classList.toggle('live', mode === 'live');
+            lbl.classList.toggle('ready', mode === 'ready');
+        }
+
         function discardVoiceCommentClip() {
             recordedBlob = null;
             recordedChunks = [];
@@ -796,7 +814,8 @@
             const previewAudio = document.getElementById('voiceRecPreviewAudio');
             if (previewBar) previewBar.classList.remove('active');
             if (previewAudio) previewAudio.removeAttribute('src');
-            setVoiceCommentStatus('Tap mic to record a voice comment, or type below.', false);
+            setVoiceRecLabel('Tap Mic to record voice reply', '');
+            setVoiceCommentStatus('Tap mic to record a voice comment (voice-only).', false);
         }
 
         function stopActiveMediaRecorder(keepClip) {
@@ -812,19 +831,68 @@
             if (waves) waves.classList.remove('active');
             if (timerEl) timerEl.classList.remove('active');
 
-            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-                if (!keepClip) recordedChunks = [];
-                mediaRecorder.stop();
+            if (activeNativeRecMode && nativeVoiceRecorder) {
+                return new Promise(resolve => {
+                    recorderStopResolver = keepClip ? resolve : () => resolve(null);
+                    nativeVoiceRecorder.postMessage('stop');
+                    if (!keepClip) {
+                        activeNativeRecMode = false;
+                        resolve(null);
+                    }
+                });
             }
+
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                return new Promise(resolve => {
+                    recorderStopResolver = resolve;
+                    if (!keepClip) recordedChunks = [];
+                    try {
+                        mediaRecorder.stop();
+                    } catch (err) {
+                        recorderStopResolver = null;
+                        resolve(recordedBlob);
+                    }
+                });
+            }
+            return Promise.resolve(keepClip ? recordedBlob : null);
         }
 
         async function toggleVoiceCommentRecorder() {
             if (recordingActive) {
-                stopActiveMediaRecorder(true);
+                await stopActiveMediaRecorder(true);
                 return;
             }
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-                setVoiceCommentStatus('Microphone recording is unavailable in this browser. Type a comment below.', true);
+            const hasWebMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
+            if (!hasWebMic && nativeVoiceRecorder) {
+                recordedChunks = [];
+                recordedBlob = null;
+                recordSeconds = 0;
+                recordingActive = true;
+                activeNativeRecMode = true;
+                const recBtn = document.getElementById('voiceRecordToggleBtn');
+                const waves = document.getElementById('voiceRecWaves');
+                const timerEl = document.getElementById('voiceRecTimer');
+                if (recBtn) {
+                    recBtn.classList.add('recording');
+                    recBtn.innerHTML = '<i class="fa-solid fa-stop"></i>';
+                }
+                if (waves) waves.classList.add('active');
+                if (timerEl) {
+                    timerEl.textContent = '0:00';
+                    timerEl.classList.add('active');
+                }
+                setVoiceRecLabel('Recording... Tap to stop', 'live');
+                setVoiceCommentStatus('Recording voice comment... Tap Stop or Send!', false);
+                recordTimerInterval = window.setInterval(() => {
+                    recordSeconds += 1;
+                    if (timerEl) timerEl.textContent = formatRecTime(recordSeconds);
+                    if (recordSeconds >= 120 && recordingActive) stopActiveMediaRecorder(true);
+                }, 1000);
+                nativeVoiceRecorder.postMessage('start');
+                return;
+            }
+            if (!hasWebMic) {
+                setVoiceCommentStatus('Microphone recording is unavailable in this browser.', true);
                 return;
             }
             try {
@@ -839,6 +907,7 @@
                 recordedBlob = null;
                 recordSeconds = 0;
                 recordingActive = true;
+                activeNativeRecMode = false;
 
                 const recBtn = document.getElementById('voiceRecordToggleBtn');
                 const waves = document.getElementById('voiceRecWaves');
@@ -852,7 +921,8 @@
                     timerEl.textContent = '0:00';
                     timerEl.classList.add('active');
                 }
-                setVoiceCommentStatus('Recording voice comment... Tap stop when ready.', false);
+                setVoiceRecLabel('Recording... Tap to stop', 'live');
+                setVoiceCommentStatus('Recording voice comment... Tap Stop or Send!', false);
 
                 recordTimerInterval = window.setInterval(() => {
                     recordSeconds += 1;
@@ -867,20 +937,79 @@
                 };
                 mediaRecorder.onstop = () => {
                     stream.getTracks().forEach(t => t.stop());
-                    if (!recordedChunks.length) return;
+                    if (!recordedChunks.length) {
+                        if (recorderStopResolver) {
+                            const res = recorderStopResolver;
+                            recorderStopResolver = null;
+                            res(null);
+                        }
+                        return;
+                    }
                     const typeUsed = recordedMimeType || mediaRecorder.mimeType || 'audio/webm';
                     recordedBlob = new Blob(recordedChunks, { type: typeUsed });
                     const previewBar = document.getElementById('voicePreviewBar');
                     const previewAudio = document.getElementById('voiceRecPreviewAudio');
                     if (previewAudio) previewAudio.src = URL.createObjectURL(recordedBlob);
                     if (previewBar) previewBar.classList.add('active');
+                    setVoiceRecLabel(`Voice clip (${formatRecTime(recordSeconds || 1)}) ✓`, 'ready');
                     setVoiceCommentStatus(`Voice clip ready (${formatRecTime(recordSeconds || 1)}). Tap Send!`, false);
+                    if (recorderStopResolver) {
+                        const res = recorderStopResolver;
+                        recorderStopResolver = null;
+                        res(recordedBlob);
+                    }
                 };
-                mediaRecorder.start();
+                mediaRecorder.start(250);
             } catch (err) {
+                if (nativeVoiceRecorder) {
+                    recordedChunks = [];
+                    recordedBlob = null;
+                    recordSeconds = 0;
+                    recordingActive = true;
+                    activeNativeRecMode = true;
+                    nativeVoiceRecorder.postMessage('start');
+                    return;
+                }
                 setVoiceCommentStatus('Microphone permission denied or unavailable.', true);
             }
         }
+
+        window.onNativeVoiceReady = (base64Audio, mimeType) => {
+            activeNativeRecMode = false;
+            recordingActive = false;
+            window.clearInterval(recordTimerInterval);
+            try {
+                const binary = atob(base64Audio);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                recordedBlob = new Blob([bytes], { type: mimeType || 'audio/m4a' });
+                const previewBar = document.getElementById('voicePreviewBar');
+                const previewAudio = document.getElementById('voiceRecPreviewAudio');
+                if (previewAudio) previewAudio.src = URL.createObjectURL(recordedBlob);
+                if (previewBar) previewBar.classList.add('active');
+                setVoiceRecLabel(`Voice clip (${formatRecTime(recordSeconds || 1)}) ✓`, 'ready');
+                setVoiceCommentStatus(`Voice clip ready. Tap Send!`, false);
+            } catch (e) {
+                recordedBlob = null;
+            }
+            if (recorderStopResolver) {
+                const res = recorderStopResolver;
+                recorderStopResolver = null;
+                res(recordedBlob);
+            }
+        };
+        window.onNativeVoiceError = msg => {
+            activeNativeRecMode = false;
+            recordingActive = false;
+            window.clearInterval(recordTimerInterval);
+            setVoiceRecLabel('Tap Mic to record voice reply', '');
+            setVoiceCommentStatus(msg || 'Could not record voice.', true);
+            if (recorderStopResolver) {
+                const res = recorderStopResolver;
+                recorderStopResolver = null;
+                res(null);
+            }
+        };
 
         function buildVoiceCommentNode(c, idx, justPosted) {
             const item = document.createElement('div');
@@ -944,8 +1073,6 @@
             }
 
             discardVoiceCommentClip();
-            const textInput = document.getElementById('voiceCommentTextInput');
-            if (textInput) textInput.value = '';
 
             const listEl = document.getElementById('voiceCommentList');
             listEl.innerHTML = '<p style="text-align:center; color:#64748b; padding:24px 0;">Loading voice comments...</p>';
@@ -986,50 +1113,58 @@
             document.getElementById('voiceSheetOverlay').style.display = 'none';
         }
 
-        function submitVoiceComment() {
-            if (recordingActive) {
-                setVoiceCommentStatus('Stop recording before sending.', true);
-                return;
-            }
+        async function submitVoiceComment() {
             const sendBtn = document.getElementById('voiceCommentPostBtn');
-            const textInput = document.getElementById('voiceCommentTextInput');
-            const text = (textInput?.value || '').trim();
             const voiceId = activeVoiceForComment;
             if (!voiceId || (sendBtn && sendBtn.dataset.pending === '1')) return;
-            if (!recordedBlob && !text) {
-                setVoiceCommentStatus('Record a voice comment or enter text first.', true);
-                return;
-            }
 
             if (sendBtn) {
                 sendBtn.dataset.pending = '1';
                 sendBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
             }
-            setVoiceCommentStatus(recordedBlob ? 'Uploading voice reply...' : 'Posting reply...', false);
 
-            const formData = new FormData();
-            if (recordedBlob) {
-                const ext = (recordedBlob.type || '').includes('mp4') ? 'm4a' : 'webm';
-                formData.append('audio', recordedBlob, `voice_reply_${Date.now()}.${ext}`);
-                formData.append('duration', String(recordSeconds || 0));
+            if (recordingActive) {
+                setVoiceCommentStatus('Finalizing recorded audio...', false);
+                await stopActiveMediaRecorder(true);
             }
-            if (text) formData.append('text', text);
 
-            fetch(`/voice_comments/${encodeURIComponent(voiceId)}/`, {
-                method: 'POST',
-                credentials: 'same-origin',
-                keepalive: true,
-                headers: { 'X-CSRFToken': getVoiceCsrf() },
-                body: formData,
-            })
-            .then(async res => {
-                const data = await res.json();
-                if (!res.ok || data.status !== 'success') {
-                    throw new Error(data.message || 'Could not post voice comment.');
+            if (!recordedBlob || !recordedBlob.size) {
+                if (sendBtn) {
+                    delete sendBtn.dataset.pending;
+                    sendBtn.innerHTML = '<span>Send</span><i class="fa-solid fa-paper-plane"></i>';
                 }
-                return data;
-            })
-            .then(data => {
+                setVoiceCommentStatus('Tap the microphone button first to record your voice comment.', true);
+                return;
+            }
+
+            setVoiceCommentStatus('Sending voice comment...', false);
+            const blobType = (recordedBlob.type || '').toLowerCase();
+            const ext = (blobType.includes('mp4') || blobType.includes('aac')) ? 'm4a'
+                : blobType.includes('ogg') ? 'ogg'
+                : blobType.includes('wav') ? 'wav'
+                : blobType.includes('mpeg') || blobType.includes('mp3') ? 'mp3'
+                : 'webm';
+
+            const csrfToken = getVoiceCsrf();
+            const formData = new FormData();
+            formData.append('audio', recordedBlob, `voice_reply_${Date.now()}.${ext}`);
+            formData.append('duration', String(recordSeconds || 0));
+            formData.append('csrfmiddlewaretoken', csrfToken);
+
+            try {
+                const res = await fetch(`/voice_comments/${encodeURIComponent(voiceId)}/`, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'X-CSRFToken': csrfToken },
+                    body: formData,
+                });
+                const rawText = await res.text();
+                let data = {};
+                try { data = JSON.parse(rawText); } catch (e) {}
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || `Could not send voice comment (${res.status}).`);
+                }
+
                 const listEl = document.getElementById('voiceCommentList');
                 listEl.querySelector('.empty-voice-comments')?.remove();
                 const newNode = buildVoiceCommentNode(data.comment, 0, true);
@@ -1044,27 +1179,24 @@
                     bumpVoiceCounter(countEl);
                 }
 
-                if (textInput) textInput.value = '';
                 discardVoiceCommentClip();
-                setVoiceCommentStatus('Voice comment posted ✓', false);
-                showVoiceToast('Voice comment posted ✓');
+                setVoiceCommentStatus('Voice comment sent ✓', false);
+                showVoiceToast('Voice comment sent ✓');
                 const rect = sendBtn ? sendBtn.getBoundingClientRect() : null;
                 triggerVoiceReactionBurst(
                     rect ? rect.left + rect.width / 2 : window.innerWidth * 0.85,
                     rect ? rect.top : window.innerHeight * 0.85,
                     'comment'
                 );
-            })
-            .catch(err => {
-                setVoiceCommentStatus(err.message || 'Could not post comment.', true);
-                showVoiceToast(err.message || 'Could not post comment.', true);
-            })
-            .finally(() => {
+            } catch (err) {
+                setVoiceCommentStatus(err.message || 'Could not send voice comment.', true);
+                showVoiceToast(err.message || 'Could not send voice comment.', true);
+            } finally {
                 if (sendBtn) {
                     delete sendBtn.dataset.pending;
                     sendBtn.innerHTML = '<span>Send</span><i class="fa-solid fa-paper-plane"></i>';
                 }
-            });
+            }
         }
 
         // --- ✈️ SHARE TO GROUPS (GP) OR SPECIFIC CHAT ---
