@@ -207,31 +207,352 @@
             bottom: 120px;
             display: flex;
             flex-direction: column;
-            gap: 22px;
+            gap: 20px;
             align-items: center;
             z-index: 10;
         }
-        .action-btn { font-size: 28px; color: #fff; text-align: center; cursor: pointer; text-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+        .action-btn {
+            position: relative;
+            font-size: 28px;
+            color: #fff;
+            text-align: center;
+            cursor: pointer;
+            text-shadow: 0 2px 12px rgba(0,0,0,0.65);
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+            user-select: none;
+        }
+        .action-btn:active { transform: scale(0.84); }
+        .action-btn i { display: inline-block; transition: transform 0.2s cubic-bezier(0.22, 1.4, 0.36, 1), color 0.2s ease, filter 0.2s ease; }
         .action-btn span { display: block; font-size: 12px; margin-top: 5px; font-weight: bold; }
-        .liked { color: #ff1493 !important; }
+        .liked {
+            color: #ff2e93 !important;
+            filter: drop-shadow(0 0 12px rgba(255, 46, 147, 0.72));
+        }
+
+        /* 🔥 Awesome Like, Comment & Share Animations */
+        .watch-heart-pop {
+            animation: watchHeartBounce 0.62s cubic-bezier(0.18, 1.55, 0.35, 1) forwards;
+        }
+        @keyframes watchHeartBounce {
+            0% { transform: scale(1) rotate(0deg); }
+            25% { transform: scale(1.58) rotate(-14deg); }
+            52% { transform: scale(0.84) rotate(8deg); }
+            78% { transform: scale(1.22) rotate(-4deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+        .watch-comment-pop {
+            animation: watchCommentBounce 0.5s cubic-bezier(0.2, 1.45, 0.35, 1) forwards;
+            color: #5FBDFF;
+            filter: drop-shadow(0 0 10px rgba(95, 189, 255, 0.75));
+        }
+        @keyframes watchCommentBounce {
+            0% { transform: scale(1) rotate(0deg); }
+            35% { transform: scale(1.42) rotate(-10deg) translateY(-3px); }
+            70% { transform: scale(0.92) rotate(5deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+        .watch-share-pop {
+            animation: watchShareLaunch 0.52s cubic-bezier(0.2, 1.35, 0.35, 1) forwards;
+            color: #7dd3fc;
+            filter: drop-shadow(0 0 10px rgba(95, 189, 255, 0.7));
+        }
+        @keyframes watchShareLaunch {
+            0% { transform: translate(0, 0) scale(1); }
+            45% { transform: translate(4px, -6px) scale(1.32) rotate(-8deg); }
+            100% { transform: translate(0, 0) scale(1) rotate(0deg); }
+        }
+        .watch-count-pop {
+            animation: watchCountBump 0.38s cubic-bezier(0.22, 1.4, 0.36, 1);
+        }
+        @keyframes watchCountBump {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.38); color: #5FBDFF; }
+            100% { transform: scale(1); }
+        }
+        .watch-icon-pulse-ring {
+            position: absolute;
+            top: 14px;
+            left: 50%;
+            width: 44px;
+            height: 44px;
+            margin: -22px 0 0 -22px;
+            border-radius: 50%;
+            border: 2px solid #ff2e93;
+            pointer-events: none;
+            animation: watchIconRingOut 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .watch-icon-pulse-ring.cyan { border-color: #5FBDFF; }
+        @keyframes watchIconRingOut {
+            0% { opacity: 0.95; transform: scale(0.45); }
+            100% { opacity: 0; transform: scale(2.05); }
+        }
+
+        #watchReactionStage {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 2500;
+        }
+        .watch-big-heart {
+            position: fixed;
+            left: var(--hx, 50vw);
+            top: var(--hy, 50vh);
+            transform: translate3d(-50%, -50%, 0) scale(0.2);
+            font-size: 92px;
+            background: linear-gradient(135deg, #ff1e7a, #ff58c6, #5FBDFF);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            filter: drop-shadow(0 0 28px rgba(255, 30, 122, 0.85));
+            pointer-events: none;
+            will-change: transform, opacity;
+            animation: watchBigHeartPop 0.92s cubic-bezier(0.16, 1.35, 0.3, 1) forwards;
+        }
+        @keyframes watchBigHeartPop {
+            0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.2) rotate(-18deg); }
+            24% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1.24) rotate(8deg); }
+            46% { opacity: 1; transform: translate3d(-50%, -54%, 0) scale(0.95) rotate(-4deg); }
+            68% { opacity: 0.98; transform: translate3d(-50%, -62%, 0) scale(1.06) rotate(0deg); }
+            100% { opacity: 0; transform: translate3d(-50%, -115%, 0) scale(1.45) rotate(6deg); }
+        }
+        .watch-tap-ring {
+            position: fixed;
+            left: var(--hx, 50vw);
+            top: var(--hy, 50vh);
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 64, 150, 0.92);
+            box-shadow: 0 0 22px rgba(95, 189, 255, 0.65);
+            transform: translate3d(-50%, -50%, 0) scale(0.4);
+            pointer-events: none;
+            animation: watchTapRingExpand 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes watchTapRingExpand {
+            0% { opacity: 0.95; transform: translate3d(-50%, -50%, 0) scale(0.4); }
+            100% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(4.2); }
+        }
+        .watch-float-particle {
+            position: fixed;
+            left: var(--px, 50vw);
+            top: var(--py, 50vh);
+            font-size: var(--psize, 22px);
+            opacity: 0;
+            pointer-events: none;
+            will-change: transform, opacity;
+            filter: drop-shadow(0 0 10px rgba(255, 46, 147, 0.6));
+            animation: watchParticleRise var(--pdur, 1.35s) cubic-bezier(0.18, 0.85, 0.32, 1) var(--pdelay, 0ms) forwards;
+        }
+        @keyframes watchParticleRise {
+            0% {
+                opacity: 0;
+                transform: translate3d(-50%, -50%, 0) scale(0.35) rotate(0deg);
+            }
+            18% {
+                opacity: 1;
+                transform: translate3d(calc(-50% + var(--px1, 8px)), calc(-50% + var(--py1, -35px)), 0) scale(var(--pscale, 1.15)) rotate(var(--prot1, -12deg));
+            }
+            65% {
+                opacity: 0.92;
+                transform: translate3d(calc(-50% + var(--px2, -10px)), calc(-50% + var(--py2, -140px)), 0) scale(1) rotate(var(--prot2, 14deg));
+            }
+            100% {
+                opacity: 0;
+                transform: translate3d(calc(-50% + var(--px3, 14px)), calc(-50% + var(--py3, -235px)), 0) scale(0.5) rotate(var(--prot3, 24deg));
+            }
+        }
+        .watch-play-indicator {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            background: rgba(10, 14, 28, 0.68);
+            border: 1.5px solid rgba(95, 189, 255, 0.45);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 26px;
+            transform: translate3d(-50%, -50%, 0) scale(0.6);
+            opacity: 0;
+            pointer-events: none;
+            animation: watchPlayPulse 0.55s cubic-bezier(0.18, 1.25, 0.35, 1) forwards;
+        }
+        @keyframes watchPlayPulse {
+            0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.55); }
+            30% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1.06); }
+            100% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(1.3); }
+        }
 
         /* 💬 Universal Sheet Styling (Comment & Share) */
-        .sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none; z-index: 1999; backdrop-filter: blur(5px); }
+        .sheet-overlay {
+            position: fixed; inset: 0;
+            background: rgba(2, 6, 16, 0.72);
+            display: none; z-index: 1999;
+            backdrop-filter: blur(8px);
+            animation: watchFadeOverlay 0.22s ease;
+        }
+        @keyframes watchFadeOverlay {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
         .comment-sheet {
-            position: fixed; bottom: -100%; left: 0; width: 100%; height: 65vh;
-            background: #0d0d0d; border-top: 1px solid #333; z-index: 2000;
-            transition: 0.3s cubic-bezier(0.1, 0.7, 0.1, 1);
-            border-radius: 25px 25px 0 0; display: flex; flex-direction: column;
+            position: fixed; bottom: -100%; left: 0; width: 100%; height: 68vh;
+            background: linear-gradient(180deg, rgba(14, 18, 34, 0.98), rgba(7, 9, 17, 0.99));
+            border-top: 1px solid rgba(95, 189, 255, 0.32); z-index: 2000;
+            transition: bottom 0.34s cubic-bezier(0.22, 1.22, 0.36, 1);
+            border-radius: 26px 26px 0 0; display: flex; flex-direction: column;
+            box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(20px);
             will-change: bottom;
         }
         .comment-sheet.active { bottom: 0 !important; }
-        .comment-header { padding: 18px; text-align: center; border-bottom: 1px solid #222; font-weight: bold; position: relative; }
-        .comment-list { flex: 1; overflow-y: auto; padding: 20px; -webkit-overflow-scrolling: touch; }
-        .comment-item { margin-bottom: 15px; border-bottom: 1px solid #1a1a1a; padding-bottom: 8px; font-size: 13px; }
-        .comment-item b { color: #5FBDFF; }
+        .watch-sheet-handle {
+            width: 42px; height: 4px; border-radius: 999px;
+            background: rgba(95, 189, 255, 0.45);
+            margin: 10px auto 0;
+        }
+        .comment-header {
+            padding: 12px 18px 14px; text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            font-weight: 800; position: relative;
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 15px; letter-spacing: 0.3px;
+        }
+        .comment-list { flex: 1; overflow-y: auto; padding: 14px 18px; -webkit-overflow-scrolling: touch; }
+        .comment-item {
+            margin-bottom: 10px;
+            padding: 10px 13px;
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.07);
+            background: rgba(255,255,255,0.04);
+            font-size: 13.5px;
+            line-height: 1.45;
+            opacity: 0;
+            transform: translate3d(0, 14px, 0) scale(0.96);
+            animation: watchCommentSlideIn 0.38s cubic-bezier(0.2, 1.25, 0.35, 1) var(--cdelay, 0ms) forwards;
+        }
+        .comment-item.just-posted {
+            border-color: rgba(95, 189, 255, 0.55);
+            background: linear-gradient(135deg, rgba(95, 189, 255, 0.14), rgba(47, 13, 102, 0.26));
+            box-shadow: 0 6px 20px rgba(95, 189, 255, 0.16);
+        }
+        @keyframes watchCommentSlideIn {
+            0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.96); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        .comment-item b {
+            color: #7dd3fc;
+            font-weight: 700;
+            margin-right: 6px;
+        }
+        #watchCommentStatus {
+            min-height: 16px; padding: 0 18px; font-size: 12px; color: #fda4af;
+        }
+        .comment-input-area {
+            padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+            display: flex; gap: 10px; align-items: center;
+            border-top: 1px solid rgba(255,255,255,0.08);
+            background: rgba(8, 10, 18, 0.96);
+        }
+        .comment-input-area input {
+            flex: 1; background: #131726; border: 1px solid rgba(95, 189, 255, 0.28);
+            color: #fff; padding: 12px 16px; border-radius: 25px; outline: none;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .comment-input-area input:focus {
+            border-color: #5FBDFF;
+            box-shadow: 0 0 0 3px rgba(95, 189, 255, 0.15);
+        }
+        .watch-comment-send-btn {
+            background: linear-gradient(135deg, #5FBDFF, #5b21b6);
+            border: none; color: #fff; font-weight: 800; font-size: 12px;
+            padding: 11px 18px; border-radius: 999px; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 6px;
+            box-shadow: 0 6px 18px rgba(95, 189, 255, 0.3);
+            transition: transform 0.14s ease, opacity 0.18s ease;
+        }
+        .watch-comment-send-btn:active { transform: scale(0.9); }
 
-        .comment-input-area { padding: 15px; display: flex; gap: 10px; border-top: 1px solid #222; background: #0d0d0d; }
-        .comment-input-area input { flex: 1; background: #1a1a1a; border: 1px solid #333; color: #fff; padding: 12px 18px; border-radius: 25px; outline: none; }
+        /* ✈️ Share Tabs & Groups (GP) Sheet Styling */
+        .watch-share-controls {
+            padding: 12px 18px 6px;
+            display: flex; flex-direction: column; gap: 9px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .watch-share-search, .watch-share-note {
+            width: 100%; padding: 10px 14px; border-radius: 14px;
+            border: 1px solid rgba(95, 189, 255, 0.26);
+            background: #0a0d17; color: #fff; font-size: 13px; outline: none;
+        }
+        .watch-share-note {
+            border-color: rgba(255, 255, 255, 0.14);
+            font-size: 12.5px;
+        }
+        .moon-share-tabs { display: flex; gap: 8px; }
+        .moon-share-tab {
+            flex: 1; padding: 8px 10px; border-radius: 999px;
+            border: 1px solid rgba(255,255,255,0.14);
+            background: rgba(255,255,255,0.05); color: #94a3b8;
+            font-size: 12px; font-weight: 700; cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .moon-share-tab.active {
+            background: linear-gradient(135deg, rgba(95,189,255,0.22), rgba(47,13,102,0.5));
+            border-color: #5FBDFF; color: #fff;
+            box-shadow: 0 4px 14px rgba(95,189,255,0.22);
+        }
+        .watch-share-mode-row {
+            display: flex; align-items: center; gap: 6px;
+        }
+        .watch-mode-pill {
+            padding: 5px 11px; border-radius: 999px; font-size: 11px; font-weight: 700;
+            border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.04);
+            color: #94a3b8; cursor: pointer; transition: all 0.16s ease;
+        }
+        .watch-mode-pill.active {
+            border-color: #ff69b4; color: #fff;
+            background: linear-gradient(135deg, rgba(255, 46, 147, 0.26), rgba(95, 189, 255, 0.22));
+        }
+        #watchShareStatus {
+            min-height: 18px; font-size: 12px; color: #7dd3fc;
+        }
+        #watchShareStatus.error { color: #fda4af; }
+        .watch-share-row, .watch-group-row {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 11px; padding: 8px 10px; border-radius: 14px;
+            background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+        }
+        .watch-send-btn {
+            background: linear-gradient(135deg, #5FBDFF, #2F0D66);
+            color: #fff; border: none; padding: 7px 15px;
+            border-radius: 999px; font-weight: 700; font-size: 12px;
+            cursor: pointer; transition: transform 0.14s ease, opacity 0.16s ease;
+            flex-shrink: 0;
+        }
+        .watch-send-btn:active { transform: scale(0.9); }
+        .watch-send-btn.sent {
+            background: rgba(46, 204, 113, 0.18);
+            color: #86efac; border: 1px solid rgba(46, 204, 113, 0.55);
+            cursor: default;
+        }
+        #watchToast {
+            position: fixed; bottom: 86px; left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            background: rgba(12, 16, 30, 0.94); color: #fff;
+            border: 1px solid rgba(95, 189, 255, 0.45);
+            border-radius: 999px; padding: 9px 18px; font-size: 12.5px; font-weight: 700;
+            opacity: 0; pointer-events: none; z-index: 2600;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+            white-space: nowrap;
+        }
+        #watchToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #watchToast.error { border-color: rgba(255, 76, 76, 0.65); color: #fecaca; }
         
         .no-reels { display: flex; height: 100vh; align-items: center; justify-content: center; color: #666; font-size: 16px; }
     </style>
@@ -271,8 +592,8 @@
 
     <div class="watch-container" id="watchContainer">
         {% for post in video_posts %}
-        <div class="video-card" data-reel-index="{{ forloop.counter }}">
-            <video src="{% if post.post_image %}{{ post.post_image.url }}{% endif %}" loop playsinline webkit-playsinline preload="auto" class="watch-video" data-reel-index="{{ forloop.counter }}"></video>
+        <div class="video-card" data-reel-index="{{ forloop.counter }}" data-post-id="{{ post.id }}" data-author-id="{{ post.author.user_id|escapejs }}" data-can-like="{{ post.can_like|yesno:'true,false' }}">
+            <video src="{% if post.post_image %}{{ post.post_image.url }}{% endif %}" loop playsinline webkit-playsinline preload="auto" class="watch-video" data-reel-index="{{ forloop.counter }}" data-post-id="{{ post.id }}"></video>
             
             <div class="video-overlay">
                 <div class="user-meta" data-profile-url="/tm_profile/{{ post.author.user_id }}/" onclick="location.href=this.dataset.profileUrl">
@@ -283,17 +604,17 @@
             </div>
 
             <div class="side-actions">
-                <div class="action-btn" data-can-like="{{ post.can_like|yesno:'true,false' }}" data-post-id="{{ post.id }}" onclick="if (this.dataset.canLike === 'true') handleVideoLike(this.dataset.postId);">
+                <div class="action-btn watch-like-btn" id="like-btn-{{ post.id }}" data-can-like="{{ post.can_like|yesno:'true,false' }}" data-post-id="{{ post.id }}" onclick="handleWatchLikeTap(event, this);">
                     <i class="fa-solid fa-heart {% if post.id|stringformat:'s' in user_liked_post_ids or me in post.likes.all %}liked{% endif %}" id="heart-{{ post.id }}"></i>
                     {% if post.can_view_likes %}<span id="v-like-{{ post.id }}">{{ post.likes.count }}</span>{% endif %}
                 </div>
 
-                <div class="action-btn" data-post-id="{{ post.id }}" onclick="openCommentSheet(this.dataset.postId)">
+                <div class="action-btn watch-comment-btn" id="comm-btn-{{ post.id }}" data-post-id="{{ post.id }}" onclick="openCommentSheet(this.dataset.postId, this)">
                     <i class="fa-solid fa-comment"></i>
                     <span id="v-comm-{{ post.id }}">{{ post.comments.count|default:0 }}</span>
                 </div>
 
-                {% if post.can_share %}<div class="action-btn" data-post-id="{{ post.id }}" onclick="openShareSheet(this.dataset.postId)">
+                {% if post.can_share %}<div class="action-btn watch-share-btn" id="share-btn-{{ post.id }}" data-post-id="{{ post.id }}" data-author-id="{{ post.author.user_id|escapejs }}" onclick="openShareSheet(this.dataset.postId, this.dataset.authorId, this)">
                     <i class="fa-solid fa-paper-plane"></i>
                     <span id="v-share-{{ post.id }}">{{ post.shares.count|default:0 }}</span>
                 </div>{% endif %}
@@ -306,121 +627,700 @@
         {% endfor %}
     </div>
 
+    <div id="watchReactionStage" aria-hidden="true"></div>
+    <div id="watchToast" role="status" aria-live="polite"></div>
+
     <!-- Sheet Overlay Background -->
     <div class="sheet-overlay" id="sheetOverlay" onclick="closeAllSheets()"></div>
 
     <!-- Comments Sheet -->
-    <div id="commentSheet" class="comment-sheet">
+    <div id="commentSheet" class="comment-sheet" onclick="event.stopPropagation()">
+        <div class="watch-sheet-handle"></div>
         <div class="comment-header">
-            Comments Orbit
-            <i class="fa-solid fa-xmark" style="float: right; cursor: pointer;" onclick="closeCommentSheet()"></i>
+            <span><i class="fa-solid fa-sparkles" style="color:#5FBDFF;"></i> Comments Orbit</span>
+            <i class="fa-solid fa-xmark" style="cursor: pointer; font-size: 18px; color: #94a3b8;" onclick="closeCommentSheet()"></i>
         </div>
         <div class="comment-list" id="commentListArea"></div>
+        <div id="watchCommentStatus" aria-live="polite"></div>
         <div class="comment-input-area">
-            <input type="text" id="newCommentInput" placeholder="Write a comment Moon...">
-            <button onclick="postVideoComment()" style="background:none; border:none; color:#5FBDFF; font-weight:bold; cursor:pointer;">POST</button>
+            <input type="text" id="newCommentInput" placeholder="Drop a glowing comment..." onkeydown="if(event.key==='Enter'){event.preventDefault();postVideoComment();}">
+            <button type="button" id="watchCommentSendBtn" class="watch-comment-send-btn" onclick="postVideoComment()">
+                <span>POST</span>
+                <i class="fa-solid fa-paper-plane"></i>
+            </button>
         </div>
     </div>
 
-    <!-- Share Sheet -->
-    <div id="shareSheet" class="comment-sheet" style="height: 55vh;">
+    <!-- Share Sheet (Moon Mates + Groups GP + Custom Note + Creator Profile) -->
+    <div id="shareSheet" class="comment-sheet" style="height: 70vh;" onclick="event.stopPropagation()">
+        <div class="watch-sheet-handle"></div>
         <div class="comment-header">
-            Share to Orbit
-            <i class="fa-solid fa-xmark" style="float: right; cursor: pointer;" onclick="closeShareSheet()"></i>
+            <span><i class="fa-solid fa-rocket" style="color:#5FBDFF;"></i> Share within Orbit</span>
+            <i class="fa-solid fa-xmark" style="cursor: pointer; font-size: 18px; color: #94a3b8;" onclick="closeShareSheet()"></i>
         </div>
-        <div class="comment-list">
-            {% for friend in my_friends %}
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <img src="{% if friend.profile_picture %}{{ friend.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover;">
-                    <span>@{{ friend.user_id }}</span>
-                </div>
-                <button id="sbtn-{{ friend.user_id }}" onclick="sendToUser('{{ friend.user_id }}')" style="background: #5FBDFF; border: none; padding: 6px 15px; border-radius: 12px; font-weight: bold; cursor: pointer; color: #000;">SEND</button>
+        <div class="watch-share-controls">
+            <div class="watch-share-mode-row">
+                <button type="button" class="watch-mode-pill active" data-share-mode="reel" onclick="switchWatchShareMode('reel')"><i class="fa-solid fa-clapperboard"></i> Share Reel</button>
+                <button type="button" class="watch-mode-pill" data-share-mode="profile" onclick="switchWatchShareMode('profile')"><i class="fa-solid fa-user"></i> Creator <span id="watchShareCreatorTag">@creator</span></button>
             </div>
-            {% empty %}
-            <p style="text-align: center; opacity: 0.5;">No orbit friends found.</p>
-            {% endfor %}
-            <hr style="border: 0.5px solid #222; margin: 15px 0;">
-            <button onclick="copyOrbitLinkOnly()" style="width: 100%; padding: 14px; background: #1a1a1a; border: 1px solid #333; color: #fff; border-radius: 15px; font-weight: bold; cursor: pointer;">
-                <i class="fa-solid fa-link"></i> Copy Orbit Link
+            <input type="search" id="watchShareSearch" class="watch-share-search" placeholder="Search Moon Mate or Group..." oninput="filterWatchShareTargets()">
+            <input type="text" id="watchShareNoteInput" class="watch-share-note" maxlength="500" placeholder="Add a message with your share (optional)...">
+            <div class="moon-share-tabs">
+                <button type="button" class="moon-share-tab active" data-share-tab="mates" onclick="switchWatchShareTab('mates')">Moon Mates</button>
+                <button type="button" class="moon-share-tab" data-share-tab="groups" onclick="switchWatchShareTab('groups')"><i class="fa-solid fa-users"></i> Groups (GP)</button>
+            </div>
+            <div id="watchShareStatus" aria-live="polite"></div>
+        </div>
+        <div class="comment-list" id="watchShareListWrap">
+            <div id="watchShareMatesPane">
+                {% for friend in my_friends %}
+                <div class="watch-share-row" data-search="{{ friend.user_id|lower }} {{ friend.first_name|default:''|lower }} {{ friend.last_name|default:''|lower }}">
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                        <img src="{% if friend.profile_picture %}{{ friend.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" loading="lazy" onerror="this.src='{% static 'TMimage1/dd.png' %}'" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover;">
+                        <div style="min-width: 0;">
+                            <div style="font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@{{ friend.user_id }}</div>
+                            <div style="font-size: 11px; color: #64748b;">{{ friend.mate_relation|default:"Moon Mate" }}</div>
+                        </div>
+                    </div>
+                    <button type="button" class="watch-send-btn" id="sbtn-{{ friend.user_id }}" data-friend-id="{{ friend.user_id }}" onclick="sendToUser('{{ friend.user_id|escapejs }}', this)">Send</button>
+                </div>
+                {% empty %}
+                <p id="watchShareMatesEmpty" style="text-align: center; opacity: 0.55; padding: 14px 0;">No Moon Mates available right now.</p>
+                {% endfor %}
+            </div>
+            <div id="watchShareGroupsPane" style="display: none;">
+                {% for gp in my_groups %}
+                <div class="watch-group-row" data-search="{{ gp.name|lower }}">
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                        <img src="{% if gp.dp %}{{ gp.dp.url }}{% else %}{% static 'TMimage1/gpdef.png' %}{% endif %}" loading="lazy" onerror="this.src='{% static 'TMimage1/gpdef.png' %}'" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1px solid #5FBDFF;">
+                        <div style="min-width: 0;">
+                            <div style="font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ gp.name }}</div>
+                            <div style="font-size: 11px; color: #7dd3fc;">Group Chat</div>
+                        </div>
+                    </div>
+                    <button type="button" class="watch-send-btn" data-group-id="{{ gp.id }}" onclick="sendWatchShareToGroup('{{ gp.id|escapejs }}', '{{ gp.name|escapejs }}', this)">Send</button>
+                </div>
+                {% empty %}
+                <p id="watchShareGroupsEmpty" style="text-align: center; opacity: 0.55; padding: 14px 0;">No groups yet. Create one in Talk Room to share here.</p>
+                {% endfor %}
+            </div>
+            <hr style="border: 0.5px solid rgba(255,255,255,0.08); margin: 12px 0;">
+            <button type="button" onclick="copyOrbitLinkOnly()" style="width: 100%; padding: 13px; background: #141826; border: 1px solid rgba(95, 189, 255, 0.25); color: #fff; border-radius: 15px; font-weight: bold; cursor: pointer;">
+                <i class="fa-solid fa-link"></i> Copy Reel Link
             </button>
         </div>
     </div>
 
     <script>
+        const currentViewerUserId = '{{ me.user_id|default:""|escapejs }}';
         let currentActivePostId = null;
         let postToShare = null;
+        let postAuthorToShare = '';
+        let activeWatchShareTab = 'mates';
+        let activeWatchShareMode = 'reel';
+        const watchSentMates = {};
+        const watchSentGroups = {};
+        const watchLikePending = {};
+        let watchToastTimer = null;
+        let watchMatesFetchTimer = null;
+
+        function getWatchCsrf() {
+            const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+            return (m ? decodeURIComponent(m[1]) : '') || '{{ csrf_token }}';
+        }
+
+        function showWatchToast(message, isError) {
+            const toast = document.getElementById('watchToast');
+            if (!toast) return;
+            toast.textContent = message || '';
+            toast.classList.toggle('error', !!isError);
+            toast.classList.add('show');
+            window.clearTimeout(watchToastTimer);
+            watchToastTimer = window.setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2400);
+        }
+
+        function animateSideButtonRing(btnEl, isCyan) {
+            if (!btnEl) return;
+            const ring = document.createElement('span');
+            ring.className = 'watch-icon-pulse-ring' + (isCyan ? ' cyan' : '');
+            btnEl.appendChild(ring);
+            window.setTimeout(() => ring.remove(), 650);
+        }
+
+        function bumpWatchCount(el) {
+            if (!el) return;
+            el.classList.remove('watch-count-pop');
+            void el.offsetWidth;
+            el.classList.add('watch-count-pop');
+            window.setTimeout(() => el.classList.remove('watch-count-pop'), 420);
+        }
+
+        function triggerWatchLikeCelebration(originX, originY, options) {
+            const stage = document.getElementById('watchReactionStage');
+            if (!stage) return;
+            const opts = options || {};
+            const x = Number.isFinite(originX) ? originX : window.innerWidth / 2;
+            const y = Number.isFinite(originY) ? originY : window.innerHeight / 2;
+
+            const nodes = [];
+            const frag = document.createDocumentFragment();
+
+            const ring = document.createElement('span');
+            ring.className = 'watch-tap-ring';
+            ring.style.setProperty('--hx', `${x.toFixed(0)}px`);
+            ring.style.setProperty('--hy', `${y.toFixed(0)}px`);
+            frag.appendChild(ring);
+            nodes.push(ring);
+
+            if (opts.showBigHeart !== false) {
+                const bigHeart = document.createElement('i');
+                bigHeart.className = 'fa-solid fa-heart watch-big-heart';
+                bigHeart.style.setProperty('--hx', `${x.toFixed(0)}px`);
+                bigHeart.style.setProperty('--hy', `${y.toFixed(0)}px`);
+                frag.appendChild(bigHeart);
+                nodes.push(bigHeart);
+            }
+
+            const symbols = ['❤️', '💖', '🩷', '✨', '🩵', '🌙'];
+            const particleCount = opts.compact ? 10 : 18;
+            for (let i = 0; i < particleCount; i++) {
+                const p = document.createElement('span');
+                p.className = 'watch-float-particle';
+                p.textContent = symbols[i % symbols.length];
+
+                const angle = (-Math.PI / 2) + ((Math.random() - 0.5) * 1.65);
+                const dist = 120 + Math.random() * 145;
+                const px3 = Math.cos(angle) * dist * 1.15;
+                const py3 = Math.sin(angle) * dist - 45;
+                const px1 = px3 * 0.22 + (Math.random() - 0.5) * 24;
+                const py1 = py3 * 0.24 - 16;
+                const px2 = px3 * 0.65 + (Math.random() - 0.5) * 32;
+                const py2 = py3 * 0.65;
+
+                p.style.setProperty('--px', `${x.toFixed(0)}px`);
+                p.style.setProperty('--py', `${y.toFixed(0)}px`);
+                p.style.setProperty('--px1', `${px1.toFixed(1)}px`);
+                p.style.setProperty('--py1', `${py1.toFixed(1)}px`);
+                p.style.setProperty('--px2', `${px2.toFixed(1)}px`);
+                p.style.setProperty('--py2', `${py2.toFixed(1)}px`);
+                p.style.setProperty('--px3', `${px3.toFixed(1)}px`);
+                p.style.setProperty('--py3', `${py3.toFixed(1)}px`);
+                p.style.setProperty('--prot1', `${Math.round(Math.random() * 28 - 14)}deg`);
+                p.style.setProperty('--prot2', `${Math.round(Math.random() * 44 - 22)}deg`);
+                p.style.setProperty('--prot3', `${Math.round(Math.random() * 68 - 34)}deg`);
+                p.style.setProperty('--pscale', `${(0.9 + Math.random() * 0.6).toFixed(2)}`);
+                p.style.setProperty('--psize', `${(16 + Math.random() * 13).toFixed(0)}px`);
+                p.style.setProperty('--pdur', `${(1.05 + Math.random() * 0.55).toFixed(2)}s`);
+                p.style.setProperty('--pdelay', `${Math.round(i * 18)}ms`);
+                frag.appendChild(p);
+                nodes.push(p);
+            }
+
+            stage.appendChild(frag);
+            window.setTimeout(() => {
+                nodes.forEach(n => n.remove());
+            }, 1850);
+        }
+
+        function triggerCommentSparkleBurst(anchorEl) {
+            const stage = document.getElementById('watchReactionStage');
+            if (!stage) return;
+            const rect = anchorEl ? anchorEl.getBoundingClientRect() : null;
+            const x = rect ? (rect.left + rect.width / 2) : (window.innerWidth * 0.85);
+            const y = rect ? (rect.top + rect.height / 2) : (window.innerHeight * 0.82);
+
+            const symbols = ['💬', '✨', '🩵', '💭', '🌙'];
+            const nodes = [];
+            const frag = document.createDocumentFragment();
+            for (let i = 0; i < 8; i++) {
+                const p = document.createElement('span');
+                p.className = 'watch-float-particle';
+                p.textContent = symbols[i % symbols.length];
+                const drift = (Math.random() - 0.5) * 90;
+                p.style.setProperty('--px', `${x.toFixed(0)}px`);
+                p.style.setProperty('--py', `${y.toFixed(0)}px`);
+                p.style.setProperty('--px1', `${(drift * 0.3).toFixed(1)}px`);
+                p.style.setProperty('--py1', '-26px');
+                p.style.setProperty('--px2', `${(drift * 0.75).toFixed(1)}px`);
+                p.style.setProperty('--py2', '-82px');
+                p.style.setProperty('--px3', `${drift.toFixed(1)}px`);
+                p.style.setProperty('--py3', '-145px');
+                p.style.setProperty('--psize', `${(15 + Math.random() * 8).toFixed(0)}px`);
+                p.style.setProperty('--pdur', `${(0.85 + Math.random() * 0.4).toFixed(2)}s`);
+                p.style.setProperty('--pdelay', `${Math.round(i * 22)}ms`);
+                frag.appendChild(p);
+                nodes.push(p);
+            }
+            stage.appendChild(frag);
+            window.setTimeout(() => {
+                nodes.forEach(n => n.remove());
+            }, 1450);
+        }
+
+        function flashVideoPlayState(isPaused) {
+            const stage = document.getElementById('watchReactionStage');
+            if (!stage) return;
+            const badge = document.createElement('div');
+            badge.className = 'watch-play-indicator';
+            badge.innerHTML = isPaused
+                ? '<i class="fa-solid fa-pause"></i>'
+                : '<i class="fa-solid fa-play" style="margin-left:3px;"></i>';
+            stage.appendChild(badge);
+            window.setTimeout(() => badge.remove(), 600);
+        }
 
         function closeAllSheets() {
             closeCommentSheet();
             closeShareSheet();
         }
 
-        // --- 🔗 SHARE FUNCTIONS ---
-        function openShareSheet(id) {
+        // --- 🔗 SHARE FUNCTIONS (Moon Mates + Groups GP + Custom Note) ---
+        function watchShareKey() {
+            return `${postToShare || ''}:${activeWatchShareMode}`;
+        }
+
+        function switchWatchShareMode(mode) {
+            activeWatchShareMode = mode === 'profile' ? 'profile' : 'reel';
+            document.querySelectorAll('#shareSheet .watch-mode-pill').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-share-mode') === activeWatchShareMode);
+            });
+            const noteInput = document.getElementById('watchShareNoteInput');
+            if (noteInput) {
+                noteInput.style.display = activeWatchShareMode === 'reel' ? 'block' : 'none';
+            }
+            syncWatchShareButtons();
+        }
+
+        function switchWatchShareTab(tabName) {
+            activeWatchShareTab = tabName === 'groups' ? 'groups' : 'mates';
+            document.querySelectorAll('#shareSheet .moon-share-tab').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-share-tab') === activeWatchShareTab);
+            });
+            const matesPane = document.getElementById('watchShareMatesPane');
+            const groupsPane = document.getElementById('watchShareGroupsPane');
+            if (matesPane) matesPane.style.display = activeWatchShareTab === 'mates' ? 'block' : 'none';
+            if (groupsPane) groupsPane.style.display = activeWatchShareTab === 'groups' ? 'block' : 'none';
+            filterWatchShareTargets(true);
+        }
+
+        function renderWatchShareMates(mates) {
+            const pane = document.getElementById('watchShareMatesPane');
+            if (!pane || !Array.isArray(mates)) return;
+            const emptyEl = document.getElementById('watchShareMatesEmpty');
+            if (emptyEl && mates.length) emptyEl.remove();
+
+            const existingIds = new Set(
+                Array.from(pane.querySelectorAll('.watch-send-btn')).map(b => b.getAttribute('data-friend-id'))
+            );
+            const frag = document.createDocumentFragment();
+            mates.forEach(mate => {
+                if (!mate || !mate.user_id || existingIds.has(mate.user_id)) return;
+                existingIds.add(mate.user_id);
+
+                const row = document.createElement('div');
+                row.className = 'watch-share-row';
+                row.setAttribute('data-search', `${mate.user_id} ${mate.full_name || ''}`.toLowerCase());
+
+                const left = document.createElement('div');
+                left.style.cssText = 'display: flex; align-items: center; gap: 10px; min-width: 0;';
+                const img = document.createElement('img');
+                img.src = mate.profile_picture || '/static/TMimage1/dd.png';
+                img.loading = 'lazy';
+                img.onerror = function () { this.src = '/static/TMimage1/dd.png'; };
+                img.style.cssText = 'width: 38px; height: 38px; border-radius: 50%; object-fit: cover;';
+
+                const info = document.createElement('div');
+                info.style.minWidth = '0';
+                const u = document.createElement('div');
+                u.style.cssText = 'font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+                u.textContent = '@' + mate.user_id;
+                const rel = document.createElement('div');
+                rel.style.cssText = 'font-size: 11px; color: #64748b;';
+                rel.textContent = mate.relation || 'Moon Mate';
+                info.append(u, rel);
+                left.append(img, info);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'watch-send-btn';
+                btn.id = 'sbtn-' + mate.user_id;
+                btn.setAttribute('data-friend-id', mate.user_id);
+                btn.textContent = 'Send';
+                btn.onclick = function () { sendToUser(mate.user_id, btn); };
+
+                row.append(left, btn);
+                frag.appendChild(row);
+            });
+            pane.appendChild(frag);
+            syncWatchShareButtons();
+        }
+
+        function renderWatchShareGroups(groups) {
+            const pane = document.getElementById('watchShareGroupsPane');
+            if (!pane || !Array.isArray(groups)) return;
+            const emptyEl = document.getElementById('watchShareGroupsEmpty');
+            if (emptyEl && groups.length) emptyEl.remove();
+
+            const existingIds = new Set(
+                Array.from(pane.querySelectorAll('.watch-send-btn')).map(b => b.getAttribute('data-group-id'))
+            );
+            const frag = document.createDocumentFragment();
+            groups.forEach(gp => {
+                if (!gp || !gp.id || existingIds.has(gp.id)) return;
+                existingIds.add(gp.id);
+
+                const row = document.createElement('div');
+                row.className = 'watch-group-row';
+                row.setAttribute('data-search', (gp.name || '').toLowerCase());
+
+                const left = document.createElement('div');
+                left.style.cssText = 'display: flex; align-items: center; gap: 10px; min-width: 0;';
+                const img = document.createElement('img');
+                img.src = gp.dp || '/static/TMimage1/gpdef.png';
+                img.loading = 'lazy';
+                img.onerror = function () { this.src = '/static/TMimage1/gpdef.png'; };
+                img.style.cssText = 'width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1px solid #5FBDFF;';
+
+                const info = document.createElement('div');
+                info.style.minWidth = '0';
+                const u = document.createElement('div');
+                u.style.cssText = 'font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+                u.textContent = gp.name || 'Group Chat';
+                const rel = document.createElement('div');
+                rel.style.cssText = 'font-size: 11px; color: #7dd3fc;';
+                rel.textContent = 'Group Chat';
+                info.append(u, rel);
+                left.append(img, info);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'watch-send-btn';
+                btn.setAttribute('data-group-id', gp.id);
+                btn.textContent = 'Send';
+                btn.onclick = function () { sendWatchShareToGroup(gp.id, gp.name || 'Group Chat', btn); };
+
+                row.append(left, btn);
+                frag.appendChild(row);
+            });
+            pane.appendChild(frag);
+            syncWatchShareButtons();
+        }
+
+        function fetchWatchShareTargets(query) {
+            const url = '/api/share_moon_mates/' + (query ? ('?q=' + encodeURIComponent(query)) : '');
+            fetch(url, { credentials: 'same-origin' })
+                .then(res => (res.ok ? res.json() : null))
+                .then(data => {
+                    if (data && data.status === 'success') {
+                        renderWatchShareMates(data.mates);
+                        if (Array.isArray(data.groups)) {
+                            renderWatchShareGroups(data.groups);
+                        }
+                        filterWatchShareTargets(true);
+                    }
+                })
+                .catch(() => {});
+        }
+
+        function syncWatchShareButtons() {
+            const key = watchShareKey();
+            const sentMatesSet = watchSentMates[key] || new Set();
+            document.querySelectorAll('#watchShareMatesPane .watch-send-btn').forEach(btn => {
+                const uid = btn.getAttribute('data-friend-id');
+                const alreadySent = uid && sentMatesSet.has(uid);
+                btn.classList.toggle('sent', !!alreadySent);
+                btn.disabled = !!alreadySent;
+                btn.innerHTML = alreadySent ? '<i class="fa-solid fa-check"></i> Sent' : 'Send';
+            });
+            const sentGroupsSet = watchSentGroups[key] || new Set();
+            document.querySelectorAll('#watchShareGroupsPane .watch-send-btn').forEach(btn => {
+                const gid = btn.getAttribute('data-group-id');
+                const alreadySent = gid && sentGroupsSet.has(gid);
+                btn.classList.toggle('sent', !!alreadySent);
+                btn.disabled = !!alreadySent;
+                btn.innerHTML = alreadySent ? '<i class="fa-solid fa-check"></i> Sent' : 'Send';
+            });
+        }
+
+        function filterWatchShareTargets(skipRemote) {
+            const q = (document.getElementById('watchShareSearch')?.value || '').trim().toLowerCase();
+            let visible = 0;
+            document.querySelectorAll('#watchShareMatesPane .watch-share-row').forEach(row => {
+                const match = !q || (row.getAttribute('data-search') || '').includes(q);
+                row.style.display = match ? 'flex' : 'none';
+                if (match && activeWatchShareTab === 'mates') visible += 1;
+            });
+            document.querySelectorAll('#watchShareGroupsPane .watch-group-row').forEach(row => {
+                const match = !q || (row.getAttribute('data-search') || '').includes(q);
+                row.style.display = match ? 'flex' : 'none';
+            });
+            if (!skipRemote && activeWatchShareTab === 'mates' && q.length >= 1 && visible < 4) {
+                window.clearTimeout(watchMatesFetchTimer);
+                watchMatesFetchTimer = window.setTimeout(() => fetchWatchShareTargets(q), 140);
+            }
+        }
+
+        function openShareSheet(id, authorId, triggerEl) {
             postToShare = id;
+            const cardEl = triggerEl ? triggerEl.closest('.video-card') : document.querySelector(`.video-card[data-post-id="${id}"]`);
+            postAuthorToShare = authorId || cardEl?.getAttribute('data-author-id') || '';
+
+            if (triggerEl) {
+                const iconEl = triggerEl.querySelector('i');
+                if (iconEl) {
+                    iconEl.classList.remove('watch-share-pop');
+                    void iconEl.offsetWidth;
+                    iconEl.classList.add('watch-share-pop');
+                    window.setTimeout(() => iconEl.classList.remove('watch-share-pop'), 560);
+                }
+                animateSideButtonRing(triggerEl, true);
+            }
+
+            const tagEl = document.getElementById('watchShareCreatorTag');
+            if (tagEl) tagEl.textContent = postAuthorToShare ? ('@' + postAuthorToShare) : '@creator';
+
+            const searchEl = document.getElementById('watchShareSearch');
+            if (searchEl) searchEl.value = '';
+            const noteEl = document.getElementById('watchShareNoteInput');
+            if (noteEl) noteEl.value = '';
+            const statusEl = document.getElementById('watchShareStatus');
+            if (statusEl) {
+                statusEl.textContent = '';
+                statusEl.classList.remove('error');
+            }
+
+            switchWatchShareMode('reel');
+            switchWatchShareTab('mates');
+            syncWatchShareButtons();
+            filterWatchShareTargets(true);
+
             document.getElementById('sheetOverlay').style.display = 'block';
             document.getElementById('shareSheet').classList.add('active');
+
+            if (
+                document.querySelectorAll('#watchShareMatesPane .watch-share-row').length < 12 ||
+                document.querySelectorAll('#watchShareGroupsPane .watch-group-row').length === 0
+            ) {
+                fetchWatchShareTargets('');
+            }
         }
+
         function closeShareSheet() {
             document.getElementById('shareSheet').classList.remove('active');
             document.getElementById('sheetOverlay').style.display = 'none';
         }
+
         function copyOrbitLinkOnly() {
-            const link = window.location.origin + "/tm_show_post/?post_id=" + postToShare;
+            const link = postAuthorToShare
+                ? `${window.location.origin}/show_user_posts/${encodeURIComponent(postAuthorToShare)}/?post_id=${encodeURIComponent(postToShare || '')}`
+                : window.location.href;
             if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(link).then(() => {
-                    alert("Orbit link copied to clipboard! 🌕");
-                    closeShareSheet();
-                });
+                navigator.clipboard.writeText(link)
+                    .then(() => {
+                        showWatchToast('Reel link copied ✓');
+                        closeShareSheet();
+                    })
+                    .catch(() => {
+                        showWatchToast('Copy failed. Link: ' + link, true);
+                    });
             } else {
-                alert("Link: " + link);
+                showWatchToast('Link ready: ' + link);
                 closeShareSheet();
             }
         }
-        function getWatchCsrf() {
-            const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-            return (m ? decodeURIComponent(m[1]) : '') || '{{ csrf_token }}';
-        }
-        function sendToUser(friendId) {
-            if(!postToShare) return;
-            const btn = document.getElementById(`sbtn-${friendId}`);
-            if(btn) { btn.innerText = "..."; btn.disabled = true; }
 
-            fetch('/share_post/', {
+        function setWatchShareResult(messageText, linkHref, linkLabel) {
+            const statusEl = document.getElementById('watchShareStatus');
+            if (!statusEl) return;
+            statusEl.classList.remove('error');
+            statusEl.replaceChildren();
+            const span = document.createElement('span');
+            span.textContent = messageText + ' ';
+            const link = document.createElement('a');
+            link.href = linkHref;
+            link.textContent = linkLabel;
+            link.style.cssText = 'color:#5FBDFF; font-weight:700; text-decoration:underline; margin-left:6px;';
+            statusEl.append(span, link);
+        }
+
+        function sendToUser(friendId, triggerBtn) {
+            if (!postToShare || !friendId) return;
+            const btn = triggerBtn || document.getElementById(`sbtn-${friendId}`);
+            if (!btn || btn.dataset.pending === '1') return;
+            btn.dataset.pending = '1';
+
+            const statusEl = document.getElementById('watchShareStatus');
+            const noteVal = (document.getElementById('watchShareNoteInput')?.value || '').trim();
+            const isProfileMode = activeWatchShareMode === 'profile' && postAuthorToShare;
+            const endpoint = isProfileMode ? '/api/send_link/' : '/share_post/';
+            const payload = isProfileMode
+                ? {
+                    receiver_id: friendId,
+                    profile_user_id: postAuthorToShare,
+                    link: `${window.location.origin}/tm_profile/${encodeURIComponent(postAuthorToShare)}/`,
+                }
+                : { post_id: postToShare, receiver_id: friendId, note: noteVal };
+
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+            btn.disabled = true;
+            if (statusEl) {
+                statusEl.classList.remove('error');
+                statusEl.textContent = `Sending to @${friendId}...`;
+            }
+
+            const modeKey = watchShareKey();
+            fetch(endpoint, {
                 method: 'POST',
                 credentials: 'same-origin',
                 keepalive: true,
                 headers: { 'X-CSRFToken': getWatchCsrf(), 'Content-Type': 'application/json' },
-                body: JSON.stringify({ post_id: postToShare, receiver_id: friendId })
+                body: JSON.stringify(payload),
             })
             .then(async res => {
                 const data = await res.json();
-                if(!res.ok || data.status !== 'success') {
-                    throw new Error(data.message || "Could not share");
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not share.');
                 }
                 return data;
             })
             .then(data => {
-                if(btn) { btn.innerText = "SENT"; btn.style.background = "#333"; btn.style.color = "#fff"; btn.disabled = true; }
-                const shareCount = document.getElementById('v-share-' + postToShare);
-                if(shareCount) shareCount.innerText = data.share_count;
-            }).catch(err => {
-                console.error("Share error:", err);
-                alert(err.message || "Could not share");
-                if(btn) { btn.innerText = "SEND"; btn.disabled = false; }
+                if (!watchSentMates[modeKey]) watchSentMates[modeKey] = new Set();
+                watchSentMates[modeKey].add(friendId);
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+                btn.classList.add('sent');
+                btn.disabled = true;
+
+                if (!isProfileMode && typeof data.share_count === 'number') {
+                    const shareCount = document.getElementById('v-share-' + postToShare);
+                    if (shareCount) {
+                        shareCount.innerText = data.share_count;
+                        bumpWatchCount(shareCount);
+                    }
+                }
+                const chatUrl = data.chat_url || `/personal_chat/${encodeURIComponent(friendId)}/`;
+                const label = isProfileMode ? `Shared @${postAuthorToShare} to @${friendId} ✓` : `Shared reel to @${friendId} ✓`;
+                setWatchShareResult(label, chatUrl, 'View in Chat →');
+                showWatchToast(label);
+                triggerCommentSparkleBurst(btn);
+            })
+            .catch(err => {
+                btn.textContent = 'Send';
+                btn.classList.remove('sent');
+                btn.disabled = false;
+                const msg = err.message || 'Could not share.';
+                if (statusEl) {
+                    statusEl.classList.add('error');
+                    statusEl.textContent = msg;
+                }
+                showWatchToast(msg, true);
+            })
+            .finally(() => {
+                delete btn.dataset.pending;
+            });
+        }
+
+        function sendWatchShareToGroup(groupId, groupName, triggerBtn) {
+            if (!postToShare || !groupId) return;
+            const btn = triggerBtn || document.querySelector(`#watchShareGroupsPane .watch-send-btn[data-group-id="${groupId}"]`);
+            if (!btn || btn.dataset.pending === '1') return;
+            btn.dataset.pending = '1';
+
+            const statusEl = document.getElementById('watchShareStatus');
+            const label = groupName || 'Group';
+            const noteVal = (document.getElementById('watchShareNoteInput')?.value || '').trim();
+            const isProfileMode = activeWatchShareMode === 'profile' && postAuthorToShare;
+            const endpoint = isProfileMode ? '/api/send_link/' : '/share_post/';
+            const payload = isProfileMode
+                ? {
+                    group_id: groupId,
+                    profile_user_id: postAuthorToShare,
+                    link: `${window.location.origin}/tm_profile/${encodeURIComponent(postAuthorToShare)}/`,
+                }
+                : { post_id: postToShare, group_id: groupId, note: noteVal };
+
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+            btn.disabled = true;
+            if (statusEl) {
+                statusEl.classList.remove('error');
+                statusEl.textContent = `Sending to ${label}...`;
+            }
+
+            const modeKey = watchShareKey();
+            fetch(endpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'X-CSRFToken': getWatchCsrf(), 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            })
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not share to ' + label);
+                }
+                return data;
+            })
+            .then(data => {
+                if (!watchSentGroups[modeKey]) watchSentGroups[modeKey] = new Set();
+                watchSentGroups[modeKey].add(groupId);
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+                btn.classList.add('sent');
+                btn.disabled = true;
+
+                if (!isProfileMode && typeof data.share_count === 'number') {
+                    const shareCount = document.getElementById('v-share-' + postToShare);
+                    if (shareCount) {
+                        shareCount.innerText = data.share_count;
+                        bumpWatchCount(shareCount);
+                    }
+                }
+                const chatUrl = data.chat_url || `/group_chat/${encodeURIComponent(groupId)}/`;
+                const doneText = isProfileMode ? `Shared @${postAuthorToShare} to ${label} ✓` : `Shared reel to ${label} ✓`;
+                setWatchShareResult(doneText, chatUrl, 'View Group →');
+                showWatchToast(doneText);
+                triggerCommentSparkleBurst(btn);
+            })
+            .catch(err => {
+                btn.textContent = 'Send';
+                btn.classList.remove('sent');
+                btn.disabled = false;
+                const msg = err.message || 'Could not share to ' + label;
+                if (statusEl) {
+                    statusEl.classList.add('error');
+                    statusEl.textContent = msg;
+                }
+                showWatchToast(msg, true);
+            })
+            .finally(() => {
+                delete btn.dataset.pending;
             });
         }
 
         // --- 💬 COMMENT FUNCTIONS ---
-        function openCommentSheet(id) {
+        function openCommentSheet(id, triggerEl) {
             currentActivePostId = id;
+            if (triggerEl) {
+                const iconEl = triggerEl.querySelector('i');
+                if (iconEl) {
+                    iconEl.classList.remove('watch-comment-pop');
+                    void iconEl.offsetWidth;
+                    iconEl.classList.add('watch-comment-pop');
+                    window.setTimeout(() => iconEl.classList.remove('watch-comment-pop'), 540);
+                }
+                animateSideButtonRing(triggerEl, true);
+            }
+
+            const statusEl = document.getElementById('watchCommentStatus');
+            if (statusEl) statusEl.textContent = '';
+
             const listArea = document.getElementById('commentListArea');
             document.getElementById('sheetOverlay').style.display = 'block';
             document.getElementById('commentSheet').classList.add('active');
             listArea.innerHTML = '<p style="text-align:center; margin-top:20px; opacity:0.5;">Loading comments...</p>';
 
-            fetch(`/fetch_comments/${encodeURIComponent(id)}/`)
+            fetch(`/fetch_comments/${encodeURIComponent(id)}/`, { credentials: 'same-origin' })
                 .then(async response => {
                     const data = await response.json();
                     if (!response.ok || data.status !== 'success') {
@@ -431,48 +1331,83 @@
                         showEmptyComments(listArea);
                         return;
                     }
-                    data.comments.forEach(comment => appendVideoComment(listArea, comment.user, comment.text));
+                    data.comments.forEach((comment, idx) => {
+                        appendVideoComment(listArea, comment.user, comment.text, { delayMs: Math.min(idx * 40, 320) });
+                    });
                 })
                 .catch(error => {
                     listArea.replaceChildren();
                     const message = document.createElement('p');
-                    message.style.cssText = 'text-align:center;margin-top:20px;color:#ff7777';
+                    message.style.cssText = 'text-align:center;margin-top:20px;color:#fda4af';
                     message.textContent = error.message;
                     listArea.appendChild(message);
                 });
         }
 
-        function closeCommentSheet() { 
-            document.getElementById('commentSheet').classList.remove('active'); 
+        function closeCommentSheet() {
+            document.getElementById('commentSheet').classList.remove('active');
             document.getElementById('sheetOverlay').style.display = 'none';
         }
 
         function showEmptyComments(list) {
             const empty = document.createElement('p');
             empty.className = 'empty-comments';
-            empty.style.cssText = 'text-align:center;margin-top:20px;opacity:0.5';
+            empty.style.cssText = 'text-align:center;margin-top:20px;opacity:0.55';
             empty.textContent = 'Start the discussion in Orbit ✨';
             list.appendChild(empty);
         }
 
-        function appendVideoComment(list, userId, text) {
+        function appendVideoComment(list, userId, text, options) {
+            const opts = options || {};
             const item = document.createElement('div');
-            item.className = 'comment-item';
+            item.className = 'comment-item' + (opts.justPosted ? ' just-posted' : '');
+            if (typeof opts.delayMs === 'number') {
+                item.style.setProperty('--cdelay', `${opts.delayMs}ms`);
+            }
             const author = document.createElement('b');
-            author.textContent = '@' + userId;
-            item.append(author, document.createTextNode(': ' + text));
+            author.textContent = '@' + (userId || 'moon_user');
+            item.append(author, document.createTextNode(text));
             list.appendChild(item);
+            return item;
         }
-        
+
         function postVideoComment() {
             const input = document.getElementById('newCommentInput');
-            const text = input.value.trim();
-            if (!text || !currentActivePostId) return;
+            const sendBtn = document.getElementById('watchCommentSendBtn');
+            const statusEl = document.getElementById('watchCommentStatus');
+            const text = (input?.value || '').trim();
+            const targetPostId = currentActivePostId;
+            if (!text || !targetPostId || (sendBtn && sendBtn.dataset.pending === '1')) return;
+
+            if (sendBtn) {
+                sendBtn.dataset.pending = '1';
+                sendBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+            }
+            if (statusEl) statusEl.textContent = '';
+
+            const list = document.getElementById('commentListArea');
+            const emptyNode = list.querySelector('.empty-comments');
+            if (emptyNode) emptyNode.remove();
+
+            const optimisticItem = appendVideoComment(list, currentViewerUserId || 'you', text, { justPosted: true });
+            optimisticItem.style.opacity = '0.85';
+            list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+            input.value = '';
+
+            const countElem = document.getElementById('v-comm-' + targetPostId);
+            const origCountText = countElem ? countElem.innerText : '0';
+            if (countElem) {
+                countElem.innerText = (Number.parseInt(origCountText, 10) || 0) + 1;
+                bumpWatchCount(countElem);
+            }
+            triggerCommentSparkleBurst(sendBtn);
 
             fetch('/add_comment/', {
                 method: 'POST',
-                headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' },
-                body: JSON.stringify({ post_id: currentActivePostId, text: text })
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'X-CSRFToken': getWatchCsrf(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ post_id: targetPostId, text: text })
             })
             .then(async response => {
                 const data = await response.json();
@@ -482,47 +1417,110 @@
                 return data;
             })
             .then(data => {
-                const list = document.getElementById('commentListArea');
-                list.querySelector('.empty-comments')?.remove();
-                appendVideoComment(list, data.user_id, data.text);
-                input.value = '';
-
-                const countElem = document.getElementById('v-comm-' + currentActivePostId);
-                if (countElem) {
-                    const count = Number.parseInt(countElem.innerText, 10) || 0;
-                    countElem.innerText = count + 1;
+                optimisticItem.style.opacity = '1';
+                const authorEl = optimisticItem.querySelector('b');
+                if (authorEl && data.user_id) {
+                    authorEl.textContent = '@' + data.user_id;
                 }
             })
             .catch(err => {
+                optimisticItem.remove();
+                if (!list.querySelector('.comment-item')) showEmptyComments(list);
+                if (countElem) countElem.innerText = origCountText;
+                input.value = text;
+                const msg = err.message || 'Could not post comment.';
+                if (statusEl) statusEl.textContent = msg;
+                showWatchToast(msg, true);
                 console.error('Comment failed:', err);
-                alert(err.message);
+            })
+            .finally(() => {
+                if (sendBtn) {
+                    delete sendBtn.dataset.pending;
+                    sendBtn.innerHTML = '<span>POST</span><i class="fa-solid fa-paper-plane"></i>';
+                }
             });
         }
 
-        // --- ❤️ LIKE FUNCTION ---
-        function handleVideoLike(id) {
-            fetch('/toggle_like/', {
-                method: 'POST',
-                headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' },
-                body: JSON.stringify({ post_id: id })
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    const heart = document.getElementById('heart-' + id);
-                    const count = document.getElementById('v-like-' + id);
-                    if(data.liked) {
-                        heart.classList.add('liked');
-                    } else {
-                        heart.classList.remove('liked');
-                    }
-                    if(count && data.likes_count !== null) count.innerText = data.likes_count;
-                }
-            })
-            .catch(err => console.error("Like Error:", err));
+        // --- ❤️ LIKE FUNCTION (0ms Optimistic + Heart Burst Celebration) ---
+        function handleWatchLikeTap(event, btnEl) {
+            if (!btnEl || btnEl.dataset.canLike !== 'true') return;
+            const postId = btnEl.getAttribute('data-post-id');
+            const rect = btnEl.getBoundingClientRect();
+            const x = event && event.clientX ? event.clientX : (rect.left + rect.width / 2);
+            const y = event && event.clientY ? event.clientY : (rect.top + rect.height / 2);
+            handleVideoLike(postId, { x: x, y: y, showBigHeart: true });
         }
 
-        // --- 🎥 AUTO PLAY & HEADER CONTROLS OPTIMIZED LOGIC ---
+        function handleVideoLike(id, opts) {
+            if (!id || watchLikePending[id]) return;
+            const heart = document.getElementById('heart-' + id);
+            const countEl = document.getElementById('v-like-' + id);
+            const btnEl = document.getElementById('like-btn-' + id);
+            const options = opts || {};
+            const wasLiked = heart ? heart.classList.contains('liked') : false;
+
+            if (options.onlyIfUnliked && wasLiked) return;
+
+            const nextLiked = !wasLiked;
+            const origCountText = countEl ? countEl.innerText : '0';
+            const origCountNum = Number.parseInt(origCountText, 10) || 0;
+
+            if (heart) {
+                heart.classList.toggle('liked', nextLiked);
+                if (nextLiked) {
+                    heart.classList.remove('watch-heart-pop');
+                    void heart.offsetWidth;
+                    heart.classList.add('watch-heart-pop');
+                    window.setTimeout(() => heart.classList.remove('watch-heart-pop'), 660);
+                }
+            }
+            if (countEl) {
+                countEl.innerText = Math.max(0, origCountNum + (nextLiked ? 1 : -1));
+                bumpWatchCount(countEl);
+            }
+            if (nextLiked) {
+                animateSideButtonRing(btnEl, false);
+                if (!options.skipBurst) {
+                    const rect = btnEl ? btnEl.getBoundingClientRect() : null;
+                    const cx = Number.isFinite(options.x) ? options.x : (rect ? rect.left + rect.width / 2 : window.innerWidth / 2);
+                    const cy = Number.isFinite(options.y) ? options.y : (rect ? rect.top + rect.height / 2 : window.innerHeight / 2);
+                    triggerWatchLikeCelebration(cx, cy, { showBigHeart: !!options.showBigHeart });
+                }
+            }
+
+            watchLikePending[id] = true;
+            fetch('/toggle_like/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'X-CSRFToken': getWatchCsrf(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ post_id: id })
+            })
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not update like.');
+                }
+                return data;
+            })
+            .then(data => {
+                if (heart) heart.classList.toggle('liked', !!data.liked);
+                if (countEl && data.likes_count !== null && data.likes_count !== undefined) {
+                    countEl.innerText = data.likes_count;
+                }
+            })
+            .catch(err => {
+                if (heart) heart.classList.toggle('liked', wasLiked);
+                if (countEl) countEl.innerText = origCountText;
+                console.error("Like Error:", err);
+                showWatchToast(err.message || 'Could not update like.', true);
+            })
+            .finally(() => {
+                delete watchLikePending[id];
+            });
+        }
+
+        // --- 🎥 AUTO PLAY, DOUBLE-TAP LIKE & HEADER CONTROLS ---
         const vids = document.querySelectorAll('.watch-video');
         const reelCounterEl = document.getElementById('watchReelCounter');
         const totalReels = vids.length;
@@ -566,10 +1564,43 @@
                 }
             });
         }, { threshold: 0.6 });
-        
+
         vids.forEach(v => {
             watchObs.observe(v);
-            v.onclick = () => v.paused ? v.play() : v.pause();
+            let lastTapAt = 0;
+            let singleTapTimer = null;
+
+            v.addEventListener('click', event => {
+                const now = Date.now();
+                const cardEl = v.closest('.video-card');
+                const postId = v.dataset.postId || cardEl?.getAttribute('data-post-id');
+
+                if (now - lastTapAt < 260) {
+                    window.clearTimeout(singleTapTimer);
+                    lastTapAt = 0;
+                    triggerWatchLikeCelebration(event.clientX, event.clientY, { showBigHeart: true });
+                    if (postId && cardEl?.getAttribute('data-can-like') === 'true') {
+                        handleVideoLike(postId, {
+                            x: event.clientX,
+                            y: event.clientY,
+                            onlyIfUnliked: true,
+                            skipBurst: true
+                        });
+                    }
+                    return;
+                }
+
+                lastTapAt = now;
+                singleTapTimer = window.setTimeout(() => {
+                    if (v.paused) {
+                        v.play().catch(() => {});
+                        flashVideoPlayState(false);
+                    } else {
+                        v.pause();
+                        flashVideoPlayState(true);
+                    }
+                }, 260);
+            });
         });
     </script>
     <script>

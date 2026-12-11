@@ -5313,9 +5313,12 @@ class WatchHeaderTests(SimpleTestCase):
         posts_mgr = _MemRadioManager([video_post], lambda oid: {}, UserPost)
         ff_mgr = _MemRadioManager([], lambda oid: {}, follower_following)
 
+        groups_mgr = _MemRadioManager([], lambda oid: {}, Group)
+
         with patch('core.views.UserProfile.objects', users_mgr), \
              patch('core.views.UserPost.objects', posts_mgr), \
              patch('core.views.follower_following.objects', ff_mgr), \
+             patch('core.views.Group.objects', groups_mgr), \
              patch('core.views._can_access_owner_setting', return_value=True):
             req = self.factory.get('/watch_show/')
             req.session = _FakeSession({'user_id': 'moon_viewer'})
@@ -5330,6 +5333,90 @@ class WatchHeaderTests(SimpleTestCase):
             self.assertIn(b'>1 / 1<', res.content)
             self.assertIn(b'/make_reel/', res.content)
             self.assertIn(b'data-can-like="true"', res.content)
+
+    def test_watch_view_renders_like_comment_animations_and_shares_reel_with_note_to_gp(self):
+        from .views import share_post_direct
+
+        viewer = SimpleNamespace(
+            pk=1,
+            user_id='moon_viewer',
+            profile_picture=None,
+            is_private=False,
+            who_can_read='all_over',
+            who_can_share='all_over',
+            blocked_users=_MemRadioQS([]),
+        )
+        video_post = SimpleNamespace(
+            id='507f1f77bcf86cd799439099',
+            pk='507f1f77bcf86cd799439099',
+            author=viewer,
+            post_image=SimpleNamespace(url='/media/posts/sample.mp4'),
+            post_caption='Orbit Reel',
+            likes=_MemRadioManager([], lambda oid: {}),
+            comments=_MemRadioManager([], lambda oid: {}),
+            shares=_MemRadioManager([], lambda oid: {}),
+            media_type='video',
+            created_at=timezone.now(),
+        )
+        group_id = '507f1f77bcf86cd799439044'
+        group_obj = SimpleNamespace(
+            id=group_id,
+            pk=group_id,
+            name='Reels Crew GP',
+            dp=None,
+            created_by=viewer,
+            created_at=timezone.now(),
+            members=_MemRadioQS([viewer], [viewer]),
+        )
+        users_mgr = _MemRadioManager([viewer], lambda oid: {'pk': str(oid)}, UserProfile)
+        posts_mgr = _MemRadioManager([video_post], lambda oid: {}, UserPost)
+        groups_mgr = _MemRadioManager([group_obj], lambda oid: {'pk': str(oid)}, Group)
+        group_msgs_store = []
+        group_msgs_mgr = _MemRadioManager(
+            group_msgs_store,
+            lambda oid: {'id': str(oid), 'timestamp': timezone.now(), 'is_system': False},
+            GroupMessage,
+        )
+        empty_mgr = _MemRadioManager([], lambda oid: {})
+
+        with patch('core.views.UserProfile.objects', users_mgr), \
+             patch('core.views.UserPost.objects', posts_mgr), \
+             patch('core.views.Group.objects', groups_mgr), \
+             patch('core.views.GroupMessage.objects', group_msgs_mgr), \
+             patch('core.views.PostShare.objects', empty_mgr), \
+             patch('core.views.follower_following.objects', empty_mgr), \
+             patch('core.views.Message.objects', empty_mgr), \
+             patch('core.views.ActiveVoiceRecording.objects', empty_mgr), \
+             patch('core.views._can_access_owner_setting', return_value=True):
+            req = self.factory.get('/watch_show/')
+            req.session = _FakeSession({'user_id': 'moon_viewer'})
+            res = watch_view(req)
+            self.assertEqual(res.status_code, 200)
+            self.assertContains(res, 'triggerWatchLikeCelebration')
+            self.assertContains(res, 'watchBigHeartPop')
+            self.assertContains(res, 'watchCommentSlideIn')
+            self.assertContains(res, 'triggerCommentSparkleBurst')
+            self.assertContains(res, 'Groups (GP)')
+            self.assertContains(res, 'Reels Crew GP')
+            self.assertContains(res, 'sendWatchShareToGroup')
+            self.assertContains(res, 'watchShareNoteInput')
+
+            share_req = self.factory.post(
+                '/share_post/',
+                data=json.dumps({
+                    'post_id': '507f1f77bcf86cd799439099',
+                    'group_id': group_id,
+                    'note': 'Check out this watch reel!',
+                }),
+                content_type='application/json',
+            )
+            share_req.session = _FakeSession({'user_id': 'moon_viewer'})
+            share_res = share_post_direct(share_req)
+            self.assertEqual(share_res.status_code, 200)
+            self.assertEqual(json.loads(share_res.content)['chat_url'], f'/group_chat/{group_id}/')
+            self.assertEqual(len(group_msgs_store), 2)
+            self.assertEqual(group_msgs_store[0].body, 'moon-post:507f1f77bcf86cd799439099')
+            self.assertEqual(group_msgs_store[1].body, 'Check out this watch reel!')
 
 
 class MoonDialogMiddlewareTests(SimpleTestCase):

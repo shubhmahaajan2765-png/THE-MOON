@@ -1794,6 +1794,7 @@ def share_post_direct(request):
             post_id = data.get('post_id')
             receiver_id = (data.get('receiver_id') or '').strip()
             group_id = str(data.get('group_id') or '').strip()
+            note = (data.get('note') or '').strip()[:500]
             u_id = request.session.get('user_id')
 
             if not u_id:
@@ -1838,6 +1839,12 @@ def share_post_direct(request):
                     sender=sender,
                     body=f"moon-post:{post.id}",
                 )
+                if note:
+                    GroupMessage.objects.create(
+                        group=group,
+                        sender=sender,
+                        body=note,
+                    )
                 share_count = PostShare.objects.filter(post=post).count()
                 return JsonResponse({
                     'status': 'success',
@@ -1873,6 +1880,12 @@ def share_post_direct(request):
                 receiver=receiver,
                 body=f"moon-post:{post.id}"
             )
+            if note:
+                Message.objects.create(
+                    sender=sender,
+                    receiver=receiver,
+                    body=note,
+                )
 
             # 2. Share Table mein entry + safe notification
             PostShare.objects.create(post=post, shared_by=sender, shared_to=receiver)
@@ -4661,8 +4674,9 @@ def watch_view(request):
             cache=access_cache,
         )
 
-    # Moon Mates list for sharing sheet
+    # Moon Mates and Groups list for sharing sheet
     my_friends = _get_moon_mates_for_user(me, limit=60, include_public_fallback=False) if me else []
+    my_groups = _get_user_groups_for_share(me) if me else []
 
     # Liked Post IDs (batched)
     user_liked_post_ids = []
@@ -4678,6 +4692,7 @@ def watch_view(request):
         'me': me,
         'video_posts': video_posts,
         'my_friends': my_friends,
+        'my_groups': my_groups,
         'user_liked_post_ids': user_liked_post_ids,
     }
     response = render(request, 'core/TM watch.html', context)
