@@ -418,8 +418,43 @@
             .catch(function () {});
     }
 
+    function ensureViewportAndLayoutGuard() {
+        var head = document.head || document.getElementsByTagName('head')[0];
+        if (head) {
+            var desiredContent = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
+            var vp = head.querySelector('meta[name="viewport"]');
+            if (!vp) {
+                vp = document.createElement('meta');
+                vp.name = 'viewport';
+                vp.content = desiredContent;
+                head.appendChild(vp);
+            } else {
+                var currentContent = vp.getAttribute('content') || '';
+                if (currentContent.indexOf('maximum-scale=1') === -1 || currentContent.indexOf('1.0 viewport-fit') !== -1) {
+                    vp.setAttribute('content', desiredContent);
+                }
+            }
+        }
+        if (!document.getElementById('moon-responsive-guard-style')) {
+            var style = document.createElement('style');
+            style.id = 'moon-responsive-guard-style';
+            style.textContent =
+                'html,body{max-width:100%;overflow-x:hidden;overflow-x:clip;-webkit-text-size-adjust:100%;text-size-adjust:100%;}' +
+                '@media (max-width:520px){' +
+                '.action-panel,.modal-box,.modal-content,.login-box,.setup-card,.error-card,.leave-card,.share-panel{max-width:calc(100vw - 24px) !important;box-sizing:border-box !important;}' +
+                '.mic-menu-container{max-width:calc(100vw - 16px) !important;max-height:calc(100vw - 16px) !important;}' +
+                '}';
+            (document.head || document.documentElement).appendChild(style);
+        }
+    }
+
+    ensureViewportAndLayoutGuard();
+
     if (document.readyState === 'loading') {
-        window.addEventListener('DOMContentLoaded', syncAndroidNotifications, { once: true });
+        window.addEventListener('DOMContentLoaded', function () {
+            ensureViewportAndLayoutGuard();
+            syncAndroidNotifications();
+        }, { once: true });
     } else {
         syncAndroidNotifications();
     }

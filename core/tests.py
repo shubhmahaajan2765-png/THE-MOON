@@ -6977,6 +6977,133 @@ class StartRadioShowInteractionsTests(SimpleTestCase):
             self.assertEqual(open_posted_res.url, f'/start_radio/?show={posted_room_id}&autoplay=1#show-{posted_room_id}')
 
 
+class ResponsiveSizeAndUniqueGroupUiTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_global_responsive_guard_and_oversized_template_fixes(self):
+        import pathlib
+
+        dialogs_js = (pathlib.Path(settings.BASE_DIR) / 'static' / 'js' / 'moon_dialogs.js').read_text(encoding='utf-8')
+        for marker in (
+            'ensureViewportAndLayoutGuard',
+            'moon-responsive-guard-style',
+            'overflow-x:clip',
+            'text-size-adjust:100%',
+            'maximum-scale=1.0, user-scalable=no, viewport-fit=cover',
+        ):
+            self.assertIn(marker, dialogs_js)
+
+        middleware_py = (pathlib.Path(settings.BASE_DIR) / 'core' / 'middleware.py').read_text(encoding='utf-8')
+        self.assertIn('moon_dialogs.js?v=5', middleware_py)
+
+        templates_root = pathlib.Path(settings.BASE_DIR) / 'templates'
+        loading_html = (templates_root / 'core' / 'TM loading.html').read_text(encoding='utf-8')
+        self.assertIn('initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover', loading_html)
+        self.assertNotIn('width: 550px;', loading_html)
+        self.assertNotIn('scale(1.5)', loading_html)
+        self.assertIn('width: min(92vw, 460px);', loading_html)
+
+        notify_html = (templates_root / 'core' / 'TM notify.html').read_text(encoding='utf-8')
+        self.assertIn('@keyframes moon-spin {\n    from { transform: rotate(0deg); }\n    to { transform: rotate(360deg); }\n}', notify_html)
+        self.assertIn('overflow-x: clip;', notify_html)
+
+        feed_html = (templates_root / 'core' / 'TM feed.html').read_text(encoding='utf-8')
+        profile_html = (templates_root / 'core' / 'TM Profile.html').read_text(encoding='utf-8')
+        voice_html = (templates_root / 'core' / 'TM voice.html').read_text(encoding='utf-8')
+        create_pads_html = (templates_root / 'core' / 'TM Create Pads.html').read_text(encoding='utf-8')
+        self.assertIn('width: min(calc(100vw - 16px), 320px);', feed_html)
+        self.assertIn('width: min(calc(100vw - 24px), 310px);', profile_html)
+        self.assertIn('width: min(calc(100vw - 16px), 320px);', profile_html)
+        self.assertIn('width: min(calc(100vw - 24px), 310px);', voice_html)
+        self.assertIn('clamp(24px, 7vw, 40px)', create_pads_html)
+
+        for name in (
+            'TM learn more career at moon.html',
+            'TM learn more comm guidelines.html',
+            'TM learn more pay and earn.html',
+            'TM learn more privacy policy.html',
+            'TM learn more security rodas.html',
+        ):
+            html = (templates_root / 'core2' / name).read_text(encoding='utf-8')
+            self.assertIn('maximum-scale=1.0, user-scalable=no, viewport-fit=cover', html, msg=name)
+            self.assertIn('clamp(1.55rem, 5.5vw, 2.25rem)', html, msg=name)
+
+    def test_unique_animated_group_chat_and_settings_render_and_preserve_hooks(self):
+        from .views import group_chat_settings, group_chat_view
+
+        group_id = '507f1f77bcf86cd799439055'
+        admin_user = SimpleNamespace(
+            id=1, pk=1, user_id='orbit_admin', first_name='Orbit', last_name='Admin',
+            profile_picture=SimpleNamespace(url='/static/TMimage1/dd.png'),
+        )
+        member_user = SimpleNamespace(
+            id=2, pk=2, user_id='orbit_mate', first_name='Orbit', last_name='Mate',
+            profile_picture=SimpleNamespace(url='/static/TMimage1/dd.png'),
+        )
+        members_qs = _MemRadioQS([admin_user, member_user], [admin_user, member_user])
+        group_obj = SimpleNamespace(
+            id=group_id,
+            pk=group_id,
+            name='Cosmic Creators',
+            created_by=admin_user,
+            admin_ids=['orbit_admin'],
+            member_blocks={},
+            dp=None,
+            wallpaper=None,
+            members=members_qs,
+            messages=_MemRadioQS([], []),
+        )
+        groups_mgr = _MemRadioManager([group_obj], lambda oid: {'pk': str(oid)}, Group)
+        users_mgr = _MemRadioManager([admin_user, member_user], lambda oid: {'pk': str(oid)}, UserProfile)
+        empty_reads = _MemRadioManager([], lambda oid: {}, GroupReadState)
+        empty_msgs = _MemRadioManager([], lambda oid: {'id': str(oid)}, GroupMessage)
+
+        with patch('core.views.get_object_or_404', lambda cls, **kw: cls.objects.get(**kw)), \
+             patch('core.views.Group.objects', groups_mgr), \
+             patch('core.views.UserProfile.objects', users_mgr), \
+             patch('core.views.GroupReadState.objects', empty_reads), \
+             patch('core.views.GroupMessage.objects', empty_msgs):
+            gc_req = self.factory.get(f'/group_chat/{group_id}/')
+            gc_req.session = _FakeSession({'user_id': 'orbit_admin'})
+            gc_res = group_chat_view(gc_req, group_id)
+            self.assertEqual(gc_res.status_code, 200)
+            for marker in (
+                'moon-gp-chamber',
+                'orbit-cosmos',
+                'orbit-header',
+                'gp-dp-orbit',
+                'gpBubbleRise',
+                'chatBox.scrollTop = chatBox.scrollHeight',
+                'navigateGroupUrl',
+                'group_manage',
+                'MoonChatFX',
+            ):
+                self.assertContains(gc_res, marker)
+
+            gs_req = self.factory.get(f'/group_chat_settings/{group_id}/')
+            gs_req.session = _FakeSession({'user_id': 'orbit_admin'})
+            gs_res = group_chat_settings(gs_req, group_id)
+            self.assertEqual(gs_res.status_code, 200)
+            for marker in (
+                'orbit-deck-header',
+                'deck-hero-card',
+                'haloRotate',
+                'deckCardRise',
+                'heroNameLive',
+                'settingsForm',
+                'wallpaperInput',
+                'dpPreview',
+                'toggle_block',
+                'promote_admin',
+                'remove_member',
+                'navigateGroupSettings',
+                'MoonChatFX',
+            ):
+                self.assertContains(gs_res, marker)
+
+
+
 
 
 

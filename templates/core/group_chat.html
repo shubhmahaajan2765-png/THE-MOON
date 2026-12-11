@@ -4,158 +4,1061 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>{{ group.name }} - The Ⲙ∞Ꮑ</title>
+    <title>{{ group.name }} | Moon Orbit</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="{% static 'js/moon_chat_fx.js' %}?v=2"></script>
+    <script src="{% static 'js/moon_chat_fx.js' %}?v=1"></script>
     <style>
-        :root { 
-            --moon-blue: #5FBDFF; 
-            --bg-dark: #000;
-            --panel-bg: #111;
-            --border-color: #222;
+        :root {
+            --moon-blue: #5FBDFF;
+            --moon-cyan: #38bdf8;
+            --moon-violet: #8b5cf6;
+            --moon-pink: #ec4899;
+            --moon-mint: #34d399;
+            --orbit-surface: rgba(12, 16, 30, 0.78);
+            --orbit-border: rgba(125, 211, 252, 0.18);
         }
-        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-        body { background: var(--bg-dark); color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; display: flex; flex-direction: column; height: 100vh; margin: 0; overflow: hidden; }
-        .moon-gp-anim { transition: transform .16s cubic-bezier(.22,1.25,.36,1), box-shadow .22s ease, filter .18s ease; }
-        .moon-gp-anim:active, .moon-gp-anim.is-pressed { transform: scale(0.93); filter: drop-shadow(0 0 10px rgba(95,189,255,.7)); }
-        .moon-tap-ripple { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%,-50%) scale(0); background: radial-gradient(circle, rgba(95,189,255,.55) 0%, rgba(255,20,147,.25) 60%, transparent 100%); animation: moonGpRipple .46s cubic-bezier(.2,.8,.3,1) forwards; }
-        @keyframes moonGpRipple { to { transform: translate(-50%,-50%) scale(1); opacity: 0; } }
-        
-        /* Premium Header */
-        header { 
-            padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; 
-            background: rgba(17, 17, 17, 0.95); backdrop-filter: blur(12px); 
-            border-bottom: 1px solid var(--border-color); z-index: 10;
+
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
         }
-        .header-left { display: flex; align-items: center; gap: 12px; }
-        @keyframes moonGpSendPop { 0% { transform: scale(1); } 45% { transform: scale(1.24) translate(2px,-2px); } 100% { transform: scale(1); } }
-        .send-btn.is-sending i { animation: moonGpSendPop .34s ease; }
-        .group-header-actions { display: flex; align-items: center; gap: 8px; }
-        .header-left i { font-size: 16px; cursor: pointer; color: inherit; }
-		.group-dp { 
-			margin-left:15px; width: 50px; height: 70px; border-radius: 40px; border: 2px solid #fff; background: black; transition: transform 0.3s;  
-		}
-        .header-info h2 { font-size: 1rem; margin: 0; font-weight: 600; letter-spacing: 0.5px; }
-        .header-info span { font-size: 0.75rem; color: #666; }
 
-        /* Chat Container */
-        .chat-container { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: radial-gradient(circle at center, #0a0a0a 0%, #000 100%); }
-        .msg { padding: 10px 14px; background: #161616; border-radius: 16px; max-width: 75%; animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275); border: 1px solid rgba(255,255,255,0.05); }
-        .msg.sent { align-self: flex-end; background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); border: none; }
-        .msg img, .msg video { width: 100%; border-radius: 12px; margin-top: 6px; object-fit: cover; max-height: 220px; }
-        
-        @keyframes popIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-
-        /* Modern Footer & Input Area */
-        .footer-area { background: var(--panel-bg); border-top: 1px solid var(--border-color); padding: 10px 14px; position: relative; z-index: 1000; }
-        .footer-form { display: flex; align-items: center; gap: 8px; width: 100%; }
-        
-        .icon-btn { background: none; border: none; color: #888; font-size: 20px; cursor: pointer; transition: 0.2s; padding: 4px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; }
-        .icon-btn:hover { color: var(--moon-blue); }
-
-        .input-container { flex: 1; background: #1a1a1a; border: 1px solid #333; border-radius: 24px; display: flex; align-items: center; padding: 6px 14px; gap: 8px; position: relative; }
-        .msg-input { flex: 1; background: none; border: none; color: white; outline: none; font-size: 0.95rem; padding: 4px 0; }
-        
-        .send-btn { background: var(--moon-blue); border: none; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #000; font-weight: bold; cursor: pointer; transition: transform 0.2s; flex-shrink: 0; }
-        .send-btn:active { transform: scale(0.9); }
-
-        /* Panel Drawer for Emojis, Seens, GIFs */
-        .panel { 
-            display: none; position: absolute; bottom: 70px; left: 10px; right: 10px; 
-            background: rgba(18, 18, 18, 0.98); backdrop-filter: blur(15px);
-            border: 1px solid var(--moon-blue); border-radius: 20px; padding: 15px; 
-            z-index: 9999; height: 220px; box-shadow: 0 10px 30px rgba(0,0,0,0.9);
+        html, body {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+            overflow-x: clip;
+            background: #050711;
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
         }
-        .panel.active { display: block; }
-        
-        .tabs { display: flex; gap: 15px; margin-bottom: 10px; border-bottom: 1px solid #333; }
-        .tab { color: #888; cursor: pointer; padding: 5px; font-weight: 600; font-size: 0.85rem; }
-        .tab.active { color: var(--moon-blue); border-bottom: 2px solid var(--moon-blue); }
-        
-        .grid-content { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; overflow-y: auto; height: 140px; padding: 5px; }
-        .grid-content img { width: 50px; height: 50px; cursor: pointer; object-fit: contain; border-radius: 8px; transition: transform 0.2s; border: 1px solid #333; }
-        .grid-content img:hover { transform: scale(1.05); border-color: var(--moon-blue); opacity: 0.8; }
-        
-        .close-btn { position: absolute; top: 10px; right: 15px; cursor: pointer; color: var(--moon-blue); font-size: 20px; z-index: 10000; }
 
-        .member-trigger { border: 1px solid #303944; background: #151b22; color: #dce7f2; border-radius: 999px; padding: 7px 11px; display:flex; align-items:center; gap:7px; cursor:pointer; }
-        .member-trigger span { font-size: 12px; }
-        .chat-container.wallpaper { background-size: cover; background-position: center; }
-        .share-card { display:block; width:min(260px, 100%); max-width:100%; overflow:hidden; border-radius:14px; background:rgba(0,0,0,.62); color:#fff; text-decoration:none; border:1px solid rgba(95,189,255,.28); margin-top:4px; }
-        .share-card img, .share-card video { display:block; width:100%; max-height:240px; object-fit:cover; margin-top:0; border-radius:0; }
-        .share-card-copy { display:block; padding:10px 12px; min-width:0; }
-        .share-card-title { display:block; font-size:14px; font-weight:bold; overflow-wrap:anywhere; }
-        .share-card-subtitle { display:block; margin-top:4px; color:#7dd3fc; font-size:12px; overflow-wrap:anywhere; }
-        .shared-post-caption { display:block; margin-top:5px; color:#d5d5d5; font-size:12px; line-height:1.35; overflow-wrap:anywhere; }
-        .msg.system { align-self:center; max-width:92%; padding:7px 12px; border:1px solid rgba(95,189,255,.2); background:rgba(16,25,34,.86); color:#b8c8d8; border-radius:999px; text-align:center; font-size:12px; animation:popIn .35s ease both; }
-        .member-overlay, .leave-overlay { position:fixed; inset:0; z-index:30; display:none; background:rgba(0,0,0,.64); backdrop-filter:blur(7px); }
-        .member-overlay.active, .leave-overlay.active { display:flex; }
-        .member-drawer { margin-left:auto; width:min(410px,92vw); height:100%; overflow:auto; padding:22px 18px; background:linear-gradient(155deg,#121a22,#080a0d 72%); border-left:1px solid #263747; box-shadow:-24px 0 70px #000a; animation:drawerIn .28s ease-out both; }
-        @keyframes drawerIn { from { transform:translateX(30px); opacity:.5; } to { transform:translateX(0); opacity:1; } }
-        .drawer-heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
-        .drawer-heading h3 { margin:0; font-size:19px; }
-        .drawer-heading small { display:block; color:#8291a0; margin-top:4px; }
-        .drawer-close { border:0; background:#1b232d; color:#dbe7f2; width:36px; height:36px; border-radius:50%; font-size:18px; }
-        .member-row { display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid #202832; }
-        .member-avatar { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; overflow:hidden; background:linear-gradient(145deg,#225d73,#263044); color:#d6f2ff; font-weight:700; flex:none; border:1px solid #3b6178; }
-        .member-avatar img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
-        .member-meta { min-width:0; flex:1; }
-        .member-meta strong { display:block; font-size:13px; overflow-wrap:anywhere; }
-        .member-meta small { color:#8291a0; }
-        .role-tag { color:#83d5ff; font-size:10px; border:1px solid #28526b; border-radius:999px; padding:3px 7px; margin-left:4px; }
-        .mini-action { border:1px solid #35414d; background:#141b22; color:#cbd7e2; border-radius:9px; padding:7px 9px; font-size:11px; cursor:pointer; }
-        .mini-action.danger { color:#ff9a9a; border-color:#583838; }
-        .request-admin-menu { position:relative; margin-left:auto; }
-        .request-admin-menu summary { list-style:none; cursor:pointer; width:34px; height:34px; display:grid; place-items:center; border:1px solid #35414d; border-radius:10px; color:#cbd7e2; background:#141b22; }
-        .request-admin-menu summary::-webkit-details-marker { display:none; }
-        .request-admin-form { position:absolute; right:0; top:40px; z-index:5; width:min(290px,78vw); padding:13px; border:1px solid #354653; border-radius:13px; background:#10171e; box-shadow:0 16px 40px #000c; }
-        .request-admin-form select, .request-admin-form textarea { width:100%; padding:9px; border:1px solid #2b3742; border-radius:8px; background:#090e13; color:#e7eef5; font:inherit; font-size:12px; margin-bottom:8px; }
-        .request-admin-form textarea { resize:vertical; min-height:68px; }
-        .drawer-section { margin:22px 0 10px; color:#82cfff; font-size:11px; font-weight:700; text-transform:uppercase; }
-        .drawer-form { display:flex; gap:8px; margin:10px 0; }
-        .drawer-form select { min-width:0; flex:1; border:1px solid #2b3742; border-radius:10px; background:#0c1116; color:#e7eef5; padding:10px; }
-        .primary-action { border:0; border-radius:10px; background:#8bd8ff; color:#071018; padding:10px 13px; font-weight:700; cursor:pointer; }
-        .leave-overlay { z-index:40; align-items:center; justify-content:center; padding:18px; }
-        .leave-card { width:min(420px,100%); padding:23px; border-radius:18px; background:linear-gradient(155deg,#18212a,#090c10); border:1px solid #354450; box-shadow:0 25px 90px #000c; animation:popIn .22s ease both; }
-        .leave-card h3 { margin:0 0 7px; }
-        .leave-card p { margin:0 0 17px; color:#95a2af; font-size:13px; }
-        .leave-card select, .leave-card textarea { width:100%; margin:7px 0 12px; padding:11px; color:#edf3f8; background:#0c1116; border:1px solid #303b46; border-radius:10px; font:inherit; }
-        .leave-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:12px; }
-        .leave-cancel { padding:10px 13px; border:1px solid #39434d; border-radius:10px; background:transparent; color:#d1dae2; }
-        @media (max-width:480px) { .member-drawer { width:100%; } .member-trigger { padding:7px 9px; } }
+        body {
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            height: 100dvh;
+            height: 100vh;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Cosmic Prism Nebula Background */
+        .orbit-cosmos {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+            background:
+                radial-gradient(62% 48% at 14% 12%, rgba(95, 189, 255, 0.17), transparent 62%),
+                radial-gradient(58% 45% at 88% 18%, rgba(139, 92, 246, 0.2), transparent 62%),
+                radial-gradient(65% 50% at 52% 92%, rgba(236, 72, 153, 0.13), transparent 64%),
+                linear-gradient(168deg, #04060e 0%, #090e20 48%, #040712 100%);
+        }
+
+        .orbit-aura-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(55px);
+            opacity: 0.34;
+            will-change: transform;
+        }
+
+        .orbit-aura-orb.orb-a {
+            width: 240px;
+            height: 240px;
+            top: -70px;
+            left: -60px;
+            background: #38bdf8;
+            animation: orbitFloatA 15s ease-in-out infinite alternate;
+        }
+
+        .orbit-aura-orb.orb-b {
+            width: 260px;
+            height: 260px;
+            bottom: 12%;
+            right: -85px;
+            background: #8b5cf6;
+            animation: orbitFloatB 19s ease-in-out infinite alternate;
+        }
+
+        .orbit-star-grid {
+            position: absolute;
+            inset: 0;
+            opacity: 0.24;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.48) 1px, transparent 1px);
+            background-size: 32px 32px;
+            mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.15));
+        }
+
+        @keyframes orbitFloatA {
+            0% { transform: translate3d(0, 0, 0) scale(1); }
+            100% { transform: translate3d(28px, 34px, 0) scale(1.14); }
+        }
+
+        @keyframes orbitFloatB {
+            0% { transform: translate3d(0, 0, 0) scale(1.06); }
+            100% { transform: translate3d(-34px, -28px, 0) scale(0.95); }
+        }
+
+        @keyframes orbitSpin {
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes gpBubbleRise {
+            0% { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.96); }
+            72% { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.01); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+
+        @keyframes gpHeaderShimmer {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        @keyframes gpPulseDot {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65); }
+            60% { transform: scale(1.15); box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: translateY(14px) scale(0.94); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @keyframes sendOrbitBlast {
+            0% { transform: scale(1) rotate(0deg); }
+            45% { transform: scale(0.84) rotate(-18deg); }
+            100% { transform: scale(1.12) translate(5px, -5px) rotate(12deg); opacity: 0.72; }
+        }
+
+        /* Floating Cosmic Capsule Header */
+        header.orbit-header {
+            position: relative;
+            z-index: 25;
+            flex-shrink: 0;
+            margin: max(8px, env(safe-area-inset-top)) 10px 4px;
+            padding: 9px 12px;
+            border-radius: 22px;
+            background: rgba(13, 18, 36, 0.84);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border: 1px solid rgba(125, 211, 252, 0.22);
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            overflow: hidden;
+        }
+
+        header.orbit-header::before {
+            content: '';
+            position: absolute;
+            left: 14px;
+            right: 14px;
+            top: 0;
+            height: 2px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, transparent, #38bdf8, #a855f7, #ec4899, #38bdf8, transparent);
+            background-size: 200% 100%;
+            animation: gpHeaderShimmer 6s linear infinite;
+            opacity: 0.85;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .moon-orb-btn {
+            width: 38px;
+            height: 38px;
+            flex-shrink: 0;
+            border-radius: 13px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.06);
+            color: #e2e8f0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 14px;
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, background 0.2s;
+        }
+
+        .moon-orb-btn:hover {
+            border-color: rgba(95, 189, 255, 0.55);
+            background: rgba(95, 189, 255, 0.14);
+        }
+
+        .gp-dp-orbit {
+            position: relative;
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            border-radius: 15px;
+            padding: 2.5px;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+        }
+
+        .gp-dp-orbit::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 15px;
+            background: conic-gradient(from 0deg, #38bdf8, #8b5cf6, #ec4899, #34d399, #38bdf8);
+            animation: orbitSpin 6.5s linear infinite;
+            opacity: 0.92;
+        }
+
+        .group-dp {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            height: 100%;
+            border-radius: 13px;
+            object-fit: cover;
+            background: #0b1222;
+            border: 1.5px solid #070b18;
+            cursor: pointer;
+        }
+
+        .gp-live-dot {
+            position: absolute;
+            right: -2px;
+            bottom: -2px;
+            z-index: 2;
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            background: var(--moon-mint);
+            border: 2px solid #090e20;
+            animation: gpPulseDot 2.2s ease-in-out infinite;
+        }
+
+        .header-info {
+            min-width: 0;
+            flex: 1;
+            cursor: pointer;
+        }
+
+        .header-title-row {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+
+        .header-info h2 {
+            font-size: clamp(0.95rem, 3.8vw, 1.08rem);
+            font-weight: 800;
+            letter-spacing: 0.2px;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .orbit-pill {
+            flex-shrink: 0;
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 0.7px;
+            text-transform: uppercase;
+            padding: 2px 6px;
+            border-radius: 999px;
+            color: #7dd3fc;
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.34);
+        }
+
+        .header-info span.header-sub {
+            display: block;
+            margin-top: 2px;
+            font-size: 11px;
+            color: #94a3b8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .group-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-shrink: 0;
+        }
+
+        .member-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 11px;
+            border-radius: 13px;
+            border: 1px solid rgba(95, 189, 255, 0.34);
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(139, 92, 246, 0.16));
+            color: #e0f2fe;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .moon-gp-anim {
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s, box-shadow 0.22s;
+        }
+
+        .moon-gp-anim:active {
+            transform: scale(0.93);
+        }
+
+        .moon-tap-ripple {
+            position: fixed;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(95, 189, 255, 0.45), rgba(168, 85, 247, 0.18), transparent 72%);
+            transform: scale(0);
+            animation: moonTapRipple 0.55s ease-out forwards;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        @keyframes moonTapRipple {
+            to { transform: scale(2.8); opacity: 0; }
+        }
+
+        /* Message Stream */
+        .chat-container {
+            position: relative;
+            z-index: 5;
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 14px 12px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            scroll-behavior: smooth;
+        }
+
+        .chat-container.wallpaper {
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        .chat-empty-orbit {
+            margin: auto;
+            text-align: center;
+            padding: 26px 20px;
+            max-width: 280px;
+            border-radius: 22px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px dashed rgba(95, 189, 255, 0.34);
+            backdrop-filter: blur(14px);
+            animation: popIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        .chat-empty-orbit i {
+            font-size: 28px;
+            color: var(--moon-cyan);
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .chat-empty-orbit strong {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .chat-empty-orbit span {
+            font-size: 12px;
+            color: #94a3b8;
+            line-height: 1.45;
+        }
+
+        .msg {
+            max-width: min(82%, 440px);
+            padding: 10px 14px;
+            border-radius: 20px 20px 20px 7px;
+            background: linear-gradient(150deg, rgba(22, 29, 54, 0.9), rgba(12, 16, 31, 0.92));
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 8px 22px rgba(2, 6, 23, 0.36);
+            backdrop-filter: blur(14px);
+            align-self: flex-start;
+            position: relative;
+            line-height: 1.44;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+        }
+
+        .msg:nth-last-child(-n+16) {
+            animation: gpBubbleRise 0.36s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+        }
+
+        .msg.sent {
+            align-self: flex-end;
+            border-radius: 20px 20px 7px 20px;
+            background: linear-gradient(135deg, rgba(16, 78, 126, 0.88), rgba(62, 28, 118, 0.88));
+            border: 1px solid rgba(125, 211, 252, 0.34);
+            box-shadow: 0 10px 26px rgba(56, 189, 248, 0.16);
+        }
+
+        .msg.system {
+            align-self: center;
+            max-width: 90%;
+            text-align: center;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #bae6fd;
+            background: linear-gradient(90deg, rgba(15, 23, 42, 0.8), rgba(30, 41, 78, 0.8), rgba(15, 23, 42, 0.8));
+            border: 1px solid rgba(95, 189, 255, 0.28);
+            border-radius: 999px;
+            padding: 6px 14px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+        }
+
+        .msg-sender-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            color: #7dd3fc;
+            font-size: 11px;
+            font-weight: 800;
+            margin-bottom: 4px;
+            letter-spacing: 0.2px;
+        }
+
+        .msg-sender-tag::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #38bdf8, #c084fc);
+            box-shadow: 0 0 8px #38bdf8;
+        }
+
+        .msg-body-text {
+            font-size: 14px;
+            color: #f8fafc;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+        }
+
+        .msg-time {
+            font-size: 10px;
+            color: rgba(203, 213, 225, 0.72);
+            text-align: right;
+            margin-top: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+        }
+
+        .msg-media-img {
+            width: 100%;
+            max-width: 100%;
+            max-height: 290px;
+            object-fit: cover;
+            border-radius: 14px;
+            margin-top: 6px;
+            display: block;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+
+        .share-card {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            text-decoration: none;
+            color: inherit;
+            border-radius: 15px;
+            overflow: hidden;
+            background: rgba(5, 8, 19, 0.62);
+            border: 1px solid rgba(125, 211, 252, 0.26);
+            margin-top: 2px;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+
+        .share-card:hover {
+            border-color: rgba(95, 189, 255, 0.56);
+        }
+
+        .share-card img, .share-card video {
+            width: 100%;
+            max-height: 220px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .share-card-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            padding: 9px 12px 11px;
+        }
+
+        .share-card-title {
+            font-weight: 800;
+            font-size: 13px;
+            color: #fff;
+        }
+
+        .share-card-subtitle {
+            font-size: 11.5px;
+            color: #7dd3fc;
+            font-weight: 600;
+        }
+
+        .shared-post-caption {
+            font-size: 11.5px;
+            color: #cbd5e1;
+            line-height: 1.38;
+        }
+
+        /* Floating Orbit Input Dock */
+        .footer-area {
+            position: relative;
+            z-index: 25;
+            flex-shrink: 0;
+            padding: 8px 10px max(12px, env(safe-area-inset-bottom));
+            background: linear-gradient(180deg, rgba(5, 7, 17, 0), rgba(5, 7, 17, 0.92) 32%);
+        }
+
+        .footer-form {
+            max-width: 740px;
+            margin: 0 auto;
+            padding: 7px 9px;
+            border-radius: 26px;
+            background: rgba(15, 21, 42, 0.88);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border: 1px solid rgba(125, 211, 252, 0.22);
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .icon-btn {
+            width: 38px;
+            height: 38px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #7dd3fc;
+            font-size: 15px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s, border-color 0.2s;
+        }
+
+        .icon-btn:hover {
+            background: rgba(95, 189, 255, 0.18);
+            border-color: rgba(95, 189, 255, 0.45);
+            transform: translateY(-1px);
+        }
+
+        .input-container {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(6, 9, 21, 0.88);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 999px;
+            padding: 4px 5px 4px 14px;
+            transition: border-color 0.22s, box-shadow 0.22s;
+        }
+
+        .input-container:focus-within {
+            border-color: rgba(95, 189, 255, 0.68);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+        }
+
+        .msg-input {
+            flex: 1;
+            min-width: 0;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #f8fafc;
+            font-size: 14px;
+            padding: 7px 0;
+        }
+
+        .msg-input::placeholder {
+            color: #64748b;
+        }
+
+        .send-btn {
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, #38bdf8, #8b5cf6);
+            color: #ffffff;
+            font-size: 14px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 16px rgba(56, 189, 248, 0.35);
+            transition: transform 0.2s, filter 0.2s;
+        }
+
+        .send-btn:active {
+            transform: scale(0.9);
+        }
+
+        .send-btn.is-sending i {
+            animation: sendOrbitBlast 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Media / Stickers / GIF Drawer */
+        .panel {
+            display: none;
+            position: fixed;
+            left: 50%;
+            bottom: calc(74px + env(safe-area-inset-bottom));
+            transform: translateX(-50%);
+            width: min(calc(100vw - 20px), 540px);
+            max-height: 290px;
+            background: rgba(12, 17, 34, 0.96);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border: 1px solid rgba(95, 189, 255, 0.3);
+            border-radius: 24px;
+            padding: 14px;
+            z-index: 35;
+            box-shadow: 0 -10px 44px rgba(0, 0, 0, 0.72);
+            animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .panel .close-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.08);
+            color: #cbd5e1;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+        }
+
+        .tabs {
+            display: inline-flex;
+            gap: 6px;
+            margin-bottom: 12px;
+            padding: 4px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .tab {
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #94a3b8;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #38bdf8, #8b5cf6);
+            color: #ffffff;
+        }
+
+        .grid-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+            gap: 8px;
+            max-height: 195px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .grid-content img {
+            width: 100%;
+            height: 56px;
+            object-fit: contain;
+            padding: 4px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            cursor: pointer;
+            transition: transform 0.18s;
+        }
+
+        .grid-content img:hover {
+            transform: scale(1.08);
+            background: rgba(95, 189, 255, 0.14);
+        }
+
+        /* Slide-Over Member & Admin Orbit Drawer */
+        .member-overlay, .leave-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 5, 14, 0.72);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            z-index: 45;
+        }
+
+        .member-overlay.active {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .leave-overlay.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+        }
+
+        .member-drawer {
+            width: min(400px, 100vw);
+            height: 100%;
+            overflow-y: auto;
+            padding: max(20px, env(safe-area-inset-top)) 16px 26px;
+            background: linear-gradient(165deg, rgba(13, 19, 38, 0.98), rgba(7, 10, 22, 0.98));
+            border-left: 1px solid rgba(125, 211, 252, 0.24);
+            box-shadow: -20px 0 60px rgba(0, 0, 0, 0.75);
+            animation: drawerSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        @keyframes drawerSlideIn {
+            from { opacity: 0; transform: translateX(34px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .drawer-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .drawer-heading h3 {
+            font-size: 17px;
+            font-weight: 800;
+            color: #ffffff;
+        }
+
+        .drawer-heading small {
+            color: #7dd3fc;
+            font-size: 12px;
+        }
+
+        .drawer-close {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            background: rgba(255, 255, 255, 0.06);
+            color: #f8fafc;
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        .drawer-section {
+            margin: 18px 0 9px;
+            color: #7dd3fc;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.9px;
+            text-transform: uppercase;
+        }
+
+        .drawer-form {
+            display: flex;
+            gap: 8px;
+            margin: 8px 0;
+        }
+
+        .drawer-form select {
+            min-width: 0;
+            flex: 1;
+            border: 1px solid rgba(125, 211, 252, 0.25);
+            border-radius: 12px;
+            background: rgba(9, 14, 28, 0.92);
+            color: #f1f5f9;
+            padding: 10px 12px;
+            font-size: 13px;
+        }
+
+        .primary-action {
+            border: 0;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #38bdf8, #8b5cf6);
+            color: #ffffff;
+            padding: 10px 15px;
+            font-weight: 800;
+            font-size: 12.5px;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(56, 189, 248, 0.28);
+        }
+
+        .member-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 11px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            margin-bottom: 8px;
+            transition: transform 0.18s, border-color 0.18s;
+        }
+
+        .member-row:hover {
+            border-color: rgba(95, 189, 255, 0.34);
+            transform: translateX(2px);
+        }
+
+        .member-avatar {
+            width: 38px;
+            height: 38px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            padding: 1.5px;
+            background: linear-gradient(135deg, #38bdf8, #a855f7);
+        }
+
+        .member-avatar img {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .member-meta {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .member-meta strong {
+            display: block;
+            font-size: 13px;
+            color: #f8fafc;
+            overflow-wrap: anywhere;
+        }
+
+        .member-meta small {
+            color: #94a3b8;
+            font-size: 11px;
+        }
+
+        .role-tag {
+            color: #7dd3fc;
+            font-size: 9.5px;
+            font-weight: 800;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            background: rgba(56, 189, 248, 0.12);
+            border-radius: 999px;
+            padding: 2px 7px;
+            margin-left: 5px;
+        }
+
+        .mini-action {
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            background: rgba(15, 23, 42, 0.9);
+            color: #e2e8f0;
+            border-radius: 10px;
+            padding: 7px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .mini-action.danger {
+            color: #fda4af;
+            border-color: rgba(244, 63, 94, 0.4);
+            background: rgba(244, 63, 94, 0.1);
+        }
+
+        .request-admin-menu {
+            position: relative;
+            margin-left: auto;
+        }
+
+        .request-admin-menu summary {
+            list-style: none;
+            cursor: pointer;
+            width: 34px;
+            height: 34px;
+            display: grid;
+            place-items: center;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-radius: 10px;
+            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .request-admin-menu summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .request-admin-form {
+            position: absolute;
+            right: 0;
+            top: 40px;
+            z-index: 10;
+            width: min(290px, 78vw);
+            padding: 13px;
+            border: 1px solid rgba(95, 189, 255, 0.35);
+            border-radius: 16px;
+            background: #0d1426;
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.85);
+        }
+
+        .request-admin-form select, .request-admin-form textarea {
+            width: 100%;
+            padding: 9px;
+            border: 1px solid rgba(148, 163, 184, 0.26);
+            border-radius: 10px;
+            background: #070b16;
+            color: #f1f5f9;
+            font: inherit;
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+
+        .request-admin-form textarea {
+            resize: vertical;
+            min-height: 68px;
+        }
+
+        .leave-card {
+            width: min(420px, calc(100vw - 24px));
+            padding: 22px;
+            border-radius: 22px;
+            background: linear-gradient(155deg, rgba(19, 27, 50, 0.98), rgba(8, 12, 24, 0.98));
+            border: 1px solid rgba(125, 211, 252, 0.28);
+            box-shadow: 0 25px 90px rgba(0, 0, 0, 0.85);
+            animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        .leave-card h3 {
+            margin: 0 0 7px;
+            font-size: 17px;
+        }
+
+        .leave-card p {
+            margin: 0 0 16px;
+            color: #94a3b8;
+            font-size: 13px;
+        }
+
+        .leave-card select, .leave-card textarea {
+            width: 100%;
+            margin: 7px 0 12px;
+            padding: 11px;
+            color: #f1f5f9;
+            background: #070b16;
+            border: 1px solid rgba(148, 163, 184, 0.26);
+            border-radius: 12px;
+            font: inherit;
+            font-size: 13px;
+        }
+
+        .leave-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 9px;
+            margin-top: 12px;
+        }
+
+        .leave-cancel {
+            padding: 10px 14px;
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            border-radius: 12px;
+            background: transparent;
+            color: #cbd5e1;
+            cursor: pointer;
+        }
+
+        @media (max-width: 480px) {
+            header.orbit-header { margin: max(6px, env(safe-area-inset-top)) 8px 3px; padding: 8px 10px; border-radius: 18px; }
+            .gp-dp-orbit { width: 40px; height: 40px; }
+            .member-drawer { width: 100vw; }
+            .member-trigger { padding: 6px 9px; font-size: 11.5px; }
+            .msg { max-width: 86%; padding: 9px 12px; }
+            .orbit-pill { display: none; }
+        }
     </style>
 </head>
-<body>
+<body class="moon-gp-chamber">
+    <div class="orbit-cosmos" aria-hidden="true">
+        <div class="orbit-aura-orb orb-a"></div>
+        <div class="orbit-aura-orb orb-b"></div>
+        <div class="orbit-star-grid"></div>
+    </div>
 
     <!-- Header -->
-    <header>
+    <header class="orbit-header">
         <div class="header-left">
             <button type="button" class="moon-orb-btn moon-gp-anim" onclick="navigateGroupUrl('/tm_feed_area/', this, event, 'back')" aria-label="Back to Feed"><i class="fa-solid fa-chevron-left"></i></button>
-            <img src="{% if group.dp %}{{ group.dp.url }}{% else %}{% static 'TMimage1/gpdef.png' %}{% endif %}" class="group-dp">
-            <div class="header-info" onclick="toggleMembers(true)" style="cursor:pointer">
-                <h2>{{ group.name }}</h2>
-                <span>{{ members|length }} members · Tap for group info</span>
+            <div class="gp-dp-orbit moon-gp-anim" onclick="toggleMembers(true)">
+                <img src="{% if group.dp %}{{ group.dp.url }}{% else %}{% static 'TMimage1/gpdef.png' %}{% endif %}" class="group-dp" alt="{{ group.name }}">
+                <span class="gp-live-dot" aria-hidden="true"></span>
+            </div>
+            <div class="header-info" onclick="toggleMembers(true)">
+                <div class="header-title-row">
+                    <h2>{{ group.name }}</h2>
+                    <span class="orbit-pill">ORBIT</span>
+                </div>
+                <span class="header-sub">{{ members|length }} members · Tap for group info</span>
             </div>
         </div>
         <div class="group-header-actions">
             <button type="button" class="member-trigger moon-gp-anim" onclick="toggleMembers(true)" aria-label="Open group members"><i class="fa-solid fa-users"></i><span>{{ members|length }}</span></button>
             {% if is_admin %}
-            <button type="button" class="moon-orb-btn moon-gp-anim" onclick="navigateGroupUrl('/group_chat_settings/{{ group.id }}/', this, event, 'forward')" aria-label="Group Settings"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+            <button type="button" class="moon-orb-btn moon-gp-anim" onclick="navigateGroupUrl('/group_chat_settings/{{ group.id }}/', this, event, 'forward')" aria-label="Group Settings"><i class="fa-solid fa-sliders"></i></button>
             {% endif %}
         </div>
     </header>
 
     <!-- Chat Messages Flow -->
-    <div class="chat-container{% if group.wallpaper %} wallpaper{% endif %}" id="chatBox"{% if group.wallpaper %} style="background-image:linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.8)),url('{{ group.wallpaper.url }}')"{% endif %}>
+    <div class="chat-container{% if group.wallpaper %} wallpaper{% endif %}" id="chatBox"{% if group.wallpaper %} style="background-image:linear-gradient(rgba(5,7,17,.68),rgba(5,7,17,.82)),url('{{ group.wallpaper.url }}')"{% endif %}>
         {% for msg in messages %}
             {% if msg.is_system %}
             <div class="msg system">{{ msg.body }}</div>
             {% else %}
             <div class="msg {% if msg.sender.user_id == request.session.user_id %}sent{% endif %}">
                 {% if msg.sender.user_id != request.session.user_id %}
-                    <div style="color:var(--moon-blue); font-size: 0.7rem; font-weight: bold; margin-bottom: 3px;">@{{ msg.sender.user_id }}</div>
+                    <div class="msg-sender-tag">@{{ msg.sender.user_id }}</div>
                 {% endif %}
-                
+
                 {% if msg.shared_post %}
                     <a class="share-card moon-gp-anim" href="/show_user_posts/{{ msg.shared_post.author.user_id }}/?post_id={{ msg.shared_post.id }}">
                         {% if msg.shared_post.post_image %}
@@ -205,18 +1108,27 @@
                         </span>
                     </a>
                 {% elif msg.shared_item_unavailable %}
-                    <div style="font-size: 0.9rem; color: #cbd5e1;">This shared post or profile is no longer available.</div>
+                    <div class="msg-body-text" style="color: #cbd5e1;">This shared post or profile is no longer available.</div>
                 {% elif msg.body %}
-                    <div style="font-size: 0.95rem; word-break: break-word;">{{ msg.body }}</div>
+                    <div class="msg-body-text">{{ msg.body }}</div>
                 {% endif %}
-                
+
                 {% if msg.image %}
-                    <img src="{{ msg.image.url }}" alt="media" style="width: 100%; border-radius: 12px; margin-top: 6px;">
+                    <img src="{{ msg.image.url }}" alt="media" class="msg-media-img">
                 {% endif %}
-                
-                <div style="font-size: 0.6rem; color: #aaa; text-align: right; margin-top: 4px;">{{ msg.timestamp|date:"H:i" }}</div>
+
+                <div class="msg-time">
+                    <span>{{ msg.timestamp|date:"H:i" }}</span>
+                    {% if msg.sender.user_id == request.session.user_id %}<i class="fa-solid fa-check-double" style="color:#7dd3fc;"></i>{% endif %}
+                </div>
             </div>
             {% endif %}
+        {% empty %}
+            <div class="chat-empty-orbit">
+                <i class="fa-solid fa-sparkles"></i>
+                <strong>Orbit Chamber Ready</strong>
+                <span>Send the first message, photo, sticker, or radio share to {{ group.name }}.</span>
+            </div>
         {% endfor %}
     </div>
 
@@ -225,7 +1137,7 @@
             <div class="drawer-heading"><div><h3>{{ group.name }}</h3><small>{{ members|length }} members · {{ admin_ids|length }} admins</small></div><button class="drawer-close" onclick="toggleMembers(false)">×</button></div>
             {% if is_admin %}
             <div class="drawer-section">Add member</div>
-            <div class="drawer-form"><select id="newMemberSelect"><option value="">Choose a person</option>{% for person in available_users %}<option value="{{ person.user_id }}">{{ person.user_id }}</option>{% endfor %}</select><button class="primary-action" id="addMemberButton">Add</button></div>
+            <div class="drawer-form"><select id="newMemberSelect"><option value="">Choose a person</option>{% for person in available_users %}<option value="{{ person.user_id }}">{{ person.user_id }}</option>{% endfor %}</select><button class="primary-action moon-gp-anim" id="addMemberButton">Add</button></div>
             {% endif %}
             <div class="drawer-section">People in this group</div>
             {% for member in members %}
@@ -242,19 +1154,19 @@
                         <div class="drawer-section" style="margin-top:0">Request admin</div>
                         <select class="request-admin-target"><option value="">Choose an admin</option>{% for person in members %}{% if person.user_id in admin_ids or person.user_id == group.created_by.user_id %}<option value="{{ person.user_id }}">@{{ person.user_id }}</option>{% endif %}{% endfor %}</select>
                         <textarea class="request-admin-text" maxlength="300" placeholder="Why should you be made an admin?"></textarea>
-                        <button class="primary-action" type="button" data-group-action="request_admin">Send request</button>
+                        <button class="primary-action moon-gp-anim" type="button" data-group-action="request_admin">Send request</button>
                     </div>
                 </details>
                 {% endif %}
                 {% if member.user_id != current_user.user_id %}
                 {% if is_admin %}
-                {% if member.user_id not in admin_ids and member.user_id != group.created_by.user_id %}<button class="mini-action" data-group-action="promote_admin" data-user-id="{{ member.user_id }}"><i class="fa-solid fa-shield-halved"></i> Make admin</button>{% endif %}
-                <button class="mini-action danger" data-group-action="remove_member" data-user-id="{{ member.user_id }}" title="Remove member"><i class="fa-solid fa-user-minus"></i></button>
+                {% if member.user_id not in admin_ids and member.user_id != group.created_by.user_id %}<button class="mini-action moon-gp-anim" data-group-action="promote_admin" data-user-id="{{ member.user_id }}"><i class="fa-solid fa-shield-halved"></i> Make admin</button>{% endif %}
+                <button class="mini-action danger moon-gp-anim" data-group-action="remove_member" data-user-id="{{ member.user_id }}" title="Remove member"><i class="fa-solid fa-user-minus"></i></button>
                 {% endif %}
                 {% endif %}
             </div>
             {% endfor %}
-            <div style="padding-top:20px"><button class="mini-action danger" style="width:100%;padding:12px" onclick="openLeaveDialog()"><i class="fa-solid fa-arrow-right-from-bracket"></i> Leave group</button></div>
+            <div style="padding-top:18px"><button class="mini-action danger moon-gp-anim" style="width:100%;padding:12px" onclick="openLeaveDialog()"><i class="fa-solid fa-arrow-right-from-bracket"></i> Leave group</button></div>
         </aside>
     </div>
 
@@ -265,25 +1177,25 @@
                 <option value="">Choose a reason</option><option>Taking a break</option><option>Too many notifications</option><option>Group is no longer relevant</option><option>Privacy concerns</option><option>Other</option>
             </select>
             <textarea id="otherReason" rows="3" maxlength="240" placeholder="Tell the group why you are leaving" hidden></textarea>
-            <div class="leave-actions"><button class="leave-cancel" onclick="closeLeaveDialog()">Stay</button><button class="primary-action" onclick="leaveGroup()">Leave group</button></div>
+            <div class="leave-actions"><button class="leave-cancel moon-gp-anim" onclick="closeLeaveDialog()">Stay</button><button class="primary-action moon-gp-anim" onclick="leaveGroup()">Leave group</button></div>
         </section>
     </div>
 
     <!-- Footer Area -->
     <div class="footer-area">
         <div class="footer-form">
-            <i class="fa-solid fa-plus icon-btn" onclick="document.getElementById('galleryInput').click()"></i>
+            <button type="button" class="icon-btn moon-gp-anim" aria-label="Attach photo" onclick="document.getElementById('galleryInput').click()"><i class="fa-solid fa-plus"></i></button>
             <input type="file" id="galleryInput" accept="image/*" hidden onchange="handleFileSelected(this)">
-            
-            <i class="fa-solid fa-camera icon-btn" onclick="document.getElementById('cameraInput').click()"></i>
+
+            <button type="button" class="icon-btn moon-gp-anim" aria-label="Take photo" onclick="document.getElementById('cameraInput').click()"><i class="fa-solid fa-camera"></i></button>
             <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden onchange="handleFileSelected(this)">
-            
+
             <div class="input-container">
-                <input type="text" id="msgInput" class="msg-input" placeholder="Message..." autocomplete="off">
-                <button type="button" class="send-btn" id="sendBtn"><i class="fa-solid fa-paper-plane"></i></button>
+                <input type="text" id="msgInput" class="msg-input" placeholder="Broadcast to orbit..." autocomplete="off">
+                <button type="button" class="send-btn moon-gp-anim" id="sendBtn" aria-label="Send message"><i class="fa-solid fa-paper-plane"></i></button>
             </div>
-            
-            <i class="fa-solid fa-gift icon-btn" onclick="togglePanel('mediaPanel')"></i>
+
+            <button type="button" class="icon-btn moon-gp-anim" aria-label="Stickers and GIFs" onclick="togglePanel('mediaPanel')"><i class="fa-solid fa-gift"></i></button>
         </div>
     </div>
 
@@ -330,21 +1242,18 @@
             .then(data => {
                 const container = document.getElementById('mediaContent');
                 if(data.assets && data.assets.length > 0) {
-                    container.innerHTML = data.assets.map(f => 
+                    container.innerHTML = data.assets.map(f =>
                         `<img src="/static/stickers/${type}/${f}" onclick="sendAutoMedia('/static/stickers/${type}/${f}')">`
                     ).join('');
                 } else {
-                    container.innerHTML = `<p style="grid-column: span 6; text-align: center; color: #888; font-size: 0.85rem; margin-top: 40px;">No ${type} found.</p>`;
+                    container.innerHTML = `<p style="grid-column: span 6; text-align: center; color: #94a3b8; font-size: 0.85rem; margin-top: 30px;">No ${type} found.</p>`;
                 }
             });
         }
 
-        // Auto Open & Send on Click of Emoji/GIF
         async function sendAutoMedia(mediaUrl) {
             try {
-                // Visual feedback: close panel instantly so it feels snappy
                 document.getElementById('mediaPanel').style.display = 'none';
-
                 const response = await fetch(mediaUrl);
                 const blob = await response.blob();
                 const filename = mediaUrl.split('/').pop();
@@ -359,7 +1268,7 @@
                     headers: { 'X-CSRFToken': '{{ csrf_token }}' },
                     body: formData
                 });
-                
+
                 let data = await res.json();
                 if(data.status === 'success') {
                     location.reload();
@@ -378,7 +1287,7 @@
                 let formData = new FormData();
                 formData.append('media', file);
                 formData.append('body', '');
-                
+
                 fetch('/send_group_msg/{{ group.id }}/', {
                     method: 'POST',
                     headers: { 'X-CSRFToken': '{{ csrf_token }}' },
@@ -393,7 +1302,6 @@
             }
         }
 
-        // Send Text Message Logic
         document.getElementById('sendBtn').onclick = async () => {
             const sendBtn = document.getElementById('sendBtn');
             const bodyInput = document.getElementById('msgInput');
@@ -409,13 +1317,15 @@
                 });
                 if(response.ok) {
                     location.reload();
+                } else if (sendBtn) {
+                    sendBtn.classList.remove('is-sending');
                 }
             } catch(err) {
+                if (sendBtn) sendBtn.classList.remove('is-sending');
                 console.error("Error sending message:", err);
             }
         };
 
-        // Enter key support
         document.getElementById('msgInput').onkeypress = (e) => {
             if(e.key === 'Enter') {
                 document.getElementById('sendBtn').click();
@@ -503,7 +1413,7 @@
             });
         });
         if (window.MoonChatFX) {
-            window.MoonChatFX.attachDelegatedTaps('button, .moon-orb-btn, .icon-btn, .send-btn, .tab, .close-btn, .member-trigger, .header-info, .group-dp, .drawer-close, .mini-action, .primary-action, .leave-cancel, .request-admin-menu summary, .grid-content img, .share-card');
+            window.MoonChatFX.attachDelegatedTaps('button, .moon-orb-btn, .icon-btn, .send-btn, .tab, .close-btn, .member-trigger, .header-info, .group-dp, .gp-dp-orbit, .drawer-close, .mini-action, .primary-action, .leave-cancel, .request-admin-menu summary, .grid-content img, .share-card');
         }
     </script>
 </body>
