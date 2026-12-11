@@ -25,7 +25,7 @@ from django.db import models
 from django.http import Http404, HttpResponseNotAllowed, JsonResponse, FileResponse
 from django.db.models import Q
 from django.contrib.auth.hashers import check_password, make_password
-from .models import ActiveVoiceRecording, BlockList, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LoginApprovalRequest, MarketOrderUpdate, PasswordChangeHistory, PostLike, PostStar, PostView, Report,MarketOrder,Product,Message, PostComment, PostShare, QA_Answer, QA_Session, Report, SavedChatMessage, SavedPost, SearchHistory, TrackRequest, follower_following, UserPost,UserProfile,Notification,Story,StoryComment,StoryView,VoiceNote, MemoryFolder, StoryMemory, ProfileCard
+from .models import ActiveVoiceRecording, BlockList, Group, GroupMessage, GroupReadState, HiddenPersonalChat, LiveRadioParticipant, LiveRadioRoom, LiveRadioSegment, LoginApprovalRequest, MarketOrderUpdate, PasswordChangeHistory, PostLike, PostStar, PostView, Report,MarketOrder,Product,Message, PostComment, PostShare, QA_Answer, QA_Session, Report, SavedChatMessage, SavedPost, SearchHistory, TrackRequest, follower_following, UserPost,UserProfile,Notification,Story,StoryComment,StoryView,VoiceNote, VoiceNoteComment, VoiceNoteLike, MemoryFolder, StoryMemory, ProfileCard
 from django.contrib import messages
 import re
 import os
@@ -449,6 +449,7 @@ def _attach_shared_item_cards(messages, viewer, include_stories=True):
     story_cache = {}
     post_cache = {}
     profile_cache = {}
+    voice_cache = {}
     access_cache = {}
     now_dt = timezone.now()
     story_cutoff = now_dt - timedelta(hours=24)
@@ -466,6 +467,7 @@ def _attach_shared_item_cards(messages, viewer, include_stories=True):
             r'(?:moon-post:|/show_user_posts/[^/?]+/\?post_id=)([a-fA-F0-9]{24})',
             body,
         )
+        voice_match = re.search(r'moon-voice:([a-fA-F0-9]{24})', body)
         profile_match = re.search(
             r'moon-profile:([^/?\s]+)|/tm_profile/([^/?]+)|[?&]u_id=([^&\s]+)',
             body,
@@ -501,6 +503,23 @@ def _attach_shared_item_cards(messages, viewer, include_stories=True):
                 msg.shared_post = shared_post
             else:
                 msg.shared_item_unavailable = True
+        elif voice_match:
+            vid = voice_match.group(1)
+            if vid not in voice_cache:
+                try:
+                    voice_cache[vid] = VoiceNote.objects.select_related('user').filter(pk=ObjectId(vid)).first()
+                except Exception:
+                    voice_cache[vid] = None
+            shared_voice = voice_cache[vid]
+            if shared_voice and _can_access_owner_setting(
+                viewer,
+                shared_voice.user,
+                'who_can_read',
+                cache=access_cache,
+            ):
+                msg.shared_voice = shared_voice
+            else:
+                msg.shared_item_unavailable = True
         elif profile_match or body.strip().startswith('moon-profile:'):
             stripped_body = body.strip()
             if stripped_body.startswith('moon-profile:'):
@@ -534,7 +553,7 @@ def _is_plain_text_chat_message(message):
     ):
         return False
     return not (
-        body.startswith(('moon-story:', 'moon-post:', 'moon-profile:'))
+        body.startswith(('moon-story:', 'moon-post:', 'moon-profile:', 'moon-voice:'))
         or '/show_user_posts/' in body
         or '/tm_profile/' in body
     )
@@ -762,7 +781,8 @@ def talk_view(request):
                 'profile': partner,
                 'first_name': partner.first_name,
                 'last_msg': 'Hidden chat · Tap to enter passcode' if chat_locked else (
-                    msg.body[:25] if msg.body else "Media"
+                    'Shared a voice recording' if (msg.body or '').strip().startswith('moon-voice:')
+                    else (msg.body[:25] if msg.body else "Media")
                 ),
                 'time': msg.timestamp,
                 'unread_count': 0,
@@ -4979,6 +4999,34 @@ def save_voice_note(request):
         'room_id': linked_room_id,
     })
 
+def _get_voice_note_by_id(voice_id):
+    try:
+        oid = ObjectId(str(voice_id))
+    except (InvalidId, TypeError, ValueError):
+        return None
+    return VoiceNote.objects.select_related('user').filter(pk=oid).first()
+
+
+def _serialize_voice_comment(comment):
+    audio_url = ''
+    if getattr(comment, 'audio_file', None) and getattr(comment.audio_file, 'name', None):
+        try:
+            audio_url = comment.audio_file.url
+        except Exception:
+            audio_url = ''
+    avatar_url = _avatar_url_for_profile(getattr(comment, 'user', None))
+    created = getattr(comment, 'created_at', None)
+    return {
+        'id': str(getattr(comment, 'id', '')),
+        'user': getattr(getattr(comment, 'user', None), 'user_id', 'moon_user'),
+        'avatar': avatar_url,
+        'audio_url': audio_url,
+        'text': getattr(comment, 'text', '') or '',
+        'duration_seconds': float(getattr(comment, 'duration_seconds', 0.0) or 0.0),
+        'time_ago': _format_relative_time_ago(created) if created else 'Just now',
+    }
+
+
 def voice_search_view(request):
     user_id = request.session.get('user_id')
     if not user_id:
@@ -4988,10 +5036,11 @@ def voice_search_view(request):
     if not user:
         return redirect('tm_enters')
 
+    access_cache = {}
     voices = [
         voice
         for voice in VoiceNote.objects.select_related('user').all()
-        if _can_access_owner_setting(user, voice.user, 'who_can_read')
+        if _can_access_owner_setting(user, voice.user, 'who_can_read', cache=access_cache)
     ]
     if request.session.get('voice_note_order_user') != user_id:
         request.session.pop('voice_note_order', None)
@@ -5001,12 +5050,297 @@ def voice_search_view(request):
         'voice_note_order',
         user_id,
     )
+
+    valid_oids = []
+    for voice in voices:
+        try:
+            valid_oids.append(ObjectId(str(voice.id)))
+        except (InvalidId, TypeError, ValueError):
+            pass
+
+    like_counts = {}
+    liked_voice_ids = set()
+    comment_counts = {}
+    if valid_oids:
+        try:
+            for like in VoiceNoteLike.objects.filter(voice_id__in=valid_oids):
+                vid = str(getattr(like, 'voice_id', getattr(getattr(like, 'voice', None), 'id', '')))
+                if not vid:
+                    continue
+                like_counts[vid] = like_counts.get(vid, 0) + 1
+                like_uid = getattr(like, 'user_id', None)
+                if like_uid == user.pk or getattr(getattr(like, 'user', None), 'user_id', None) == user_id:
+                    liked_voice_ids.add(vid)
+        except Exception:
+            pass
+        try:
+            for vc in VoiceNoteComment.objects.filter(voice_id__in=valid_oids):
+                vid = str(getattr(vc, 'voice_id', getattr(getattr(vc, 'voice', None), 'id', '')))
+                if vid:
+                    comment_counts[vid] = comment_counts.get(vid, 0) + 1
+        except Exception:
+            pass
+
+    for voice in voices:
+        vid = str(getattr(voice, 'id', ''))
+        voice.like_count = like_counts.get(vid, 0)
+        voice.is_liked = vid in liked_voice_ids
+        voice.comment_count = comment_counts.get(vid, 0)
+        voice.can_like = _can_access_owner_setting(user, voice.user, 'who_can_like', cache=access_cache)
+        voice.can_comment = _can_access_owner_setting(user, voice.user, 'who_can_comment', cache=access_cache)
+        voice.can_share = _can_access_owner_setting(user, voice.user, 'who_can_share', cache=access_cache)
+
+    try:
+        my_friends = _get_moon_mates_for_user(user, limit=60, include_public_fallback=False)
+    except Exception:
+        my_friends = []
+    my_groups = _get_user_groups_for_share(user)
+
     response = render(request, 'core/TM listen_voice.html', {
         'user': user,
         'voices': voices,
+        'my_friends': my_friends,
+        'my_groups': my_groups,
     })
     response['Cache-Control'] = 'private, no-store'
     return response
+
+
+def toggle_voice_like_api(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'POST required.'}, status=405)
+    u_id = request.session.get('user_id')
+    if not u_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+    user = UserProfile.objects.filter(user_id=u_id).first()
+    if not user:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+    try:
+        data = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'status': 'error', 'message': 'Invalid JSON payload.'}, status=400)
+
+    voice = _get_voice_note_by_id(data.get('voice_id'))
+    if not voice:
+        return JsonResponse({'status': 'error', 'message': 'Voice recording not found.'}, status=404)
+
+    access_cache = {}
+    if not _can_access_owner_setting(user, voice.user, 'who_can_read', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'You cannot access this voice recording.'}, status=403)
+    if not _can_access_owner_setting(user, voice.user, 'who_can_like', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'Likes are restricted on this voice note.'}, status=403)
+
+    existing = VoiceNoteLike.objects.filter(voice=voice, user=user).first()
+    if existing:
+        existing.delete()
+        liked = False
+    else:
+        VoiceNoteLike.objects.create(voice=voice, user=user)
+        liked = True
+        if voice.user.user_id != user.user_id:
+            try:
+                _create_notification(
+                    user_id=voice.user.user_id,
+                    display_id=user.user_id,
+                    related_id=str(voice.id),
+                    notification_type='POST_LIKE',
+                    message='liked your voice recording.',
+                )
+            except Exception:
+                pass
+
+    likes_count = VoiceNoteLike.objects.filter(voice=voice).count()
+    return JsonResponse({
+        'status': 'success',
+        'liked': liked,
+        'likes_count': likes_count,
+    })
+
+
+def voice_comments_api(request, voice_id):
+    u_id = request.session.get('user_id')
+    if not u_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+    user = UserProfile.objects.filter(user_id=u_id).first()
+    if not user:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+    voice = _get_voice_note_by_id(voice_id)
+    if not voice:
+        return JsonResponse({'status': 'error', 'message': 'Voice recording not found.'}, status=404)
+
+    access_cache = {}
+    if not _can_access_owner_setting(user, voice.user, 'who_can_read', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'You cannot view this voice recording.'}, status=403)
+
+    if request.method == 'GET':
+        comments = [
+            _serialize_voice_comment(item)
+            for item in VoiceNoteComment.objects.filter(voice=voice).select_related('user').order_by('created_at')
+        ]
+        return JsonResponse({
+            'status': 'success',
+            'comments': comments,
+            'comment_count': len(comments),
+        })
+
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Method not allowed.'}, status=405)
+
+    if not _can_access_owner_setting(user, voice.user, 'who_can_comment', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'Comments are restricted on this voice note.'}, status=403)
+
+    audio_file = request.FILES.get('audio')
+    if audio_file is not None:
+        ext = os.path.splitext(audio_file.name or '')[1].lower()
+        ctype = (getattr(audio_file, 'content_type', '') or '').lower()
+        if not ctype.startswith('audio/') and ext not in {'.m4a', '.webm', '.ogg', '.mp3', '.wav', '.aac', '.mp4'}:
+            return JsonResponse({'status': 'error', 'message': 'Unsupported audio format.'}, status=400)
+
+    if request.content_type and 'application/json' in request.content_type:
+        try:
+            payload = json.loads(request.body or '{}')
+        except json.JSONDecodeError:
+            payload = {}
+        text = (payload.get('text') or '').strip()[:500]
+        raw_duration = payload.get('duration', 0)
+    else:
+        text = (request.POST.get('text') or '').strip()[:500]
+        raw_duration = request.POST.get('duration', 0)
+
+    try:
+        duration_seconds = max(0.0, float(raw_duration or 0))
+    except (TypeError, ValueError):
+        duration_seconds = 0.0
+
+    if not audio_file and not text:
+        return JsonResponse({'status': 'error', 'message': 'Record a voice comment or write a message.'}, status=400)
+
+    created_comment = VoiceNoteComment.objects.create(
+        voice=voice,
+        user=user,
+        audio_file=audio_file,
+        text=text,
+        duration_seconds=duration_seconds,
+    )
+    if voice.user.user_id != user.user_id:
+        try:
+            _create_notification(
+                user_id=voice.user.user_id,
+                display_id=user.user_id,
+                related_id=str(voice.id),
+                notification_type='COMMENT',
+                message='added a voice comment on your recording.' if audio_file else f'commented on your voice recording: "{text[:40]}"',
+            )
+        except Exception:
+            pass
+
+    comment_count = VoiceNoteComment.objects.filter(voice=voice).count()
+    return JsonResponse({
+        'status': 'success',
+        'comment': _serialize_voice_comment(created_comment),
+        'comment_count': comment_count,
+    })
+
+
+def share_voice_note_api(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'POST required.'}, status=405)
+    u_id = request.session.get('user_id')
+    if not u_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+    sender = UserProfile.objects.filter(user_id=u_id).first()
+    if not sender:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+    try:
+        data = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'status': 'error', 'message': 'Invalid JSON payload.'}, status=400)
+
+    voice_id = str(data.get('voice_id') or '').strip()
+    receiver_id = str(data.get('receiver_id') or '').strip()
+    group_id = str(data.get('group_id') or '').strip()
+    note = str(data.get('note') or '').strip()[:500]
+    if not voice_id or (not receiver_id and not group_id):
+        return JsonResponse({'status': 'error', 'message': 'Voice note and target chat or group are required.'}, status=400)
+
+    voice = _get_voice_note_by_id(voice_id)
+    if not voice:
+        return JsonResponse({'status': 'error', 'message': 'Voice recording not found.'}, status=404)
+
+    access_cache = {}
+    if not _can_access_owner_setting(sender, voice.user, 'who_can_read', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'You cannot share this private voice note.'}, status=403)
+    if not _can_access_owner_setting(sender, voice.user, 'who_can_share', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'Sharing is disabled for this voice note.'}, status=403)
+
+    if group_id:
+        try:
+            group_oid = ObjectId(group_id)
+        except (InvalidId, TypeError, ValueError):
+            return JsonResponse({'status': 'error', 'message': 'Group not found.'}, status=404)
+        group = Group.objects.filter(pk=group_oid).first()
+        if not group:
+            return JsonResponse({'status': 'error', 'message': 'Group not found.'}, status=404)
+        if not group.members.filter(user_id=u_id).exists():
+            return JsonResponse({'status': 'error', 'message': 'You are not a member of this group.'}, status=403)
+
+        GroupMessage.objects.create(
+            group=group,
+            sender=sender,
+            body=f'moon-voice:{voice.id}',
+        )
+        if note:
+            GroupMessage.objects.create(
+                group=group,
+                sender=sender,
+                body=note,
+            )
+        return JsonResponse({
+            'status': 'success',
+            'group_id': str(group.id),
+            'group_name': group.name,
+            'chat_url': f'/group_chat/{group.id}/',
+            'message': f'Shared in {group.name}',
+        })
+
+    receiver = UserProfile.objects.filter(user_id=receiver_id).first()
+    if not receiver:
+        return JsonResponse({'status': 'error', 'message': 'Recipient not found.'}, status=404)
+    if not _can_message_user(sender, receiver, cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': 'Messaging is unavailable for this user.'}, status=403)
+    if not _can_access_owner_setting(receiver, voice.user, 'who_can_read', cache=access_cache):
+        return JsonResponse({'status': 'error', 'message': f'@{receiver.user_id} cannot view this private voice note.'}, status=403)
+
+    Message.objects.create(
+        sender=sender,
+        receiver=receiver,
+        body=f'moon-voice:{voice.id}',
+    )
+    if note:
+        Message.objects.create(
+            sender=sender,
+            receiver=receiver,
+            body=note,
+        )
+    if voice.user.user_id != sender.user_id:
+        try:
+            _create_notification(
+                user_id=voice.user.user_id,
+                display_id=sender.user_id,
+                related_id=str(voice.id),
+                notification_type='POST_SHARE',
+                message=f'shared your voice recording with @{receiver.user_id}.',
+            )
+        except Exception:
+            pass
+    return JsonResponse({
+        'status': 'success',
+        'receiver_id': receiver.user_id,
+        'chat_url': f'/personal_chat/{receiver.user_id}/',
+        'message': f'Shared with @{receiver.user_id}',
+    })
 def _avatar_url_for_profile(profile):
     if getattr(profile, 'profile_picture', None):
         try:
@@ -6580,6 +6914,8 @@ def live_notifications_feed_api(request):
             raw_body = (getattr(m, 'body', None) or '').strip()
             if raw_body.startswith('moon-post:') or raw_body.startswith('/show_user_posts/'):
                 body = 'Shared a post with you'
+            elif raw_body.startswith('moon-voice:'):
+                body = 'Shared a voice recording with you'
             elif raw_body.startswith('moon-story:'):
                 story_parts = raw_body.split('\n', 1)
                 body = (story_parts[1].strip() if len(story_parts) > 1 and story_parts[1].strip() else 'Replied to your story')[:140]
@@ -6628,6 +6964,8 @@ def live_notifications_feed_api(request):
             gm_body = (getattr(gm, 'body', None) or '').strip()
             if gm_body.startswith('moon-post:') or '/show_user_posts/' in gm_body:
                 gm_body = 'Shared a post in group'
+            elif gm_body.startswith('moon-voice:'):
+                gm_body = 'Shared a voice recording in group'
             elif gm_body.startswith('moon-profile:'):
                 shared_uid = gm_body.split(':', 1)[1].strip()
                 gm_body = f'Shared @{shared_uid} profile in group' if shared_uid else 'Shared a profile in group'

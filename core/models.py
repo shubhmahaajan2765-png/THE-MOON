@@ -222,6 +222,27 @@ class VoiceNote(MongoModel):
     audio_file = models.FileField(upload_to='voice_notes/')
     created_at = models.DateTimeField(auto_now_add=True)
 
+
+class VoiceNoteLike(MongoModel):
+    voice = models.ForeignKey(VoiceNote, on_delete=models.CASCADE, related_name='voice_likes')
+    user = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='liked_voice_notes')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('voice', 'user')
+
+
+class VoiceNoteComment(MongoModel):
+    voice = models.ForeignKey(VoiceNote, on_delete=models.CASCADE, related_name='voice_comments')
+    user = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='voice_note_comments')
+    audio_file = models.FileField(upload_to='voice_comments/', null=True, blank=True)
+    text = models.CharField(max_length=500, blank=True, default='')
+    duration_seconds = models.FloatField(default=0.0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
 class MoonGroup(MongoModel):
     name = models.CharField(max_length=100)
     members = models.ManyToManyField(UserProfile, related_name='moon_groups')

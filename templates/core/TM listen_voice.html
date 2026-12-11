@@ -7,42 +7,522 @@
     <title>Moon Voice Notes</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        :root { --blue: #5FBDFF; --purple: #2F0D66; }
-        * { box-sizing: border-box; }
-        body { margin: 0; min-height: 100vh; background: #050509; color: #fff; font-family: Arial, sans-serif; }
-        .background { position: fixed; inset: 0; z-index: -1; background: radial-gradient(circle at 20% 20%, #2F0D66 0, transparent 38%), #050509; }
-        header { position: sticky; top: 0; display: flex; align-items: center; gap: 16px; padding: 16px; background: rgba(5,5,9,.92); border-bottom: 1px solid #222; }
-        header button { width: 42px; height: 42px; border: 1px solid #333; border-radius: 50%; background: #17171d; color: #fff; font-size: 17px; }
-        header h1 { margin: 0; font-size: 18px; letter-spacing: 1px; color: var(--blue); }
-        main { width: min(100% - 28px, 620px); margin: 22px auto 50px; }
-        .intro { color: #aaa; font-size: 14px; margin: 0 0 18px; }
-        .voice-card { padding: 16px; margin-bottom: 14px; border: 1px solid #292936; border-radius: 18px; background: rgba(18,18,27,.92); }
-        .voice-owner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-        .voice-owner b { color: var(--blue); }
-        .voice-owner time { color: #777; font-size: 12px; }
-        audio { display: block; width: 100%; height: 42px; }
-        .empty { text-align: center; padding: 42px 18px; border: 1px dashed #343443; border-radius: 18px; color: #aaa; }
+        :root {
+            --blue: #5FBDFF;
+            --purple: #2F0D66;
+            --pink: #ff2e93;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: #050509;
+            color: #fff;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            overflow-x: hidden;
+        }
+        .background {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background:
+                radial-gradient(circle at 18% 15%, rgba(47, 13, 102, 0.72) 0, transparent 42%),
+                radial-gradient(circle at 85% 75%, rgba(95, 189, 255, 0.16) 0, transparent 44%),
+                #050509;
+        }
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: max(14px, env(safe-area-inset-top)) 16px 14px;
+            background: rgba(7, 9, 18, 0.92);
+            backdrop-filter: blur(14px);
+            border-bottom: 1px solid rgba(95, 189, 255, 0.2);
+        }
+        .header-left { display: flex; align-items: center; gap: 14px; }
+        header button.back-btn {
+            width: 42px; height: 42px;
+            border: 1px solid rgba(95, 189, 255, 0.35);
+            border-radius: 50%;
+            background: #121628;
+            color: #fff; font-size: 17px; cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        header button.back-btn:active { transform: scale(0.9); }
+        header h1 {
+            margin: 0;
+            font-size: 18px;
+            letter-spacing: 1.2px;
+            background: linear-gradient(90deg, #fff, var(--blue), #ff69b4);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .voice-badge-chip {
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            background: rgba(95, 189, 255, 0.15);
+            border: 1px solid rgba(95, 189, 255, 0.32);
+            color: #bae6fd;
+        }
+        main { width: min(100% - 26px, 640px); margin: 20px auto 64px; }
+        .intro { color: #94a3b8; font-size: 13.5px; margin: 0 0 18px; }
+
+        .voice-card {
+            padding: 16px;
+            margin-bottom: 16px;
+            border: 1px solid rgba(95, 189, 255, 0.18);
+            border-radius: 20px;
+            background: linear-gradient(160deg, rgba(18, 22, 38, 0.94), rgba(10, 11, 20, 0.96));
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+        }
+        .voice-owner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .voice-owner-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: #fff;
+            min-width: 0;
+        }
+        .voice-owner-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 1.5px solid var(--blue);
+            flex-shrink: 0;
+        }
+        .voice-owner b { color: var(--blue); font-size: 14.5px; }
+        .voice-owner time { color: #64748b; font-size: 11.5px; flex-shrink: 0; }
+        audio { display: block; width: 100%; height: 42px; border-radius: 12px; }
+
+        .voice-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+        }
+        .voice-act-btn {
+            position: relative;
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 9px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.04);
+            color: #e2e8f0;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), border-color 0.2s ease, background 0.2s ease;
+        }
+        .voice-act-btn:active { transform: scale(0.91); }
+        .voice-act-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+        .voice-act-btn.like-btn.liked {
+            border-color: rgba(255, 46, 147, 0.65);
+            background: rgba(255, 46, 147, 0.15);
+            color: #ff69b4;
+            box-shadow: 0 4px 16px rgba(255, 46, 147, 0.22);
+        }
+        .voice-act-btn.comment-btn:hover { border-color: rgba(95, 189, 255, 0.55); }
+        .voice-act-btn.share-btn:hover { border-color: rgba(168, 85, 247, 0.6); }
+
+        .voice-heart-pop {
+            animation: voiceHeartElastic 0.58s cubic-bezier(0.18, 1.55, 0.35, 1) forwards;
+            color: #ff2e93;
+        }
+        @keyframes voiceHeartElastic {
+            0% { transform: scale(1) rotate(0deg); }
+            28% { transform: scale(1.6) rotate(-14deg); }
+            56% { transform: scale(0.84) rotate(8deg); }
+            82% { transform: scale(1.18) rotate(-3deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+        .voice-comment-pop {
+            animation: voiceIconBounce 0.48s cubic-bezier(0.2, 1.45, 0.35, 1) forwards;
+            color: #5FBDFF;
+        }
+        @keyframes voiceIconBounce {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.38) translateY(-2px); }
+            100% { transform: scale(1); }
+        }
+        .voice-count-bump {
+            display: inline-block;
+            animation: voiceCountPop 0.34s cubic-bezier(0.2, 1.4, 0.35, 1);
+        }
+        @keyframes voiceCountPop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.35); color: #5FBDFF; }
+            100% { transform: scale(1); }
+        }
+        .voice-pulse-ring {
+            position: absolute;
+            inset: -2px;
+            border-radius: 999px;
+            border: 2px solid #ff2e93;
+            pointer-events: none;
+            animation: voiceRingPulse 0.56s ease-out forwards;
+        }
+        .voice-pulse-ring.cyan { border-color: #5FBDFF; }
+        @keyframes voiceRingPulse {
+            0% { opacity: 0.9; transform: scale(0.9); }
+            100% { opacity: 0; transform: scale(1.18); }
+        }
+
+        /* Floating Reaction Particles */
+        #voiceReactionStage {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 2600;
+        }
+        .voice-float-particle {
+            position: fixed;
+            left: var(--vx, 50vw);
+            top: var(--vy, 50vh);
+            font-size: var(--vsize, 20px);
+            opacity: 0;
+            pointer-events: none;
+            will-change: transform, opacity;
+            animation: voiceParticleFloat var(--vdur, 1.25s) cubic-bezier(0.18, 0.85, 0.32, 1) var(--vdelay, 0ms) forwards;
+        }
+        @keyframes voiceParticleFloat {
+            0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.35) rotate(0deg); }
+            20% { opacity: 1; transform: translate3d(calc(-50% + var(--vx1, 8px)), calc(-50% + var(--vy1, -30px)), 0) scale(1.18) rotate(var(--vrot1, -12deg)); }
+            100% { opacity: 0; transform: translate3d(calc(-50% + var(--vx2, -10px)), calc(-50% + var(--vy2, -185px)), 0) scale(0.55) rotate(var(--vrot2, 18deg)); }
+        }
+
+        /* Glass Bottom Sheets */
+        .sheet-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 16, 0.74);
+            backdrop-filter: blur(8px);
+            display: none;
+            z-index: 1999;
+        }
+        .voice-sheet {
+            position: fixed;
+            bottom: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(100%, 660px);
+            height: 74vh;
+            background: linear-gradient(180deg, rgba(15, 19, 36, 0.98), rgba(7, 9, 17, 0.99));
+            border-top: 1px solid rgba(95, 189, 255, 0.35);
+            border-radius: 26px 26px 0 0;
+            display: flex;
+            flex-direction: column;
+            z-index: 2000;
+            box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.78);
+            transition: bottom 0.32s cubic-bezier(0.22, 1.22, 0.36, 1);
+        }
+        .voice-sheet.active { bottom: 0 !important; }
+        .sheet-handle {
+            width: 44px; height: 4px;
+            border-radius: 999px;
+            background: rgba(95, 189, 255, 0.45);
+            margin: 10px auto 0;
+        }
+        .sheet-header {
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            font-weight: 800;
+            font-size: 15px;
+        }
+        .sheet-close {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #cbd5e1;
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 15px;
+        }
+        .sheet-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px 18px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* Staggered Voice Comments */
+        .voice-comment-item {
+            padding: 12px 14px;
+            margin-bottom: 11px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.04);
+            opacity: 0;
+            transform: translate3d(0, 14px, 0) scale(0.96);
+            animation: voiceCommentSlideIn 0.38s cubic-bezier(0.2, 1.25, 0.35, 1) var(--vcdelay, 0ms) forwards;
+        }
+        .voice-comment-item.just-posted {
+            border-color: rgba(95, 189, 255, 0.58);
+            background: linear-gradient(135deg, rgba(95, 189, 255, 0.14), rgba(47, 13, 102, 0.25));
+            box-shadow: 0 6px 20px rgba(95, 189, 255, 0.16);
+        }
+        @keyframes voiceCommentSlideIn {
+            0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.96); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        .vc-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            margin-bottom: 7px;
+        }
+        .vc-user {
+            display: inline-flex; align-items: center; gap: 8px;
+            font-weight: 700; color: #7dd3fc; font-size: 13px;
+        }
+        .vc-user img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid var(--blue); }
+        .vc-meta { font-size: 11px; color: #64748b; }
+        .vc-text { font-size: 13.5px; color: #f1f5f9; margin-top: 6px; line-height: 1.4; }
+
+        /* Recorded Voice Comment Controls */
+        .voice-recorder-panel {
+            padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+            border-top: 1px solid rgba(95, 189, 255, 0.22);
+            background: rgba(8, 10, 18, 0.98);
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+        .voice-rec-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .voice-rec-btn {
+            position: relative;
+            width: 44px; height: 44px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(95, 189, 255, 0.45);
+            background: linear-gradient(135deg, rgba(95, 189, 255, 0.22), rgba(47, 13, 102, 0.6));
+            color: #fff;
+            font-size: 17px;
+            cursor: pointer;
+            flex-shrink: 0;
+            display: inline-flex; align-items: center; justify-content: center;
+            transition: transform 0.14s ease, background 0.2s ease;
+        }
+        .voice-rec-btn.recording {
+            border-color: #ff2e93;
+            background: linear-gradient(135deg, #ff2e93, #be123c);
+            box-shadow: 0 0 20px rgba(255, 46, 147, 0.65);
+            animation: voiceMicBeat 1s ease-in-out infinite;
+        }
+        @keyframes voiceMicBeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.09); }
+        }
+        .voice-rec-waves {
+            display: none;
+            align-items: center;
+            gap: 3px;
+            height: 20px;
+        }
+        .voice-rec-waves.active { display: inline-flex; }
+        .voice-rec-waves span {
+            width: 3px; height: 100%; border-radius: 2px;
+            background: #ff69b4;
+            animation: voiceWaveBar 0.75s ease-in-out infinite;
+        }
+        .voice-rec-waves span:nth-child(2) { background: #5FBDFF; animation-delay: 0.15s; }
+        .voice-rec-waves span:nth-child(3) { background: #a855f7; animation-delay: 0.3s; }
+        .voice-rec-waves span:nth-child(4) { background: #34d399; animation-delay: 0.45s; }
+        @keyframes voiceWaveBar {
+            0%, 100% { transform: scaleY(0.3); }
+            50% { transform: scaleY(1); }
+        }
+        .voice-rec-timer { font-size: 12px; font-weight: 700; color: #fda4af; min-width: 40px; display: none; }
+        .voice-rec-timer.active { display: inline-block; }
+        .voice-comment-input {
+            flex: 1;
+            background: #131726;
+            border: 1px solid rgba(95, 189, 255, 0.28);
+            color: #fff;
+            padding: 11px 14px;
+            border-radius: 999px;
+            outline: none;
+            font-size: 13px;
+        }
+        .voice-comment-send {
+            background: linear-gradient(135deg, #5FBDFF, #5b21b6);
+            border: none; color: #fff; font-weight: 800; font-size: 12.5px;
+            padding: 11px 16px; border-radius: 999px; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+        }
+        .voice-preview-bar {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: 14px;
+            background: rgba(95, 189, 255, 0.1);
+            border: 1px solid rgba(95, 189, 255, 0.3);
+        }
+        .voice-preview-bar.active { display: flex; }
+        .voice-preview-bar audio { height: 34px; flex: 1; }
+        .voice-discard-btn {
+            background: rgba(239, 68, 68, 0.18);
+            border: 1px solid rgba(239, 68, 68, 0.45);
+            color: #fca5a5;
+            border-radius: 50%;
+            width: 32px; height: 32px;
+            cursor: pointer; flex-shrink: 0;
+        }
+        #voiceCommentStatus { font-size: 12px; min-height: 15px; color: #7dd3fc; }
+        #voiceCommentStatus.error { color: #fda4af; }
+
+        /* Share Tabs & Targets */
+        .voice-share-controls {
+            padding: 12px 18px 8px;
+            display: flex; flex-direction: column; gap: 9px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .voice-share-search, .voice-share-note {
+            width: 100%; padding: 10px 14px; border-radius: 14px;
+            border: 1px solid rgba(95, 189, 255, 0.28);
+            background: #090c17; color: #fff; font-size: 13px; outline: none;
+        }
+        .voice-share-note { border-color: rgba(255, 255, 255, 0.14); font-size: 12.5px; }
+        .moon-share-tabs { display: flex; gap: 8px; }
+        .moon-share-tab {
+            flex: 1; padding: 9px 10px; border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.05); color: #94a3b8;
+            font-size: 12px; font-weight: 700; cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .moon-share-tab.active {
+            background: linear-gradient(135deg, rgba(95, 189, 255, 0.24), rgba(47, 13, 102, 0.55));
+            border-color: var(--blue); color: #fff;
+            box-shadow: 0 4px 14px rgba(95, 189, 255, 0.22);
+        }
+        #voiceShareStatus { min-height: 18px; font-size: 12px; color: #7dd3fc; }
+        #voiceShareStatus.error { color: #fda4af; }
+        .voice-share-row {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 11px; padding: 9px 12px; border-radius: 15px;
+            background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+        .voice-send-btn {
+            background: linear-gradient(135deg, #5FBDFF, #2F0D66);
+            color: #fff; border: none; padding: 7px 15px; border-radius: 999px;
+            font-weight: 700; font-size: 12px; cursor: pointer; flex-shrink: 0;
+        }
+        .voice-send-btn.sent {
+            background: rgba(46, 204, 113, 0.18);
+            color: #86efac; border: 1px solid rgba(46, 204, 113, 0.55); cursor: default;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 42px 18px;
+            border: 1px dashed #343443;
+            border-radius: 18px;
+            color: #aaa;
+        }
         .empty i { display: block; color: var(--blue); font-size: 32px; margin-bottom: 12px; }
+
+        #voiceToast {
+            position: fixed;
+            bottom: 24px; left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            background: rgba(12, 16, 30, 0.95);
+            color: #fff;
+            border: 1px solid rgba(95, 189, 255, 0.45);
+            border-radius: 999px;
+            padding: 9px 18px;
+            font-size: 12.5px;
+            font-weight: 700;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 2700;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+            white-space: nowrap;
+        }
+        #voiceToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #voiceToast.error { border-color: rgba(255, 76, 76, 0.65); color: #fecaca; }
     </style>
 </head>
 <body>
     <div class="background"></div>
     <header>
-        <button type="button" aria-label="Back" onclick="history.back()"><i class="fa-solid fa-arrow-left"></i></button>
-        <h1>VOICE NOTES</h1>
+        <div class="header-left">
+            <button type="button" class="back-btn" aria-label="Back" onclick="history.back()"><i class="fa-solid fa-arrow-left"></i></button>
+            <h1>VOICE NOTES</h1>
+        </div>
+        <span class="voice-badge-chip"><i class="fa-solid fa-wave-square"></i> {{ voices|length }}</span>
     </header>
+
     <main>
-        <p class="intro">Voice recordings shared by Moon users</p>
+        <p class="intro">Voice recordings shared by Moon users · Like, record voice replies, and share to Groups or Chats</p>
         {% for voice in voices %}
-        <article class="voice-card">
+        <article class="voice-card" id="voice-{{ voice.id }}">
             <div class="voice-owner">
-                <b>@{{ voice.user.user_id }}</b>
+                <a class="voice-owner-link" href="/tm_profile/{{ voice.user.user_id }}/">
+                    <img src="{% if voice.user.profile_picture %}{{ voice.user.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" alt="@{{ voice.user.user_id }}" class="voice-owner-avatar" onerror="this.src='{% static 'TMimage1/dd.png' %}'">
+                    <b>@{{ voice.user.user_id }}</b>
+                </a>
                 <time>{{ voice.created_at|date:"M j, Y · g:i A" }}</time>
             </div>
             <audio controls preload="none">
                 <source src="{{ voice.audio_file.url }}">
                 Your browser does not support audio playback.
             </audio>
+            <div class="voice-actions">
+                <button type="button"
+                        class="voice-act-btn like-btn {% if voice.is_liked %}liked{% endif %}"
+                        id="voice-like-btn-{{ voice.id }}"
+                        {% if not voice.can_like %}disabled{% endif %}
+                        onclick="toggleVoiceLike(event, '{{ voice.id|escapejs }}', this)">
+                    <i class="fa-solid fa-heart" id="voice-heart-{{ voice.id }}"></i>
+                    <span id="voice-like-count-{{ voice.id }}">{{ voice.like_count|default:0 }}</span>
+                </button>
+
+                <button type="button"
+                        class="voice-act-btn comment-btn"
+                        id="voice-comm-btn-{{ voice.id }}"
+                        {% if not voice.can_comment %}disabled{% endif %}
+                        onclick="openVoiceComments('{{ voice.id|escapejs }}', '{{ voice.user.user_id|escapejs }}', this)">
+                    <i class="fa-solid fa-microphone-lines"></i>
+                    <span>Voice Reply (<span id="voice-comm-count-{{ voice.id }}">{{ voice.comment_count|default:0 }}</span>)</span>
+                </button>
+
+                <button type="button"
+                        class="voice-act-btn share-btn"
+                        id="voice-share-btn-{{ voice.id }}"
+                        {% if not voice.can_share %}disabled{% endif %}
+                        onclick="openVoiceShare('{{ voice.id|escapejs }}', '{{ voice.user.user_id|escapejs }}', this)">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>Share</span>
+                </button>
+            </div>
         </article>
         {% empty %}
         <div class="empty">
@@ -51,7 +531,879 @@
         </div>
         {% endfor %}
     </main>
+
+    <div id="voiceReactionStage" aria-hidden="true"></div>
+    <div id="voiceToast" role="status" aria-live="polite"></div>
+
+    <div class="sheet-overlay" id="voiceSheetOverlay" onclick="closeAllVoiceSheets()"></div>
+
+    <!-- Voice Comments Drawer + Inline Voice Comment Recorder -->
+    <section id="voiceCommentSheet" class="voice-sheet" onclick="event.stopPropagation()">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+            <span id="voiceCommentTitle"><i class="fa-solid fa-microphone-lines" style="color:#5FBDFF;"></i> Voice Comments</span>
+            <button type="button" class="sheet-close" onclick="closeVoiceCommentSheet()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="sheet-scroll" id="voiceCommentList"></div>
+        <div class="voice-recorder-panel">
+            <div id="voiceCommentStatus" aria-live="polite">Tap mic to record a voice comment, or type below.</div>
+            <div class="voice-preview-bar" id="voicePreviewBar">
+                <audio id="voiceRecPreviewAudio" controls></audio>
+                <button type="button" class="voice-discard-btn" title="Discard recorded clip" onclick="discardVoiceCommentClip()"><i class="fa-solid fa-trash"></i></button>
+            </div>
+            <div class="voice-rec-row">
+                <button type="button" id="voiceRecordToggleBtn" class="voice-rec-btn" title="Record voice comment" onclick="toggleVoiceCommentRecorder()">
+                    <i class="fa-solid fa-microphone"></i>
+                </button>
+                <div class="voice-rec-waves" id="voiceRecWaves" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span>
+                </div>
+                <span class="voice-rec-timer" id="voiceRecTimer">0:00</span>
+                <input type="text" id="voiceCommentTextInput" class="voice-comment-input" maxlength="500" placeholder="Add caption or text comment..." onkeydown="if(event.key==='Enter'){event.preventDefault();submitVoiceComment();}">
+                <button type="button" id="voiceCommentPostBtn" class="voice-comment-send" onclick="submitVoiceComment()">
+                    <span>Send</span>
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Share Voice Recording to Groups (GP) or Specific Chat -->
+    <section id="voiceShareSheet" class="voice-sheet" style="height: 70vh;" onclick="event.stopPropagation()">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+            <span id="voiceShareTitle"><i class="fa-solid fa-share-nodes" style="color:#5FBDFF;"></i> Share Voice Note</span>
+            <button type="button" class="sheet-close" onclick="closeVoiceShareSheet()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="voice-share-controls">
+            <input type="search" id="voiceShareSearch" class="voice-share-search" placeholder="Search Group (GP) or Moon Mate..." oninput="filterVoiceShareTargets()">
+            <input type="text" id="voiceShareNoteInput" class="voice-share-note" maxlength="500" placeholder="Add a message with this voice recording (optional)...">
+            <div class="moon-share-tabs">
+                <button type="button" class="moon-share-tab active" data-share-tab="groups" onclick="switchVoiceShareTab('groups')"><i class="fa-solid fa-users"></i> Groups (GP)</button>
+                <button type="button" class="moon-share-tab" data-share-tab="mates" onclick="switchVoiceShareTab('mates')"><i class="fa-solid fa-comment-dots"></i> Specific Chat</button>
+            </div>
+            <div id="voiceShareStatus" aria-live="polite"></div>
+        </div>
+        <div class="sheet-scroll">
+            <div id="voiceShareGroupsPane">
+                {% for gp in my_groups %}
+                <div class="voice-share-row voice-group-row" data-search="{{ gp.name|lower }}">
+                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                        <img src="{% if gp.dp %}{{ gp.dp.url }}{% else %}{% static 'TMimage1/gpdef.png' %}{% endif %}" loading="lazy" onerror="this.src='{% static 'TMimage1/gpdef.png' %}'" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:1px solid #5FBDFF;">
+                        <div style="min-width:0;">
+                            <div style="font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ gp.name }}</div>
+                            <div style="font-size:11px; color:#7dd3fc;">Group Chat</div>
+                        </div>
+                    </div>
+                    <button type="button" class="voice-send-btn" data-group-id="{{ gp.id }}" onclick="sendVoiceToGroup('{{ gp.id|escapejs }}', '{{ gp.name|escapejs }}', this)">Send</button>
+                </div>
+                {% empty %}
+                <p id="voiceShareGroupsEmpty" style="text-align:center; color:#64748b; padding:18px 0;">No groups yet. Create one in Talk Room to share here.</p>
+                {% endfor %}
+            </div>
+            <div id="voiceShareMatesPane" style="display:none;">
+                {% for friend in my_friends %}
+                <div class="voice-share-row voice-mate-row" data-search="{{ friend.user_id|lower }} {{ friend.first_name|default:''|lower }} {{ friend.last_name|default:''|lower }}">
+                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                        <img src="{% if friend.profile_picture %}{{ friend.profile_picture.url }}{% else %}{% static 'TMimage1/dd.png' %}{% endif %}" loading="lazy" onerror="this.src='{% static 'TMimage1/dd.png' %}'" style="width:38px; height:38px; border-radius:50%; object-fit:cover;">
+                        <div style="min-width:0;">
+                            <div style="font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@{{ friend.user_id }}</div>
+                            <div style="font-size:11px; color:#64748b;">{{ friend.mate_relation|default:"Moon Mate" }}</div>
+                        </div>
+                    </div>
+                    <button type="button" class="voice-send-btn" data-friend-id="{{ friend.user_id }}" onclick="sendVoiceToChat('{{ friend.user_id|escapejs }}', this)">Send</button>
+                </div>
+                {% empty %}
+                <p id="voiceShareMatesEmpty" style="text-align:center; color:#64748b; padding:18px 0;">No Moon Mates available right now.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
     <script>
+        const currentViewerUserId = '{{ user.user_id|default:""|escapejs }}';
+        let activeVoiceForComment = null;
+        let activeVoiceForShare = null;
+        let activeVoiceShareTab = 'groups';
+        const voiceLikePending = {};
+        const voiceSentGroupsByVoice = {};
+        const voiceSentMatesByVoice = {};
+        let voiceToastTimer = null;
+        let voiceMatesFetchTimer = null;
+
+        // Voice Comment Recorder state
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let recordedBlob = null;
+        let recordedMimeType = 'audio/webm';
+        let recordTimerInterval = null;
+        let recordSeconds = 0;
+        let recordingActive = false;
+
+        function getVoiceCsrf() {
+            const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+            return (m ? decodeURIComponent(m[1]) : '') || '{{ csrf_token }}';
+        }
+
+        function showVoiceToast(message, isError) {
+            const toast = document.getElementById('voiceToast');
+            if (!toast) return;
+            toast.textContent = message || '';
+            toast.classList.toggle('error', !!isError);
+            toast.classList.add('show');
+            window.clearTimeout(voiceToastTimer);
+            voiceToastTimer = window.setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2400);
+        }
+
+        function bumpVoiceCounter(el) {
+            if (!el) return;
+            el.classList.remove('voice-count-bump');
+            void el.offsetWidth;
+            el.classList.add('voice-count-bump');
+            window.setTimeout(() => el.classList.remove('voice-count-bump'), 360);
+        }
+
+        function addButtonPulseRing(btnEl, isCyan) {
+            if (!btnEl) return;
+            const ring = document.createElement('span');
+            ring.className = 'voice-pulse-ring' + (isCyan ? ' cyan' : '');
+            btnEl.appendChild(ring);
+            window.setTimeout(() => ring.remove(), 580);
+        }
+
+        function triggerVoiceReactionBurst(originX, originY, kind) {
+            const stage = document.getElementById('voiceReactionStage');
+            if (!stage) return;
+            const x = Number.isFinite(originX) ? originX : window.innerWidth / 2;
+            const y = Number.isFinite(originY) ? originY : window.innerHeight / 2;
+            const symbols = kind === 'comment'
+                ? ['🎙️', '💬', '✨', '🩵', '🌙']
+                : ['❤️', '🩷', '💖', '✨', '🩵', '🌙'];
+            const count = kind === 'comment' ? 10 : 15;
+            const frag = document.createDocumentFragment();
+            const nodes = [];
+            for (let i = 0; i < count; i++) {
+                const p = document.createElement('span');
+                p.className = 'voice-float-particle';
+                p.textContent = symbols[i % symbols.length];
+                const driftX = (Math.random() - 0.5) * 130;
+                const riseY = -(115 + Math.random() * 120);
+                p.style.setProperty('--vx', `${x.toFixed(0)}px`);
+                p.style.setProperty('--vy', `${y.toFixed(0)}px`);
+                p.style.setProperty('--vx1', `${(driftX * 0.35).toFixed(1)}px`);
+                p.style.setProperty('--vy1', `${(riseY * 0.25).toFixed(1)}px`);
+                p.style.setProperty('--vx2', `${driftX.toFixed(1)}px`);
+                p.style.setProperty('--vy2', `${riseY.toFixed(1)}px`);
+                p.style.setProperty('--vrot1', `${Math.round(Math.random() * 28 - 14)}deg`);
+                p.style.setProperty('--vrot2', `${Math.round(Math.random() * 64 - 32)}deg`);
+                p.style.setProperty('--vsize', `${(16 + Math.random() * 11).toFixed(0)}px`);
+                p.style.setProperty('--vdur', `${(0.95 + Math.random() * 0.48).toFixed(2)}s`);
+                p.style.setProperty('--vdelay', `${Math.round(i * 22)}ms`);
+                frag.appendChild(p);
+                nodes.push(p);
+            }
+            stage.appendChild(frag);
+            window.setTimeout(() => nodes.forEach(n => n.remove()), 1600);
+        }
+
+        function closeAllVoiceSheets() {
+            closeVoiceCommentSheet();
+            closeVoiceShareSheet();
+        }
+
+        // --- ❤️ LIKE VOICE NOTE ---
+        function toggleVoiceLike(event, voiceId, btnEl) {
+            if (!voiceId || voiceLikePending[voiceId]) return;
+            const button = btnEl || document.getElementById('voice-like-btn-' + voiceId);
+            const heart = document.getElementById('voice-heart-' + voiceId);
+            const countEl = document.getElementById('voice-like-count-' + voiceId);
+            const wasLiked = button ? button.classList.contains('liked') : false;
+            const nextLiked = !wasLiked;
+            const origCountText = countEl ? countEl.textContent : '0';
+            const origCountNum = Number.parseInt(origCountText, 10) || 0;
+
+            if (button) button.classList.toggle('liked', nextLiked);
+            if (countEl) {
+                countEl.textContent = String(Math.max(0, origCountNum + (nextLiked ? 1 : -1)));
+                bumpVoiceCounter(countEl);
+            }
+            if (nextLiked) {
+                if (heart) {
+                    heart.classList.remove('voice-heart-pop');
+                    void heart.offsetWidth;
+                    heart.classList.add('voice-heart-pop');
+                    window.setTimeout(() => heart.classList.remove('voice-heart-pop'), 620);
+                }
+                addButtonPulseRing(button, false);
+                const rect = button ? button.getBoundingClientRect() : null;
+                const cx = event && event.clientX ? event.clientX : (rect ? rect.left + rect.width / 2 : window.innerWidth / 2);
+                const cy = event && event.clientY ? event.clientY : (rect ? rect.top + rect.height / 2 : window.innerHeight / 2);
+                triggerVoiceReactionBurst(cx, cy, 'like');
+            }
+
+            voiceLikePending[voiceId] = true;
+            fetch('/toggle_voice_like/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getVoiceCsrf() },
+                body: JSON.stringify({ voice_id: voiceId }),
+            })
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not update like.');
+                }
+                return data;
+            })
+            .then(data => {
+                if (button) button.classList.toggle('liked', !!data.liked);
+                if (countEl && typeof data.likes_count === 'number') {
+                    countEl.textContent = String(data.likes_count);
+                }
+            })
+            .catch(err => {
+                if (button) button.classList.toggle('liked', wasLiked);
+                if (countEl) countEl.textContent = origCountText;
+                showVoiceToast(err.message || 'Could not update like.', true);
+            })
+            .finally(() => {
+                delete voiceLikePending[voiceId];
+            });
+        }
+
+        // --- 🎙️ RECORD & POST VOICE COMMENTS ---
+        function formatRecTime(sec) {
+            const mins = Math.floor(sec / 60);
+            const rem = sec % 60;
+            return `${mins}:${rem < 10 ? '0' : ''}${rem}`;
+        }
+
+        function setVoiceCommentStatus(msg, isError) {
+            const el = document.getElementById('voiceCommentStatus');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.toggle('error', !!isError);
+        }
+
+        function discardVoiceCommentClip() {
+            recordedBlob = null;
+            recordedChunks = [];
+            recordSeconds = 0;
+            const previewBar = document.getElementById('voicePreviewBar');
+            const previewAudio = document.getElementById('voiceRecPreviewAudio');
+            if (previewBar) previewBar.classList.remove('active');
+            if (previewAudio) previewAudio.removeAttribute('src');
+            setVoiceCommentStatus('Tap mic to record a voice comment, or type below.', false);
+        }
+
+        function stopActiveMediaRecorder(keepClip) {
+            window.clearInterval(recordTimerInterval);
+            recordingActive = false;
+            const recBtn = document.getElementById('voiceRecordToggleBtn');
+            const waves = document.getElementById('voiceRecWaves');
+            const timerEl = document.getElementById('voiceRecTimer');
+            if (recBtn) {
+                recBtn.classList.remove('recording');
+                recBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+            }
+            if (waves) waves.classList.remove('active');
+            if (timerEl) timerEl.classList.remove('active');
+
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                if (!keepClip) recordedChunks = [];
+                mediaRecorder.stop();
+            }
+        }
+
+        async function toggleVoiceCommentRecorder() {
+            if (recordingActive) {
+                stopActiveMediaRecorder(true);
+                return;
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+                setVoiceCommentStatus('Microphone recording is unavailable in this browser. Type a comment below.', true);
+                return;
+            }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+                recordedMimeType = preferredTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
+                mediaRecorder = recordedMimeType
+                    ? new MediaRecorder(stream, { mimeType: recordedMimeType })
+                    : new MediaRecorder(stream);
+
+                recordedChunks = [];
+                recordedBlob = null;
+                recordSeconds = 0;
+                recordingActive = true;
+
+                const recBtn = document.getElementById('voiceRecordToggleBtn');
+                const waves = document.getElementById('voiceRecWaves');
+                const timerEl = document.getElementById('voiceRecTimer');
+                if (recBtn) {
+                    recBtn.classList.add('recording');
+                    recBtn.innerHTML = '<i class="fa-solid fa-stop"></i>';
+                }
+                if (waves) waves.classList.add('active');
+                if (timerEl) {
+                    timerEl.textContent = '0:00';
+                    timerEl.classList.add('active');
+                }
+                setVoiceCommentStatus('Recording voice comment... Tap stop when ready.', false);
+
+                recordTimerInterval = window.setInterval(() => {
+                    recordSeconds += 1;
+                    if (timerEl) timerEl.textContent = formatRecTime(recordSeconds);
+                    if (recordSeconds >= 120 && recordingActive) {
+                        stopActiveMediaRecorder(true);
+                    }
+                }, 1000);
+
+                mediaRecorder.ondataavailable = e => {
+                    if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+                };
+                mediaRecorder.onstop = () => {
+                    stream.getTracks().forEach(t => t.stop());
+                    if (!recordedChunks.length) return;
+                    const typeUsed = recordedMimeType || mediaRecorder.mimeType || 'audio/webm';
+                    recordedBlob = new Blob(recordedChunks, { type: typeUsed });
+                    const previewBar = document.getElementById('voicePreviewBar');
+                    const previewAudio = document.getElementById('voiceRecPreviewAudio');
+                    if (previewAudio) previewAudio.src = URL.createObjectURL(recordedBlob);
+                    if (previewBar) previewBar.classList.add('active');
+                    setVoiceCommentStatus(`Voice clip ready (${formatRecTime(recordSeconds || 1)}). Tap Send!`, false);
+                };
+                mediaRecorder.start();
+            } catch (err) {
+                setVoiceCommentStatus('Microphone permission denied or unavailable.', true);
+            }
+        }
+
+        function buildVoiceCommentNode(c, idx, justPosted) {
+            const item = document.createElement('div');
+            item.className = 'voice-comment-item' + (justPosted ? ' just-posted' : '');
+            item.style.setProperty('--vcdelay', `${Math.min(idx * 40, 320)}ms`);
+
+            const head = document.createElement('div');
+            head.className = 'vc-head';
+
+            const userWrap = document.createElement('span');
+            userWrap.className = 'vc-user';
+            const avatar = document.createElement('img');
+            avatar.src = c.avatar || '/static/TMimage1/dd.png';
+            avatar.onerror = function () { this.src = '/static/TMimage1/dd.png'; };
+            const uname = document.createElement('span');
+            uname.textContent = '@' + (c.user || 'moon_user');
+            userWrap.append(avatar, uname);
+
+            const meta = document.createElement('span');
+            meta.className = 'vc-meta';
+            meta.textContent = c.time_ago || 'Just now';
+
+            head.append(userWrap, meta);
+            item.appendChild(head);
+
+            if (c.audio_url) {
+                const audio = document.createElement('audio');
+                audio.controls = true;
+                audio.preload = 'metadata';
+                audio.src = c.audio_url;
+                item.appendChild(audio);
+            }
+            if (c.text) {
+                const p = document.createElement('div');
+                p.className = 'vc-text';
+                p.textContent = c.text;
+                item.appendChild(p);
+            }
+            return item;
+        }
+
+        function openVoiceComments(voiceId, ownerId, triggerEl) {
+            activeVoiceForComment = voiceId;
+            if (triggerEl) {
+                const icon = triggerEl.querySelector('i');
+                if (icon) {
+                    icon.classList.remove('voice-comment-pop');
+                    void icon.offsetWidth;
+                    icon.classList.add('voice-comment-pop');
+                    window.setTimeout(() => icon.classList.remove('voice-comment-pop'), 500);
+                }
+                addButtonPulseRing(triggerEl, true);
+            }
+            const titleEl = document.getElementById('voiceCommentTitle');
+            if (titleEl) {
+                titleEl.innerHTML = '';
+                const icon = document.createElement('i');
+                icon.className = 'fa-solid fa-microphone-lines';
+                icon.style.color = '#5FBDFF';
+                titleEl.append(icon, document.createTextNode(` @${ownerId || 'voice'} · Comments`));
+            }
+
+            discardVoiceCommentClip();
+            const textInput = document.getElementById('voiceCommentTextInput');
+            if (textInput) textInput.value = '';
+
+            const listEl = document.getElementById('voiceCommentList');
+            listEl.innerHTML = '<p style="text-align:center; color:#64748b; padding:24px 0;">Loading voice comments...</p>';
+            document.getElementById('voiceSheetOverlay').style.display = 'block';
+            document.getElementById('voiceCommentSheet').classList.add('active');
+
+            fetch(`/voice_comments/${encodeURIComponent(voiceId)}/`, { credentials: 'same-origin' })
+                .then(async res => {
+                    const data = await res.json();
+                    if (!res.ok || data.status !== 'success') {
+                        throw new Error(data.message || 'Could not load comments.');
+                    }
+                    listEl.replaceChildren();
+                    if (!data.comments || !data.comments.length) {
+                        const emptyP = document.createElement('p');
+                        emptyP.className = 'empty-voice-comments';
+                        emptyP.style.cssText = 'text-align:center; color:#64748b; padding:24px 0;';
+                        emptyP.textContent = 'No voice comments yet. Tap the mic to record the first reply!';
+                        listEl.appendChild(emptyP);
+                        return;
+                    }
+                    data.comments.forEach((item, idx) => {
+                        listEl.appendChild(buildVoiceCommentNode(item, idx, false));
+                    });
+                })
+                .catch(err => {
+                    listEl.replaceChildren();
+                    const errP = document.createElement('p');
+                    errP.style.cssText = 'text-align:center; color:#fda4af; padding:24px 0;';
+                    errP.textContent = err.message || 'Failed to load comments.';
+                    listEl.appendChild(errP);
+                });
+        }
+
+        function closeVoiceCommentSheet() {
+            if (recordingActive) stopActiveMediaRecorder(false);
+            document.getElementById('voiceCommentSheet').classList.remove('active');
+            document.getElementById('voiceSheetOverlay').style.display = 'none';
+        }
+
+        function submitVoiceComment() {
+            if (recordingActive) {
+                setVoiceCommentStatus('Stop recording before sending.', true);
+                return;
+            }
+            const sendBtn = document.getElementById('voiceCommentPostBtn');
+            const textInput = document.getElementById('voiceCommentTextInput');
+            const text = (textInput?.value || '').trim();
+            const voiceId = activeVoiceForComment;
+            if (!voiceId || (sendBtn && sendBtn.dataset.pending === '1')) return;
+            if (!recordedBlob && !text) {
+                setVoiceCommentStatus('Record a voice comment or enter text first.', true);
+                return;
+            }
+
+            if (sendBtn) {
+                sendBtn.dataset.pending = '1';
+                sendBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+            }
+            setVoiceCommentStatus(recordedBlob ? 'Uploading voice reply...' : 'Posting reply...', false);
+
+            const formData = new FormData();
+            if (recordedBlob) {
+                const ext = (recordedBlob.type || '').includes('mp4') ? 'm4a' : 'webm';
+                formData.append('audio', recordedBlob, `voice_reply_${Date.now()}.${ext}`);
+                formData.append('duration', String(recordSeconds || 0));
+            }
+            if (text) formData.append('text', text);
+
+            fetch(`/voice_comments/${encodeURIComponent(voiceId)}/`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'X-CSRFToken': getVoiceCsrf() },
+                body: formData,
+            })
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not post voice comment.');
+                }
+                return data;
+            })
+            .then(data => {
+                const listEl = document.getElementById('voiceCommentList');
+                listEl.querySelector('.empty-voice-comments')?.remove();
+                const newNode = buildVoiceCommentNode(data.comment, 0, true);
+                listEl.appendChild(newNode);
+                listEl.scrollTo({ top: listEl.scrollHeight, behavior: 'smooth' });
+
+                const countEl = document.getElementById('voice-comm-count-' + voiceId);
+                if (countEl) {
+                    countEl.textContent = String(typeof data.comment_count === 'number'
+                        ? data.comment_count
+                        : (Number.parseInt(countEl.textContent, 10) || 0) + 1);
+                    bumpVoiceCounter(countEl);
+                }
+
+                if (textInput) textInput.value = '';
+                discardVoiceCommentClip();
+                setVoiceCommentStatus('Voice comment posted ✓', false);
+                showVoiceToast('Voice comment posted ✓');
+                const rect = sendBtn ? sendBtn.getBoundingClientRect() : null;
+                triggerVoiceReactionBurst(
+                    rect ? rect.left + rect.width / 2 : window.innerWidth * 0.85,
+                    rect ? rect.top : window.innerHeight * 0.85,
+                    'comment'
+                );
+            })
+            .catch(err => {
+                setVoiceCommentStatus(err.message || 'Could not post comment.', true);
+                showVoiceToast(err.message || 'Could not post comment.', true);
+            })
+            .finally(() => {
+                if (sendBtn) {
+                    delete sendBtn.dataset.pending;
+                    sendBtn.innerHTML = '<span>Send</span><i class="fa-solid fa-paper-plane"></i>';
+                }
+            });
+        }
+
+        // --- ✈️ SHARE TO GROUPS (GP) OR SPECIFIC CHAT ---
+        function switchVoiceShareTab(tabName) {
+            activeVoiceShareTab = tabName === 'mates' ? 'mates' : 'groups';
+            document.querySelectorAll('#voiceShareSheet .moon-share-tab').forEach(tab => {
+                tab.classList.toggle('active', tab.getAttribute('data-share-tab') === activeVoiceShareTab);
+            });
+            const groupsPane = document.getElementById('voiceShareGroupsPane');
+            const matesPane = document.getElementById('voiceShareMatesPane');
+            if (groupsPane) groupsPane.style.display = activeVoiceShareTab === 'groups' ? 'block' : 'none';
+            if (matesPane) matesPane.style.display = activeVoiceShareTab === 'mates' ? 'block' : 'none';
+            filterVoiceShareTargets(true);
+        }
+
+        function syncVoiceShareButtons() {
+            const vid = activeVoiceForShare;
+            const sentGroups = voiceSentGroupsByVoice[vid] || new Set();
+            document.querySelectorAll('#voiceShareGroupsPane .voice-send-btn').forEach(btn => {
+                const gid = btn.getAttribute('data-group-id');
+                const sent = gid && sentGroups.has(gid);
+                btn.classList.toggle('sent', !!sent);
+                btn.disabled = !!sent;
+                btn.innerHTML = sent ? '<i class="fa-solid fa-check"></i> Sent' : 'Send';
+            });
+            const sentMates = voiceSentMatesByVoice[vid] || new Set();
+            document.querySelectorAll('#voiceShareMatesPane .voice-send-btn').forEach(btn => {
+                const uid = btn.getAttribute('data-friend-id');
+                const sent = uid && sentMates.has(uid);
+                btn.classList.toggle('sent', !!sent);
+                btn.disabled = !!sent;
+                btn.innerHTML = sent ? '<i class="fa-solid fa-check"></i> Sent' : 'Send';
+            });
+        }
+
+        function renderVoiceShareGroups(groups) {
+            const pane = document.getElementById('voiceShareGroupsPane');
+            if (!pane || !Array.isArray(groups)) return;
+            const emptyEl = document.getElementById('voiceShareGroupsEmpty');
+            if (emptyEl && groups.length) emptyEl.remove();
+
+            const existingIds = new Set(
+                Array.from(pane.querySelectorAll('.voice-send-btn')).map(b => b.getAttribute('data-group-id'))
+            );
+            const frag = document.createDocumentFragment();
+            groups.forEach(gp => {
+                if (!gp || !gp.id || existingIds.has(gp.id)) return;
+                existingIds.add(gp.id);
+
+                const row = document.createElement('div');
+                row.className = 'voice-share-row voice-group-row';
+                row.setAttribute('data-search', (gp.name || '').toLowerCase());
+
+                const left = document.createElement('div');
+                left.style.cssText = 'display:flex; align-items:center; gap:10px; min-width:0;';
+                const img = document.createElement('img');
+                img.src = gp.dp || '/static/TMimage1/gpdef.png';
+                img.loading = 'lazy';
+                img.onerror = function () { this.src = '/static/TMimage1/gpdef.png'; };
+                img.style.cssText = 'width:38px; height:38px; border-radius:50%; object-fit:cover; border:1px solid #5FBDFF;';
+
+                const info = document.createElement('div');
+                info.style.minWidth = '0';
+                const nameDiv = document.createElement('div');
+                nameDiv.style.cssText = 'font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+                nameDiv.textContent = gp.name || 'Group Chat';
+                const subDiv = document.createElement('div');
+                subDiv.style.cssText = 'font-size:11px; color:#7dd3fc;';
+                subDiv.textContent = 'Group Chat';
+                info.append(nameDiv, subDiv);
+                left.append(img, info);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'voice-send-btn';
+                btn.setAttribute('data-group-id', gp.id);
+                btn.textContent = 'Send';
+                btn.onclick = function () { sendVoiceToGroup(gp.id, gp.name || 'Group Chat', btn); };
+
+                row.append(left, btn);
+                frag.appendChild(row);
+            });
+            pane.appendChild(frag);
+            syncVoiceShareButtons();
+        }
+
+        function renderVoiceShareMates(mates) {
+            const pane = document.getElementById('voiceShareMatesPane');
+            if (!pane || !Array.isArray(mates)) return;
+            const emptyEl = document.getElementById('voiceShareMatesEmpty');
+            if (emptyEl && mates.length) emptyEl.remove();
+
+            const existingIds = new Set(
+                Array.from(pane.querySelectorAll('.voice-send-btn')).map(b => b.getAttribute('data-friend-id'))
+            );
+            const frag = document.createDocumentFragment();
+            mates.forEach(mate => {
+                if (!mate || !mate.user_id || existingIds.has(mate.user_id)) return;
+                existingIds.add(mate.user_id);
+
+                const row = document.createElement('div');
+                row.className = 'voice-share-row voice-mate-row';
+                row.setAttribute('data-search', `${mate.user_id} ${mate.full_name || ''}`.toLowerCase());
+
+                const left = document.createElement('div');
+                left.style.cssText = 'display:flex; align-items:center; gap:10px; min-width:0;';
+                const img = document.createElement('img');
+                img.src = mate.profile_picture || '/static/TMimage1/dd.png';
+                img.loading = 'lazy';
+                img.onerror = function () { this.src = '/static/TMimage1/dd.png'; };
+                img.style.cssText = 'width:38px; height:38px; border-radius:50%; object-fit:cover;';
+
+                const info = document.createElement('div');
+                info.style.minWidth = '0';
+                const uDiv = document.createElement('div');
+                uDiv.style.cssText = 'font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+                uDiv.textContent = '@' + mate.user_id;
+                const relDiv = document.createElement('div');
+                relDiv.style.cssText = 'font-size:11px; color:#64748b;';
+                relDiv.textContent = mate.relation || 'Moon Mate';
+                info.append(uDiv, relDiv);
+                left.append(img, info);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'voice-send-btn';
+                btn.setAttribute('data-friend-id', mate.user_id);
+                btn.textContent = 'Send';
+                btn.onclick = function () { sendVoiceToChat(mate.user_id, btn); };
+
+                row.append(left, btn);
+                frag.appendChild(row);
+            });
+            pane.appendChild(frag);
+            syncVoiceShareButtons();
+        }
+
+        function fetchVoiceShareTargets(query) {
+            const url = '/api/share_moon_mates/' + (query ? ('?q=' + encodeURIComponent(query)) : '');
+            fetch(url, { credentials: 'same-origin' })
+                .then(res => (res.ok ? res.json() : null))
+                .then(data => {
+                    if (data && data.status === 'success') {
+                        renderVoiceShareMates(data.mates);
+                        if (Array.isArray(data.groups)) renderVoiceShareGroups(data.groups);
+                        filterVoiceShareTargets(true);
+                    }
+                })
+                .catch(() => {});
+        }
+
+        function filterVoiceShareTargets(skipRemote) {
+            const q = (document.getElementById('voiceShareSearch')?.value || '').trim().toLowerCase();
+            let visible = 0;
+            document.querySelectorAll('#voiceShareGroupsPane .voice-group-row').forEach(row => {
+                const match = !q || (row.getAttribute('data-search') || '').includes(q);
+                row.style.display = match ? 'flex' : 'none';
+            });
+            document.querySelectorAll('#voiceShareMatesPane .voice-mate-row').forEach(row => {
+                const match = !q || (row.getAttribute('data-search') || '').includes(q);
+                row.style.display = match ? 'flex' : 'none';
+                if (match && activeVoiceShareTab === 'mates') visible += 1;
+            });
+            if (!skipRemote && activeVoiceShareTab === 'mates' && q.length >= 1 && visible < 4) {
+                window.clearTimeout(voiceMatesFetchTimer);
+                voiceMatesFetchTimer = window.setTimeout(() => fetchVoiceShareTargets(q), 140);
+            }
+        }
+
+        function openVoiceShare(voiceId, ownerId, triggerEl) {
+            activeVoiceForShare = voiceId;
+            if (triggerEl) addButtonPulseRing(triggerEl, true);
+
+            const titleEl = document.getElementById('voiceShareTitle');
+            if (titleEl) {
+                titleEl.innerHTML = '';
+                const icon = document.createElement('i');
+                icon.className = 'fa-solid fa-share-nodes';
+                icon.style.color = '#5FBDFF';
+                titleEl.append(icon, document.createTextNode(` Share @${ownerId || 'voice'}'s Voice Note`));
+            }
+
+            const searchEl = document.getElementById('voiceShareSearch');
+            if (searchEl) searchEl.value = '';
+            const noteEl = document.getElementById('voiceShareNoteInput');
+            if (noteEl) noteEl.value = '';
+            const statusEl = document.getElementById('voiceShareStatus');
+            if (statusEl) {
+                statusEl.textContent = '';
+                statusEl.classList.remove('error');
+            }
+
+            switchVoiceShareTab('groups');
+            syncVoiceShareButtons();
+            filterVoiceShareTargets(true);
+
+            document.getElementById('voiceSheetOverlay').style.display = 'block';
+            document.getElementById('voiceShareSheet').classList.add('active');
+
+            if (
+                document.querySelectorAll('#voiceShareGroupsPane .voice-group-row').length === 0 ||
+                document.querySelectorAll('#voiceShareMatesPane .voice-mate-row').length < 12
+            ) {
+                fetchVoiceShareTargets('');
+            }
+        }
+
+        function closeVoiceShareSheet() {
+            document.getElementById('voiceShareSheet').classList.remove('active');
+            document.getElementById('voiceSheetOverlay').style.display = 'none';
+        }
+
+        function setVoiceShareStatusLink(msgText, href, linkLabel) {
+            const statusEl = document.getElementById('voiceShareStatus');
+            if (!statusEl) return;
+            statusEl.classList.remove('error');
+            statusEl.replaceChildren();
+            const span = document.createElement('span');
+            span.textContent = msgText + ' ';
+            const link = document.createElement('a');
+            link.href = href;
+            link.textContent = linkLabel;
+            link.style.cssText = 'color:#5FBDFF; font-weight:700; text-decoration:underline; margin-left:6px;';
+            statusEl.append(span, link);
+        }
+
+        function sendVoiceToGroup(groupId, groupName, triggerBtn) {
+            const voiceId = activeVoiceForShare;
+            if (!voiceId || !groupId) return;
+            const btn = triggerBtn || document.querySelector(`#voiceShareGroupsPane .voice-send-btn[data-group-id="${groupId}"]`);
+            if (!btn || btn.dataset.pending === '1') return;
+            btn.dataset.pending = '1';
+
+            const label = groupName || 'Group';
+            const note = (document.getElementById('voiceShareNoteInput')?.value || '').trim();
+            const statusEl = document.getElementById('voiceShareStatus');
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+            btn.disabled = true;
+            if (statusEl) {
+                statusEl.classList.remove('error');
+                statusEl.textContent = `Sending to ${label}...`;
+            }
+
+            fetch('/share_voice_note/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getVoiceCsrf() },
+                body: JSON.stringify({ voice_id: voiceId, group_id: groupId, note: note }),
+            })
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not share to ' + label);
+                }
+                return data;
+            })
+            .then(data => {
+                if (!voiceSentGroupsByVoice[voiceId]) voiceSentGroupsByVoice[voiceId] = new Set();
+                voiceSentGroupsByVoice[voiceId].add(groupId);
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+                btn.classList.add('sent');
+                btn.disabled = true;
+                const chatUrl = data.chat_url || `/group_chat/${encodeURIComponent(groupId)}/`;
+                setVoiceShareStatusLink(`Shared to ${label} ✓`, chatUrl, 'View Group →');
+                showVoiceToast(`Shared to ${label} ✓`);
+            })
+            .catch(err => {
+                btn.textContent = 'Send';
+                btn.classList.remove('sent');
+                btn.disabled = false;
+                const msg = err.message || 'Could not share to ' + label;
+                if (statusEl) {
+                    statusEl.classList.add('error');
+                    statusEl.textContent = msg;
+                }
+                showVoiceToast(msg, true);
+            })
+            .finally(() => {
+                delete btn.dataset.pending;
+            });
+        }
+
+        function sendVoiceToChat(receiverId, triggerBtn) {
+            const voiceId = activeVoiceForShare;
+            if (!voiceId || !receiverId) return;
+            const btn = triggerBtn || document.querySelector(`#voiceShareMatesPane .voice-send-btn[data-friend-id="${receiverId}"]`);
+            if (!btn || btn.dataset.pending === '1') return;
+            btn.dataset.pending = '1';
+
+            const note = (document.getElementById('voiceShareNoteInput')?.value || '').trim();
+            const statusEl = document.getElementById('voiceShareStatus');
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+            btn.disabled = true;
+            if (statusEl) {
+                statusEl.classList.remove('error');
+                statusEl.textContent = `Sending to @${receiverId}...`;
+            }
+
+            fetch('/share_voice_note/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getVoiceCsrf() },
+                body: JSON.stringify({ voice_id: voiceId, receiver_id: receiverId, note: note }),
+            })
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    throw new Error(data.message || 'Could not share with @' + receiverId);
+                }
+                return data;
+            })
+            .then(data => {
+                if (!voiceSentMatesByVoice[voiceId]) voiceSentMatesByVoice[voiceId] = new Set();
+                voiceSentMatesByVoice[voiceId].add(receiverId);
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+                btn.classList.add('sent');
+                btn.disabled = true;
+                const chatUrl = data.chat_url || `/personal_chat/${encodeURIComponent(receiverId)}/`;
+                setVoiceShareStatusLink(`Shared to @${receiverId} ✓`, chatUrl, 'View in Chat →');
+                showVoiceToast(`Shared to @${receiverId} ✓`);
+            })
+            .catch(err => {
+                btn.textContent = 'Send';
+                btn.classList.remove('sent');
+                btn.disabled = false;
+                const msg = err.message || 'Could not share with @' + receiverId;
+                if (statusEl) {
+                    statusEl.classList.add('error');
+                    statusEl.textContent = msg;
+                }
+                showVoiceToast(msg, true);
+            })
+            .finally(() => {
+                delete btn.dataset.pending;
+            });
+        }
+
         window.addEventListener('pageshow', event => {
             if (event.persisted) window.location.reload();
         });

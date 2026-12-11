@@ -6489,6 +6489,238 @@ class ProfileFeedShareAndSpeedTests(SimpleTestCase):
             self.assertContains(send_page_res, 'sendNowToGroup')
 
 
+class ListenVoiceInteractionsTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.owner = SimpleNamespace(
+            id=11, pk=11, user_id='voice_owner', first_name='Voice', last_name='Owner',
+            is_private=False, who_can_read='all_over', who_can_like='all_over',
+            who_can_comment='all_over', who_can_share='all_over', who_can_message='all_over',
+            profile_picture=None, blocked_users=_MemRadioQS([]),
+        )
+        self.listener = SimpleNamespace(
+            id=12, pk=12, user_id='listener_amy', first_name='Amy', last_name='Listen',
+            is_private=False, who_can_read='all_over', who_can_like='all_over',
+            who_can_comment='all_over', who_can_share='all_over', who_can_message='all_over',
+            profile_picture=None, blocked_users=_MemRadioQS([]),
+        )
+        self.friend = SimpleNamespace(
+            id=13, pk=13, user_id='friend_joe', first_name='Joe', last_name='Mate',
+            is_private=False, who_can_read='all_over', who_can_like='all_over',
+            who_can_comment='all_over', who_can_share='all_over', who_can_message='all_over',
+            profile_picture=None, blocked_users=_MemRadioQS([]),
+        )
+        self.outsider = SimpleNamespace(
+            id=14, pk=14, user_id='outsider_zack', first_name='Zack', last_name='Out',
+            is_private=False, who_can_read='all_over', who_can_like='all_over',
+            who_can_comment='all_over', who_can_share='all_over', who_can_message='all_over',
+            profile_picture=None, blocked_users=_MemRadioQS([]),
+        )
+
+    def test_other_user_likes_records_voice_comment_and_shares_to_gp_and_chat(self):
+        from contextlib import ExitStack
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import VoiceNoteComment, VoiceNoteLike
+        from .views import (
+            group_chat_view,
+            personal_chat,
+            share_voice_note_api,
+            toggle_voice_like_api,
+            voice_comments_api,
+        )
+
+        voice_id = '507f1f77bcf86cd799439055'
+        voice_obj = SimpleNamespace(
+            id=voice_id,
+            pk=voice_id,
+            user=self.owner,
+            user_id=self.owner.pk,
+            audio_file=SimpleNamespace(name='voice_notes/owner_clip.webm', url='/media/voice_notes/owner_clip.webm'),
+            created_at=timezone.now(),
+        )
+        group_id = '507f1f77bcf86cd799439066'
+        group_obj = SimpleNamespace(
+            id=group_id,
+            pk=group_id,
+            name='Moon Voice GP',
+            dp=None,
+            created_by=self.listener,
+            created_at=timezone.now(),
+            member_blocks={},
+            admin_ids=['listener_amy'],
+            members=_MemRadioQS([self.listener, self.friend], [self.listener, self.friend]),
+        )
+
+        likes_store = []
+        comments_store = []
+        group_msgs_store = []
+        dm_msgs_store = []
+        users_mgr = _MemRadioManager(
+            [self.owner, self.listener, self.friend, self.outsider],
+            lambda oid: {'pk': str(oid)}, UserProfile,
+        )
+        voices_mgr = _MemRadioManager([voice_obj], lambda oid: {'pk': str(oid)}, VoiceNote)
+        likes_mgr = _MemRadioManager(likes_store, lambda oid: {'id': str(oid)}, VoiceNoteLike)
+        comments_mgr = _MemRadioManager(
+            comments_store,
+            lambda oid: {
+                'id': str(oid),
+                'created_at': timezone.now(),
+                'audio_file': SimpleNamespace(name='voice_comments/reply.webm', url='/media/voice_comments/reply.webm'),
+            },
+            VoiceNoteComment,
+        )
+        groups_mgr = _MemRadioManager([group_obj], lambda oid: {'pk': str(oid)}, Group)
+        group_msgs_mgr = _MemRadioManager(
+            group_msgs_store,
+            lambda oid: {
+                'id': str(oid), 'timestamp': timezone.now(), 'is_system': False,
+                'media': SimpleNamespace(name=''), 'video_note': SimpleNamespace(name=''),
+                'voice_note': SimpleNamespace(name=''), 'image': SimpleNamespace(name=''),
+            },
+            GroupMessage,
+        )
+        dm_msgs_mgr = _MemRadioManager(
+            dm_msgs_store,
+            lambda oid: {
+                'id': str(oid), 'timestamp': timezone.now(), 'is_read': False, 'is_seen': False,
+                'is_pinned': False, 'vanish_on_seen': False,
+                'post_media': None, 'audio_file': None, 'video_note': None, 'voice_note': None,
+            },
+            Message,
+        )
+        read_states_mgr = _MemRadioManager([], lambda oid: {}, GroupReadState)
+        empty_mgr = _MemRadioManager([], lambda oid: {})
+
+        with ExitStack() as stack:
+            for target, new_obj in [
+                ('core.views.UserProfile.objects', users_mgr),
+                ('core.views.VoiceNote.objects', voices_mgr),
+                ('core.views.VoiceNoteLike.objects', likes_mgr),
+                ('core.views.VoiceNoteComment.objects', comments_mgr),
+                ('core.views.Group.objects', groups_mgr),
+                ('core.views.GroupMessage.objects', group_msgs_mgr),
+                ('core.views.GroupReadState.objects', read_states_mgr),
+                ('core.views.Message.objects', dm_msgs_mgr),
+                ('core.views.follower_following.objects', empty_mgr),
+                ('core.views.TrackRequest.objects', empty_mgr),
+                ('core.views.BlockList.objects', empty_mgr),
+                ('core.views.Notification.objects', empty_mgr),
+                ('core.views.HiddenPersonalChat.objects', empty_mgr),
+                ('core.views.SavedChatMessage.objects', empty_mgr),
+            ]:
+                stack.enter_context(patch(target, new_obj))
+
+            # 1. Listen Voice page renders Like, Voice Comment Recorder & GP/Chat Share UI
+            page_req = self.factory.get('/listen_voice/')
+            page_req.session = _FakeSession({'user_id': 'listener_amy'})
+            page_res = voice_search_view(page_req)
+            self.assertEqual(page_res.status_code, 200)
+            self.assertEqual(page_res.get('Cache-Control'), 'private, no-store')
+            self.assertContains(page_res, '@voice_owner')
+            self.assertContains(page_res, 'toggleVoiceLike')
+            self.assertContains(page_res, 'toggleVoiceCommentRecorder')
+            self.assertContains(page_res, 'MediaRecorder')
+            self.assertContains(page_res, 'Moon Voice GP')
+            self.assertContains(page_res, 'sendVoiceToGroup')
+            self.assertContains(page_res, 'sendVoiceToChat')
+
+            # 2. Other user (listener_amy) likes & unlikes the voice recording
+            like_req = self.factory.post(
+                '/toggle_voice_like/',
+                data=json.dumps({'voice_id': voice_id}),
+                content_type='application/json',
+            )
+            like_req.session = _FakeSession({'user_id': 'listener_amy'})
+            like_res = toggle_voice_like_api(like_req)
+            self.assertEqual(like_res.status_code, 200)
+            like_data = json.loads(like_res.content)
+            self.assertTrue(like_data['liked'])
+            self.assertEqual(like_data['likes_count'], 1)
+
+            unlike_res = toggle_voice_like_api(like_req)
+            self.assertEqual(unlike_res.status_code, 200)
+            unlike_data = json.loads(unlike_res.content)
+            self.assertFalse(unlike_data['liked'])
+            self.assertEqual(unlike_data['likes_count'], 0)
+
+            # 3. Other user records a voice comment (+ caption) and fetches voice comments
+            clip = SimpleUploadedFile('reply.webm', b'OggS-mock-audio', content_type='audio/webm')
+            comment_post_req = self.factory.post(
+                f'/voice_comments/{voice_id}/',
+                data={'audio': clip, 'text': 'Awesome voice reply!', 'duration': '3.5'},
+            )
+            comment_post_req.session = _FakeSession({'user_id': 'listener_amy'})
+            comment_post_res = voice_comments_api(comment_post_req, voice_id)
+            self.assertEqual(comment_post_res.status_code, 200)
+            comment_payload = json.loads(comment_post_res.content)
+            self.assertEqual(comment_payload['comment_count'], 1)
+            self.assertEqual(comment_payload['comment']['user'], 'listener_amy')
+            self.assertEqual(comment_payload['comment']['text'], 'Awesome voice reply!')
+            self.assertTrue(comment_payload['comment']['audio_url'])
+
+            comment_get_req = self.factory.get(f'/voice_comments/{voice_id}/')
+            comment_get_req.session = _FakeSession({'user_id': 'listener_amy'})
+            comment_get_res = voice_comments_api(comment_get_req, voice_id)
+            self.assertEqual(comment_get_res.status_code, 200)
+            self.assertEqual(len(json.loads(comment_get_res.content)['comments']), 1)
+
+            # 4. Non-member outsider blocked from group share (403)
+            denied_req = self.factory.post(
+                '/share_voice_note/',
+                data=json.dumps({'voice_id': voice_id, 'group_id': group_id}),
+                content_type='application/json',
+            )
+            denied_req.session = _FakeSession({'user_id': 'outsider_zack'})
+            self.assertEqual(share_voice_note_api(denied_req).status_code, 403)
+
+            # 5. Share voice recording (+ note) into Group (GP) & Specific Personal Chat
+            gp_share_req = self.factory.post(
+                '/share_voice_note/',
+                data=json.dumps({'voice_id': voice_id, 'group_id': group_id, 'note': 'Listen in GP!'}),
+                content_type='application/json',
+            )
+            gp_share_req.session = _FakeSession({'user_id': 'listener_amy'})
+            gp_share_res = share_voice_note_api(gp_share_req)
+            self.assertEqual(gp_share_res.status_code, 200)
+            self.assertEqual(json.loads(gp_share_res.content)['chat_url'], f'/group_chat/{group_id}/')
+            self.assertEqual(len(group_msgs_store), 2)
+            self.assertEqual(group_msgs_store[0].body, f'moon-voice:{voice_id}')
+            self.assertEqual(group_msgs_store[1].body, 'Listen in GP!')
+
+            dm_share_req = self.factory.post(
+                '/share_voice_note/',
+                data=json.dumps({'voice_id': voice_id, 'receiver_id': 'friend_joe', 'note': 'Listen in DM!'}),
+                content_type='application/json',
+            )
+            dm_share_req.session = _FakeSession({'user_id': 'listener_amy'})
+            dm_share_res = share_voice_note_api(dm_share_req)
+            self.assertEqual(dm_share_res.status_code, 200)
+            self.assertEqual(json.loads(dm_share_res.content)['chat_url'], '/personal_chat/friend_joe/')
+            self.assertEqual(len(dm_msgs_store), 2)
+            self.assertEqual(dm_msgs_store[0].body, f'moon-voice:{voice_id}')
+            self.assertEqual(dm_msgs_store[1].body, 'Listen in DM!')
+
+            # 6. Group Chat & Personal Chat render Shared Voice Recording audio card + Open link
+            gc_req = self.factory.get(f'/group_chat/{group_id}/')
+            gc_req.session = _FakeSession({'user_id': 'listener_amy'})
+            gc_res = group_chat_view(gc_req, group_id)
+            self.assertEqual(gc_res.status_code, 200)
+            self.assertContains(gc_res, 'Shared Voice Recording')
+            self.assertContains(gc_res, '/media/voice_notes/owner_clip.webm')
+            self.assertContains(gc_res, f'/listen_voice/#voice-{voice_id}')
+            self.assertContains(gc_res, 'Listen in GP!')
+
+            dm_req = self.factory.get('/personal_chat/friend_joe/')
+            dm_req.session = _FakeSession({'user_id': 'listener_amy'})
+            dm_res = personal_chat(dm_req, 'friend_joe')
+            self.assertEqual(dm_res.status_code, 200)
+            self.assertContains(dm_res, 'Shared Voice Recording')
+            self.assertContains(dm_res, '/media/voice_notes/owner_clip.webm')
+            self.assertContains(dm_res, f'/listen_voice/#voice-{voice_id}')
+            self.assertContains(dm_res, 'Listen in DM!')
+
+
 
 
 

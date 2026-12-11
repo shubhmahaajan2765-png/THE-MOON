@@ -290,6 +290,17 @@
                                 <span class="share-card-subtitle">@{{ msg.shared_profile.user_id }}</span>
                             </span>
                         </a>
+                    {% elif msg.shared_voice %}
+                        <div class="share-card" style="padding: 10px 12px;">
+                            <span class="share-card-title" style="display:flex; align-items:center; gap:6px;">
+                                <i class="fa-solid fa-record-vinyl" style="color:#5FBDFF;"></i> Shared Voice Recording
+                            </span>
+                            <span class="share-card-subtitle" style="margin-bottom:8px;">@{{ msg.shared_voice.user.user_id }}</span>
+                            {% if msg.shared_voice.audio_file %}
+                                <audio controls preload="metadata" src="{{ msg.shared_voice.audio_file.url }}" style="width:100%; height:38px;"></audio>
+                            {% endif %}
+                            <a href="/listen_voice/#voice-{{ msg.shared_voice.id }}" style="display:inline-block; margin-top:8px; font-size:11.5px; color:#5FBDFF; font-weight:700; text-decoration:underline;">Open in Listen Voice →</a>
+                        </div>
                     {% elif msg.shared_item_unavailable %}
                         <p>This shared post or profile is no longer available.</p>
                     {% elif msg.voice_note %}
