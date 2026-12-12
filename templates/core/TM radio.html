@@ -1001,6 +1001,15 @@
                     .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
             }
 
+            function formatLocalRadioTime(isoStr, fallback) {
+                const raw = String(isoStr || '').trim();
+                if (!raw) return fallback || '';
+                const normalized = (raw.includes('T') && !/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)) ? raw + 'Z' : raw;
+                const dt = new Date(normalized);
+                if (Number.isNaN(dt.getTime())) return fallback || '';
+                return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(dt);
+            }
+
             function unlockAudioElement() {
                 try {
                     const p = els.radioAudioPlayer;
@@ -1448,13 +1457,14 @@
                     return;
                 }
 
+                const displayTime = formatLocalRadioTime(seg.created_at_iso, seg.created_at || '');
                 if (seg.segment_type === 'audio' && seg.audio_url) {
                     const dur = seg.duration_seconds ? ' (' + Math.round(seg.duration_seconds) + 's)' : '';
                     el.className = 'seg-card' + (isMine ? ' mine' : '');
                     el.innerHTML =
                         '<img class="avatar avatar-sm" src="' + escapeHtml(seg.speaker_avatar || FALLBACK_AVATAR) + '" alt="' + escapeHtml(seg.speaker_id) + '">' +
                         '<div class="seg-body">' +
-                            '<div class="seg-head"><span class="seg-user">@' + escapeHtml(seg.speaker_id) + '</span><span>' + escapeHtml(seg.created_at || '') + '</span></div>' +
+                            '<div class="seg-head"><span class="seg-user">@' + escapeHtml(seg.speaker_id) + '</span><span>' + escapeHtml(displayTime) + '</span></div>' +
                             '<button type="button" class="seg-audio-btn" onclick="playManualClip(\'' + escapeHtml(seg.audio_url) + '\', \'' + escapeHtml(seg.speaker_id) + '\')"><i class="fa-solid fa-play"></i> Live Voice' + escapeHtml(dur) + '</button>' +
                         '</div>';
                     bindFallbackImg(el.querySelector('img.avatar'));
@@ -1472,7 +1482,7 @@
                 el.innerHTML =
                     '<img class="avatar avatar-sm" src="' + escapeHtml(seg.speaker_avatar || FALLBACK_AVATAR) + '" alt="' + escapeHtml(seg.speaker_id) + '">' +
                     '<div class="seg-body">' +
-                        '<div class="seg-head"><span class="seg-user">@' + escapeHtml(seg.speaker_id) + '</span><span>' + escapeHtml(seg.created_at || '') + '</span></div>' +
+                        '<div class="seg-head"><span class="seg-user">@' + escapeHtml(seg.speaker_id) + '</span><span>' + escapeHtml(displayTime) + '</span></div>' +
                         '<div class="seg-text">' + escapeHtml(seg.message_text || '') + '</div>' +
                     '</div>';
                 bindFallbackImg(el.querySelector('img.avatar'));

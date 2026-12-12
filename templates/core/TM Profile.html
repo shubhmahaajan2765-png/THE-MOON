@@ -710,7 +710,7 @@
                         <article style="padding:16px; border:1px solid #292936; border-radius:18px; background:rgba(18,18,27,.92);">
                             <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px;">
                                 <b style="color:var(--moon-blue);">@{{ voice.user.user_id }}</b>
-                                <time style="color:#777; font-size:12px;">{{ voice.created_at|date:"M j, Y · g:i A" }}</time>
+                                <time class="moon-local-dt" data-timestamp="{{ voice.created_at|date:'c' }}" style="color:#777; font-size:12px;">{{ voice.created_at|date:"M j, Y · g:i A" }}</time>
                             </div>
                             <audio controls preload="none" style="display:block; width:100%;">
                                 <source src="{{ voice.audio_file.url }}">
@@ -731,7 +731,7 @@
                                 <span class="live-radio-badge {% if show.is_live %}is-live{% else %}is-posted{% endif %}">
                                     <i class="fa-solid fa-tower-broadcast"></i> {% if show.is_live %}ON AIR LIVE{% else %}LIVE VOICE RADIO{% endif %}
                                 </span>
-                                <time style="color:#94a3b8; font-size:11.5px;">{{ show.posted_at|date:"M j, Y · g:i A" }}</time>
+                                <time class="moon-local-dt" data-timestamp="{{ show.posted_at|date:'c' }}" style="color:#94a3b8; font-size:11.5px;">{{ show.posted_at|date:"M j, Y · g:i A" }}</time>
                             </div>
                             <div style="font-size:15px; font-weight:800; color:#fff; margin-bottom:4px;">{{ show.title }}</div>
                             {% if show.description %}
@@ -2165,6 +2165,17 @@ async function openReport() {
     }
 
     (function () {
+        document.querySelectorAll('.moon-local-dt').forEach(el => {
+            const raw = (el.dataset.timestamp || '').trim();
+            if (!raw) return;
+            const iso = (raw.includes('T') && !/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)) ? raw + 'Z' : raw;
+            const d = new Date(iso);
+            if (!Number.isNaN(d.getTime())) {
+                el.textContent = new Intl.DateTimeFormat(undefined, {
+                    month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
+                }).format(d);
+            }
+        });
         const initTab = "{{ initial_tab|default:''|escapejs }}" || new URLSearchParams(window.location.search).get('tab') || '';
         if (initTab) {
             const el = document.querySelector(`.profile-tabs .tab-item[data-tab="${initTab}"]`);

@@ -367,7 +367,7 @@
         <article class="history-card" id="history-card-{{ show.id }}">
             <div class="card-top">
                 <span class="status-badge"><i class="fa-solid fa-box-archive"></i> NOT POSTED</span>
-                <span class="date-label">{% if show.ended_at %}{{ show.ended_at|date:"M j, Y · g:i A" }}{% else %}{{ show.created_at|date:"M j, Y · g:i A" }}{% endif %}</span>
+                <span class="date-label moon-local-dt" data-timestamp="{% if show.ended_at %}{{ show.ended_at|date:'c' }}{% else %}{{ show.created_at|date:'c' }}{% endif %}">{% if show.ended_at %}{{ show.ended_at|date:"M j, Y · g:i A" }}{% else %}{{ show.created_at|date:"M j, Y · g:i A" }}{% endif %}</span>
             </div>
 
             <div class="show-title">{{ show.title }}</div>
@@ -415,6 +415,19 @@
     </main>
 
     <script>
+        (function () {
+            document.querySelectorAll('.moon-local-dt').forEach(el => {
+                const raw = (el.dataset.timestamp || '').trim();
+                if (!raw) return;
+                const iso = (raw.includes('T') && !/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)) ? raw + 'Z' : raw;
+                const d = new Date(iso);
+                if (!Number.isNaN(d.getTime())) {
+                    el.textContent = new Intl.DateTimeFormat(undefined, {
+                        month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
+                    }).format(d);
+                }
+            });
+        })();
         const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '';
         let activeAudio = null;
         let activeShowId = null;

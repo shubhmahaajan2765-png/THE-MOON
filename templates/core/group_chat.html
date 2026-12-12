@@ -909,7 +909,7 @@
                     <img src="{{ msg.image.url }}" alt="media" class="msg-media">
                 {% endif %}
 
-                <div class="msg-time">{{ msg.timestamp|date:"H:i" }}</div>
+                <div class="msg-time"><time class="local-message-time" data-timestamp="{{ msg.timestamp|date:'c' }}">{{ msg.timestamp|date:"H:i" }}</time></div>
             </div>
             {% endif %}
         {% empty %}
@@ -1004,7 +1004,23 @@
 
     <script>
         const chatBox = document.getElementById('chatBox');
+        function formatLocalGroupTimes() {
+            document.querySelectorAll('#chatBox .local-message-time').forEach(el => {
+                const raw = (el.dataset.timestamp || '').trim();
+                if (!raw) return;
+                const iso = (raw.includes('T') && !/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)) ? raw + 'Z' : raw;
+                const d = new Date(iso);
+                if (!Number.isNaN(d.getTime())) {
+                    el.textContent = new Intl.DateTimeFormat(undefined, {
+                        hour: 'numeric',
+                        minute: '2-digit'
+                    }).format(d);
+                }
+            });
+        }
+        formatLocalGroupTimes();
         window.addEventListener('load', () => {
+            formatLocalGroupTimes();
             requestAnimationFrame(() => requestAnimationFrame(() => {
                 chatBox.scrollTop = chatBox.scrollHeight;
             }));

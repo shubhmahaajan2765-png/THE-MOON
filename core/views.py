@@ -2,7 +2,7 @@ from unittest import result
 from django import core
 import pymongo
 from bson import ObjectId
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone as dt_timezone
 from urllib import request
 from urllib.parse import unquote
 from django.utils import timezone
@@ -5478,6 +5478,14 @@ def _serialize_radio_room(room, viewer):
     }
 
 
+def _iso_utc_timestamp(dt):
+    if not dt:
+        return ''
+    if timezone.is_naive(dt):
+        dt = dt.replace(tzinfo=dt_timezone.utc)
+    return dt.astimezone(dt_timezone.utc).isoformat()
+
+
 def _serialize_radio_segment(segment):
     audio_url = ''
     if segment.audio_file:
@@ -5496,6 +5504,7 @@ def _serialize_radio_segment(segment):
         'message_text': segment.message_text or '',
         'duration_seconds': segment.duration_seconds or 0,
         'created_at': segment.created_at.strftime('%I:%M %p') if segment.created_at else '',
+        'created_at_iso': _iso_utc_timestamp(segment.created_at),
     }
 
 

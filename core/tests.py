@@ -7079,6 +7079,8 @@ class ResponsiveSizeAndUniqueGroupUiTests(SimpleTestCase):
                 'panel-top-row',
                 'height: min(56vh, 430px);',
                 'height: 100vh;\n            height: 100dvh;',
+                'local-message-time',
+                'formatLocalGroupTimes',
                 'chatBox.scrollTop = chatBox.scrollHeight',
                 'navigateGroupUrl',
                 'group_manage',
@@ -7408,6 +7410,8 @@ class LiveRadioPermissionsAndSessionsTests(SimpleTestCase):
                 'switchSessionTab',
                 'encodeWavFromPcm',
                 'toggleUserPermission',
+                'formatLocalRadioTime',
+                'created_at_iso',
             ):
                 self.assertContains(page_res, marker)
 
@@ -7478,7 +7482,10 @@ class LiveRadioPermissionsAndSessionsTests(SimpleTestCase):
             clip2 = SimpleUploadedFile('c2.wav', b'RIFF0000WAVE', content_type='audio/wav')
             ok_mic_req = self.factory.post(f'/radio/speak/{room_id}/', data={'audio': clip2, 'duration': '1.9'})
             ok_mic_req.session = _FakeSession({'user_id': 'call_guest'})
-            self.assertEqual(speak_live_radio_api(ok_mic_req, room_id).status_code, 200)
+            ok_mic_res = speak_live_radio_api(ok_mic_req, room_id)
+            self.assertEqual(ok_mic_res.status_code, 200)
+            ok_seg = json.loads(ok_mic_res.content)['segment']
+            self.assertIn('+00:00', ok_seg['created_at_iso'])
 
             # Host revokes guest mic -> mic rejected (403) again, and host can mute/unmute chat too
             rev_req = self.factory.post(
