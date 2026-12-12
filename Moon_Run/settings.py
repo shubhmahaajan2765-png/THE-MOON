@@ -90,6 +90,9 @@ ROOT_URLCONF = 'Moon_Run.urls'
 TWILIO_ACCOUNT_SID = os.getenv('TWILIO_ACCOUNT_SID', '').strip()
 TWILIO_AUTH_TOKEN = os.getenv('TWILIO_AUTH_TOKEN', '').strip()
 TWILIO_PHONE_NUMBER = os.getenv('TWILIO_PHONE_NUMBER', '').strip()
+TWILIO_VERIFY_SERVICE_SID = os.getenv('TWILIO_VERIFY_SERVICE_SID', '').strip()
+SMS_WEBHOOK_URL = os.getenv('SMS_WEBHOOK_URL', '').strip()
+SMS_WEBHOOK_SECRET = os.getenv('SMS_WEBHOOK_SECRET', '').strip()
 
 TEMPLATES = [
     {
@@ -112,11 +115,18 @@ WSGI_APPLICATION = 'Moon_Run.wsgi.application'
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com').strip()
 EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587') or '587')
-EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').strip().lower() in ('1', 'true', 'yes', 'on')
-EMAIL_USE_SSL = os.getenv('EMAIL_USE_SSL', 'False').strip().lower() in ('1', 'true', 'yes', 'on')
+EMAIL_USE_SSL = (
+    os.getenv('EMAIL_USE_SSL', 'False').strip().lower() in ('1', 'true', 'yes', 'on')
+    or EMAIL_PORT == 465
+)
+EMAIL_USE_TLS = (
+    False
+    if EMAIL_USE_SSL
+    else os.getenv('EMAIL_USE_TLS', 'True').strip().lower() in ('1', 'true', 'yes', 'on')
+)
 EMAIL_TIMEOUT = 10
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '').strip()
-EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '').strip()
+EMAIL_HOST_PASSWORD = ''.join(os.getenv('EMAIL_HOST_PASSWORD', '').split())
 DEFAULT_FROM_EMAIL = (os.getenv('DEFAULT_FROM_EMAIL', '') or EMAIL_HOST_USER).strip()
 BREVO_API_KEY = os.getenv('BREVO_API_KEY', '').strip()
 RESEND_API_KEY = os.getenv('RESEND_API_KEY', '').strip()

@@ -7141,6 +7141,140 @@ def user_signup_view(request):
 
     return JsonResponse({'status': 'error', 'message': 'Invalid Method'}, status=405)
 
+def _clean_contact_value(value):
+    clean = str(value or '').strip()
+    if clean.lower() in ('undefined', 'none', 'null'):
+        return ''
+    return clean
+
+
+def _first_valid_contact(*values):
+    for value in values:
+        clean = _clean_contact_value(value)
+        if clean:
+            return clean
+    return ''
+
+
+def _get_profile_recovery_contacts(profile):
+    private_details = getattr(profile, 'private_personal_details', None) or {}
+    if not isinstance(private_details, dict):
+        private_details = {}
+    email = _first_valid_contact(
+        getattr(profile, 'email_address', None),
+        getattr(profile, 'email', None),
+        private_details.get('email'),
+    )
+    phone = _first_valid_contact(
+        getattr(profile, 'phone_number', None),
+        getattr(profile, 'phone', None),
+        getattr(profile, 'owner_phone', None),
+        private_details.get('phone'),
+    )
+    return email, phone
+
+
+def _phone_match_keys(raw_phone):
+    compact = re.sub(r'[\s().-]', '', _clean_contact_value(raw_phone))
+    digits = re.sub(r'\D', '', compact)
+    if len(digits) < 7:
+        return set()
+    keys = {compact, digits}
+    if len(digits) >= 10:
+        keys.add(digits[-10:])
+    return keys
+
+
+def _normalize_phone_e164(raw_phone, country=''):
+    cleaned = re.sub(r'[ ()-]', '', _clean_contact_value(raw_phone))
+    if not cleaned:
+        return ''
+    if cleaned.startswith('00'):
+        cleaned = '+' + cleaned[2:]
+    if re.fullmatch(r'\+[1-9]\d{7,14}', cleaned):
+        return cleaned
+    if cleaned.startswith('+'):
+        return ''
+    digits = re.sub(r'\D', '', cleaned)
+    if not digits:
+        return ''
+    country_key = str(country or '').strip().lower()
+    country_dial = {
+        'india': '+91',
+        'in': '+91',
+        'usa': '+1',
+        'us': '+1',
+        'united states': '+1',
+        'uk': '+44',
+        'gb': '+44',
+        'united kingdom': '+44',
+    }
+    if len(digits) == 11 and digits.startswith('0') and country_key in ('india', 'in', '') and digits[1] in '6789':
+        return f'+91{digits[1:]}'
+    if len(digits) == 10:
+        if country_key in country_dial:
+            return f'{country_dial[country_key]}{digits}'
+        if not country_key and digits[0] in '6789':
+            return f'+91{digits}'
+    if len(digits) == 12 and digits.startswith('91') and digits[2] in '6789':
+        return f'+{digits}'
+    return ''
+
+
+def _resolve_reset_user(raw_identifier):
+    u_id = raw_identifier.strip().lstrip('@')
+    user = UserProfile.objects.filter(user_id=u_id).first()
+    if user is not None:
+        return user, 'user_id'
+
+    normalized_id = u_id.casefold()
+    is_phone_query = bool(re.fullmatch(r'\+?[\d\s().-]{7,20}', u_id))
+    input_phone_keys = _phone_match_keys(u_id) if is_phone_query else set()
+
+    id_match = None
+    email_match = None
+    phone_match = None
+    for profile in UserProfile.objects.all():
+        if id_match is None:
+            if (getattr(profile, 'user_id', None) or '').strip().casefold() == normalized_id or any(
+                isinstance(former_id, str) and former_id.strip().casefold() == normalized_id
+                for former_id in (getattr(profile, 'former_user_ids', None) or [])
+            ):
+                id_match = profile
+                break
+
+        private_details = getattr(profile, 'private_personal_details', None) or {}
+        if not isinstance(private_details, dict):
+            private_details = {}
+
+        if email_match is None:
+            email_candidates = (
+                getattr(profile, 'email_address', None),
+                getattr(profile, 'email', None),
+                private_details.get('email'),
+            )
+            if any(_clean_contact_value(cand).casefold() == normalized_id for cand in email_candidates):
+                email_match = profile
+
+        if phone_match is None and input_phone_keys:
+            phone_candidates = (
+                getattr(profile, 'phone_number', None),
+                getattr(profile, 'phone', None),
+                getattr(profile, 'owner_phone', None),
+                private_details.get('phone'),
+            )
+            if any(_phone_match_keys(cand) & input_phone_keys for cand in phone_candidates):
+                phone_match = profile
+
+    if id_match is not None:
+        return id_match, 'user_id'
+    if email_match is not None:
+        return email_match, 'email'
+    if phone_match is not None:
+        return phone_match, 'phone'
+    return None, ''
+
+
 def _mask_email(email_value):
     clean = (email_value or '').strip()
     if '@' not in clean:
@@ -7162,9 +7296,45 @@ def _has_email_delivery_config():
     return bool(smtp_user and smtp_pass and from_email)
 
 
+def _has_sms_delivery_config():
+    twilio_sid = str(getattr(settings, 'TWILIO_ACCOUNT_SID', '') or '').strip()
+    twilio_token = str(getattr(settings, 'TWILIO_AUTH_TOKEN', '') or '').strip()
+    twilio_phone = str(getattr(settings, 'TWILIO_PHONE_NUMBER', '') or '').strip()
+    verify_sid = str(getattr(settings, 'TWILIO_VERIFY_SERVICE_SID', '') or '').strip()
+    sms_webhook = str(getattr(settings, 'SMS_WEBHOOK_URL', '') or '').strip()
+    if twilio_sid and twilio_token and (verify_sid or twilio_phone):
+        return True
+    return bool(sms_webhook)
+
+
+def _post_otp_webhook(webhook_url, body_obj, webhook_secret='', service_name='Webhook'):
+    import urllib.request
+
+    payload = dict(body_obj)
+    if webhook_secret:
+        payload['secret'] = webhook_secret
+    req = urllib.request.Request(
+        webhook_url,
+        data=json.dumps(payload).encode('utf-8'),
+        headers={'Content-Type': 'application/json'},
+        method='POST',
+    )
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        if not (200 <= resp.status < 300):
+            raise RuntimeError(f'{service_name} returned status {resp.status}')
+        raw_body = resp.read()
+        if raw_body:
+            try:
+                parsed = json.loads(raw_body.decode('utf-8', errors='replace'))
+            except (json.JSONDecodeError, TypeError):
+                parsed = None
+            if isinstance(parsed, dict) and (parsed.get('ok') is False or parsed.get('status') == 'error'):
+                raise RuntimeError(parsed.get('message') or f'{service_name} rejected request')
+    return True
+
+
 def _send_reset_email(to_email, subject, message, otp=''):
     import urllib.request
-    import urllib.error
 
     from_email = (
         str(getattr(settings, 'DEFAULT_FROM_EMAIL', '') or '').strip()
@@ -7221,22 +7391,129 @@ def _send_reset_email(to_email, subject, message, otp=''):
         return True
 
     if webhook_url:
-        body_obj = {'to': to_email, 'subject': subject, 'message': message, 'otp': otp}
-        if webhook_secret:
-            body_obj['secret'] = webhook_secret
-        req = urllib.request.Request(
+        return _post_otp_webhook(
             webhook_url,
-            data=json.dumps(body_obj).encode('utf-8'),
-            headers={'Content-Type': 'application/json'},
-            method='POST',
+            {'to': to_email, 'subject': subject, 'message': message, 'otp': otp},
+            webhook_secret=webhook_secret,
+            service_name='Email webhook',
         )
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            if not (200 <= resp.status < 300):
-                raise RuntimeError(f'Email webhook returned status {resp.status}')
-        return True
 
     sent = send_mail(subject, message, from_email, [to_email])
     return sent == 1
+
+
+def _send_reset_sms(phone, otp):
+    """Deliver password reset OTP over Twilio Verify, Twilio SMS, or HTTPS SMS webhook."""
+    twilio_account_sid = str(getattr(settings, 'TWILIO_ACCOUNT_SID', '') or '').strip()
+    twilio_auth_token = str(getattr(settings, 'TWILIO_AUTH_TOKEN', '') or '').strip()
+    verify_service_sid = str(getattr(settings, 'TWILIO_VERIFY_SERVICE_SID', '') or '').strip()
+    sender = re.sub(r'[ ()-]', '', str(getattr(settings, 'TWILIO_PHONE_NUMBER', '') or '').strip())
+    sms_webhook_url = str(getattr(settings, 'SMS_WEBHOOK_URL', '') or '').strip()
+    sms_webhook_secret = str(getattr(settings, 'SMS_WEBHOOK_SECRET', '') or '').strip()
+
+    if twilio_account_sid and twilio_auth_token and verify_service_sid:
+        try:
+            twilio_client = Client(twilio_account_sid, twilio_auth_token)
+            twilio_client.verify.v2.services(verify_service_sid).verifications.create(
+                to=phone,
+                channel='sms',
+            )
+            return '__TWILIO_VERIFY__', None
+        except Exception as error:
+            error_code = getattr(error, 'code', None)
+            logging.getLogger(__name__).exception(
+                'Password reset Twilio Verify delivery failed (Twilio code=%s, status=%s)',
+                error_code,
+                getattr(error, 'status', None),
+            )
+            return None, JsonResponse(
+                {'status': 'error', 'message': _twilio_error_user_message(error_code), 'twilio_error_code': error_code},
+                status=502,
+            )
+
+    if twilio_account_sid and twilio_auth_token and sender:
+        if not re.fullmatch(r'\+[1-9]\d{7,14}', sender):
+            return None, JsonResponse(
+                {'status': 'error', 'message': 'Twilio sender number must use E.164 format'},
+                status=503,
+            )
+        try:
+            twilio_client = Client(twilio_account_sid, twilio_auth_token)
+            twilio_client.messages.create(
+                body=f"Your Moon Reset Code is: {otp}",
+                from_=sender,
+                to=phone,
+            )
+            return otp, None
+        except Exception as error:
+            error_code = getattr(error, 'code', None)
+            logging.getLogger(__name__).exception(
+                'Password reset SMS delivery failed (Twilio code=%s, status=%s)',
+                error_code,
+                getattr(error, 'status', None),
+            )
+            return None, JsonResponse(
+                {'status': 'error', 'message': _twilio_error_user_message(error_code), 'twilio_error_code': error_code},
+                status=502,
+            )
+
+    if sms_webhook_url:
+        try:
+            _post_otp_webhook(
+                sms_webhook_url,
+                {'to': phone, 'message': f"Your Moon Reset Code is: {otp}", 'otp': otp},
+                webhook_secret=sms_webhook_secret,
+                service_name='SMS webhook',
+            )
+            return otp, None
+        except Exception:
+            logging.getLogger(__name__).exception('Password reset SMS webhook failed')
+            return None, JsonResponse(
+                {'status': 'error', 'message': 'SMS OTP could not be sent. Check SMS gateway settings.'},
+                status=502,
+            )
+
+    return None, JsonResponse(
+        {'status': 'error', 'message': 'SMS recovery is not configured. Contact support.'},
+        status=503,
+    )
+
+
+def _build_reset_proof_token(user_pk, reset_token):
+    token_digest = hashlib.sha256(str(reset_token or '').encode('utf-8')).hexdigest()[:16]
+    return signing.dumps({'pk': str(user_pk), 'tok': token_digest}, salt='moon-password-reset-proof')
+
+
+def _verify_reset_proof_token(proof_token, user_pk, reset_token):
+    if not isinstance(proof_token, str) or not proof_token.strip() or not reset_token:
+        return False
+    try:
+        payload = signing.loads(proof_token.strip(), salt='moon-password-reset-proof', max_age=600)
+    except signing.BadSignature:
+        return False
+    if not isinstance(payload, dict):
+        return False
+    expected_digest = hashlib.sha256(str(reset_token).encode('utf-8')).hexdigest()[:16]
+    return payload.get('pk') == str(user_pk) and payload.get('tok') == expected_digest
+
+
+def _twilio_error_user_message(error_code):
+    if error_code == 572006:
+        return (
+            'Your Twilio trial account cannot send custom OTP text. '
+            'Upgrade Twilio or use a supported predefined template.'
+        )
+    if error_code == 21608:
+        return 'This Twilio trial account can only send SMS to verified phone numbers. Verify your number in Twilio or upgrade.'
+    if error_code == 21408:
+        return 'SMS permission for this country is disabled in Twilio Geo Permissions.'
+    if error_code in (21606, 21659, 21212):
+        return 'Configured Twilio From number is not an active SMS-capable number on this Twilio account.'
+    if error_code == 20003:
+        return 'Invalid Twilio credentials configured on server.'
+    if error_code:
+        return f'Twilio error code {error_code}. Check the Twilio console.'
+    return 'SMS delivery failed. Check the server log and Twilio console.'
 
 
 # 4. Final 4-Step Reset Password Logic
@@ -7255,48 +7532,28 @@ def reset_password_request_view(request):
     action = data.get('action')
     u_id = data.get('user_id')
     if not isinstance(u_id, str) or not u_id.strip():
-        return JsonResponse({'status': 'error', 'message': 'Enter your User ID'}, status=400)
-    u_id = u_id.strip().lstrip('@')
+        return JsonResponse({'status': 'error', 'message': 'Enter your User ID, Email, or Phone'}, status=400)
 
-    user = UserProfile.objects.filter(user_id=u_id).first()
+    user, matched_by = _resolve_reset_user(u_id)
     if user is None:
-        normalized_id = u_id.casefold()
-        user = next(
-            (
-                profile
-                for profile in UserProfile.objects.all()
-                if (profile.user_id or '').casefold() == normalized_id
-                or ((getattr(profile, 'email_address', None) or '').strip().casefold() == normalized_id)
-                or ((getattr(profile, 'email', None) or '').strip().casefold() == normalized_id)
-                or any(
-                    isinstance(former_id, str)
-                    and former_id.casefold() == normalized_id
-                    for former_id in (profile.former_user_ids or [])
-                )
-            ),
-            None,
-        )
-    if user is None:
-        return JsonResponse({'status': 'error', 'message': 'User ID not found'}, status=404)
+        return JsonResponse({'status': 'error', 'message': 'Account not found for that User ID, Email, or Phone'}, status=404)
 
-    email = (user.email_address or user.email or '').strip()
-    if email.lower() in ('undefined', 'none', 'null'):
-        email = ''
-    phone = str(user.phone_number or user.phone or '').strip()
-    if phone.lower() in ('undefined', 'none', 'null'):
-        phone = ''
+    email, raw_phone = _get_profile_recovery_contacts(user)
+    normalized_phone = _normalize_phone_e164(raw_phone, getattr(user, 'country', ''))
+    phone_display = normalized_phone or raw_phone
 
     try:
         if action == 'check_id':
-            if email or phone:
+            if email or phone_display:
                 masked_email = _mask_email(email) if email else ''
-                masked_phone = f"******{phone[-4:]}" if phone else ''
-                method = 'email' if email else 'sms'
+                masked_phone = f"******{phone_display[-4:]}" if phone_display else ''
+                method = 'sms' if (matched_by == 'phone' and phone_display) else ('email' if email else 'sms')
                 payload = {
                     'status': 'success',
                     'method': method,
+                    'matched_by': matched_by,
                     'has_email': bool(email),
-                    'has_sms': bool(phone),
+                    'has_sms': bool(phone_display),
                 }
                 if masked_email:
                     payload['masked_email'] = masked_email
@@ -7345,61 +7602,23 @@ def reset_password_request_view(request):
                     )
 
             elif method == 'sms':
-                phone = re.sub(r'[ ()-]', '', phone)
-                if not re.fullmatch(r'\+[1-9]\d{7,14}', phone):
+                if not raw_phone:
+                    return JsonResponse({'status': 'error', 'message': 'No phone number is available'}, status=400)
+                phone = normalized_phone
+                if not phone:
                     return JsonResponse(
                         {'status': 'error', 'message': 'Phone number must include its country code (E.164 format)'},
                         status=400,
                     )
-                twilio_account_sid = str(settings.TWILIO_ACCOUNT_SID or '').strip()
-                twilio_auth_token = str(settings.TWILIO_AUTH_TOKEN or '').strip()
-                sender = re.sub(r'[ ()-]', '', str(settings.TWILIO_PHONE_NUMBER or '').strip())
-                if not all((
-                    twilio_account_sid,
-                    twilio_auth_token,
-                    sender,
-                )):
+                if not _has_sms_delivery_config():
                     return JsonResponse(
                         {'status': 'error', 'message': 'SMS recovery is not configured. Contact support.'},
                         status=503,
                     )
-                if not re.fullmatch(r'\+[1-9]\d{7,14}', sender):
-                    return JsonResponse(
-                        {'status': 'error', 'message': 'Twilio sender number must use E.164 format'},
-                        status=503,
-                    )
-                try:
-                    twilio_client = Client(twilio_account_sid, twilio_auth_token)
-                    twilio_client.messages.create(
-                        body=f"Your Moon Reset Code is: {otp}",
-                        from_=sender,
-                        to=phone,
-                    )
-                except Exception as error:
-                    error_code = getattr(error, 'code', None)
-                    error_status = getattr(error, 'status', None)
-                    logging.getLogger(__name__).exception(
-                        'Password reset SMS delivery failed (Twilio code=%s, status=%s)',
-                        error_code,
-                        error_status,
-                    )
-                    if error_code == 572006:
-                        error_message = (
-                            'Your Twilio trial account cannot send custom OTP text. '
-                            'Upgrade Twilio or use a supported predefined template.'
-                        )
-                    elif error_code:
-                        error_message = f'Twilio error code {error_code}. Check the Twilio console.'
-                    else:
-                        error_message = 'SMS delivery failed. Check the server log and Twilio console.'
-                    return JsonResponse(
-                        {
-                            'status': 'error',
-                            'message': error_message,
-                            'twilio_error_code': error_code,
-                        },
-                        status=502,
-                    )
+                token_value, error_response = _send_reset_sms(phone, otp)
+                if error_response is not None:
+                    return error_response
+                otp = token_value
             else:
                 return JsonResponse({'status': 'error', 'message': 'Invalid recovery method'}, status=400)
 
@@ -7412,21 +7631,47 @@ def reset_password_request_view(request):
             input_otp = data.get('otp')
             now_dt = timezone.now()
             otp_created = _coerce_aware_dt(user.otp_created_at, None) if user.otp_created_at else None
-            if (
-                isinstance(input_otp, str)
-                and user.reset_password_token
-                and user.reset_password_token == input_otp.strip()
-                and otp_created is not None
-            ):
-                time_diff = now_dt - otp_created
-                if time_diff.total_seconds() <= 600:
-                    request.session['password_reset_verified_user_id'] = str(user.pk)
-                    return JsonResponse({'status': 'success'})
+            if not isinstance(input_otp, str) or not input_otp.strip() or not user.reset_password_token or otp_created is None:
+                return JsonResponse({'status': 'error', 'message': 'Invalid OTP!'}, status=400)
+
+            if (now_dt - otp_created).total_seconds() > 600:
                 return JsonResponse({'status': 'error', 'message': 'OTP has expired!'}, status=400)
-            return JsonResponse({'status': 'error', 'message': 'Invalid OTP!'}, status=400)
+
+            clean_input_otp = input_otp.strip()
+            if user.reset_password_token == '__TWILIO_VERIFY__':
+                verify_service_sid = str(getattr(settings, 'TWILIO_VERIFY_SERVICE_SID', '') or '').strip()
+                twilio_account_sid = str(getattr(settings, 'TWILIO_ACCOUNT_SID', '') or '').strip()
+                twilio_auth_token = str(getattr(settings, 'TWILIO_AUTH_TOKEN', '') or '').strip()
+                if not (twilio_account_sid and twilio_auth_token and verify_service_sid and normalized_phone):
+                    return JsonResponse({'status': 'error', 'message': 'SMS verification is not available.'}, status=503)
+                try:
+                    twilio_client = Client(twilio_account_sid, twilio_auth_token)
+                    check_result = twilio_client.verify.v2.services(verify_service_sid).verification_checks.create(
+                        to=normalized_phone,
+                        code=clean_input_otp,
+                    )
+                    if getattr(check_result, 'status', '') != 'approved':
+                        return JsonResponse({'status': 'error', 'message': 'Invalid OTP!'}, status=400)
+                except Exception:
+                    logging.getLogger(__name__).exception('Twilio Verify check failed')
+                    return JsonResponse({'status': 'error', 'message': 'Invalid OTP!'}, status=400)
+            elif user.reset_password_token != clean_input_otp:
+                return JsonResponse({'status': 'error', 'message': 'Invalid OTP!'}, status=400)
+
+            request.session['password_reset_verified_user_id'] = str(user.pk)
+            return JsonResponse({
+                'status': 'success',
+                'reset_proof': _build_reset_proof_token(user.pk, user.reset_password_token),
+            })
 
         elif action == 'reset_now':
-            if request.session.get('password_reset_verified_user_id') != str(user.pk):
+            has_session_proof = request.session.get('password_reset_verified_user_id') == str(user.pk)
+            has_signed_proof = _verify_reset_proof_token(
+                data.get('reset_proof'),
+                user.pk,
+                user.reset_password_token,
+            )
+            if not (has_session_proof or has_signed_proof):
                 return JsonResponse({'status': 'error', 'message': 'Verify the OTP before resetting your password'}, status=403)
             password = data.get('new_password')
             if not isinstance(password, str) or len(password) < 6:

@@ -373,6 +373,161 @@ class PasswordResetTests(SimpleTestCase):
             self.assertEqual(reset_res.status_code, 200)
             self.assertEqual(self.user.password, hash_password('updated-password'))
 
+    @override_settings(
+        SMS_WEBHOOK_URL='https://sms.example.test/otp',
+        TWILIO_ACCOUNT_SID='',
+        TWILIO_AUTH_TOKEN='',
+        TWILIO_PHONE_NUMBER='',
+        TWILIO_VERIFY_SERVICE_SID='',
+    )
+    def test_phone_lookup_local_indian_e164_normalization_sms_webhook_and_reset_proof(self):
+        phone_user = SimpleNamespace(
+            pk='phone-profile-id',
+            user_id='phone_hero',
+            former_user_ids=[],
+            email_address='undefined',
+            email='hero@example.com',
+            phone_number='none',
+            phone='',
+            owner_phone='',
+            private_personal_details={'phone': '9876541619'},
+            country='India',
+            reset_password_token='',
+            otp_created_at=None,
+            password=hash_password('old-pass-123'),
+            save=Mock(),
+        )
+
+        fake_resp = Mock()
+        fake_resp.status = 200
+        fake_resp.read.return_value = b'{"ok": true}'
+        fake_ctx = Mock()
+        fake_ctx.__enter__ = Mock(return_value=fake_resp)
+        fake_ctx.__exit__ = Mock(return_value=False)
+
+        with (
+            patch('core.views.UserProfile.objects.filter') as filter_users,
+            patch('core.views.UserProfile.objects.all', return_value=[phone_user]),
+            patch('urllib.request.urlopen', return_value=fake_ctx) as urlopen_mock,
+            patch('core.views.PasswordChangeHistory.objects.create'),
+        ):
+            filter_users.return_value.first.return_value = None
+
+            check_req = RequestFactory().post(
+                '/',
+                data=json.dumps({'action': 'check_id', 'user_id': '+91 98765-41619'}),
+                content_type='application/json',
+            )
+            check_req.session = {}
+            check_res = reset_password_request_view(check_req)
+            self.assertEqual(check_res.status_code, 200)
+            check_data = json.loads(check_res.content)
+            self.assertEqual(check_data['method'], 'sms')
+            self.assertEqual(check_data['matched_by'], 'phone')
+            self.assertTrue(check_data['has_email'])
+            self.assertTrue(check_data['has_sms'])
+            self.assertEqual(check_data['masked_phone'], '******1619')
+
+            send_req = RequestFactory().post(
+                '/',
+                data=json.dumps({'action': 'send_otp', 'user_id': '9876541619', 'method': 'sms'}),
+                content_type='application/json',
+            )
+            send_req.session = {}
+            send_res = reset_password_request_view(send_req)
+            self.assertEqual(send_res.status_code, 200)
+            req_arg = urlopen_mock.call_args.args[0]
+            sent_payload = json.loads(req_arg.data.decode('utf-8'))
+            self.assertEqual(sent_payload['to'], '+919876541619')
+            self.assertRegex(phone_user.reset_password_token, r'^\d{6}$')
+
+            verify_req = RequestFactory().post(
+                '/',
+                data=json.dumps({'action': 'verify_otp', 'user_id': '9876541619', 'otp': phone_user.reset_password_token}),
+                content_type='application/json',
+            )
+            verify_req.session = {}
+            verify_res = reset_password_request_view(verify_req)
+            self.assertEqual(verify_res.status_code, 200)
+            proof = json.loads(verify_res.content)['reset_proof']
+
+            # Simulate session cookie missing in WebView; signed reset_proof still works once
+            reset_req = RequestFactory().post(
+                '/',
+                data=json.dumps({'action': 'reset_now', 'user_id': '9876541619', 'new_password': 'brand-new-pass', 'reset_proof': proof}),
+                content_type='application/json',
+            )
+            reset_req.session = {}
+            reset_res = reset_password_request_view(reset_req)
+            self.assertEqual(reset_res.status_code, 200)
+            self.assertEqual(phone_user.password, hash_password('brand-new-pass'))
+
+            # Replay with same reset_proof must be rejected once token cleared
+            replay_req = RequestFactory().post(
+                '/',
+                data=json.dumps({'action': 'reset_now', 'user_id': '9876541619', 'new_password': 'another-pass', 'reset_proof': proof}),
+                content_type='application/json',
+            )
+            replay_req.session = {}
+            replay_res = reset_password_request_view(replay_req)
+            self.assertEqual(replay_res.status_code, 403)
+
+    @override_settings(
+        TWILIO_ACCOUNT_SID='AC_TEST',
+        TWILIO_AUTH_TOKEN='TOKEN_TEST',
+        TWILIO_VERIFY_SERVICE_SID='VA_TEST_SERVICE',
+        TWILIO_PHONE_NUMBER='',
+    )
+    @patch('core.views.Client')
+    def test_twilio_verify_send_and_check_flow(self, twilio_client):
+        twilio_client.return_value.verify.v2.services.return_value.verification_checks.create.return_value = SimpleNamespace(
+            status='approved'
+        )
+        with (
+            patch('core.views.UserProfile.objects.filter') as filter_users,
+            patch('core.views.PasswordChangeHistory.objects.create'),
+        ):
+            filter_users.return_value.first.return_value = self.user
+            send_res = self._post_reset('send_otp', method='sms')
+            self.assertEqual(send_res.status_code, 200)
+            self.assertEqual(self.user.reset_password_token, '__TWILIO_VERIFY__')
+
+            session = {}
+            verify_res = self._post_reset('verify_otp', session=session, otp='654321')
+            self.assertEqual(verify_res.status_code, 200)
+            reset_res = self._post_reset('reset_now', session=session, new_password='verify-ok-pass')
+            self.assertEqual(reset_res.status_code, 200)
+            self.assertEqual(self.user.password, hash_password('verify-ok-pass'))
+
+    @override_settings(
+        EMAIL_HOST_USER='',
+        EMAIL_HOST_PASSWORD='',
+        EMAIL_WEBHOOK_URL='https://script.google.com/macros/s/test/exec',
+    )
+    def test_email_webhook_json_rejection_returns_502(self):
+        self.user.email_address = 'reset@example.com'
+        fake_resp = Mock()
+        fake_resp.status = 200
+        fake_resp.read.return_value = b'{"ok": false, "message": "Quota exceeded"}'
+        fake_ctx = Mock()
+        fake_ctx.__enter__ = Mock(return_value=fake_resp)
+        fake_ctx.__exit__ = Mock(return_value=False)
+
+        with (
+            patch('core.views.UserProfile.objects.filter') as filter_users,
+            patch('urllib.request.urlopen', return_value=fake_ctx),
+        ):
+            filter_users.return_value.first.return_value = self.user
+            send_res = self._post_reset('send_otp', method='email')
+        self.assertEqual(send_res.status_code, 502)
+        self.assertEqual(self.user.reset_password_token, '')
+
+    def test_tm_reset_template_supports_phone_resend_and_reset_proof(self):
+        import pathlib
+        reset_html = (pathlib.Path(settings.BASE_DIR) / 'templates' / 'core' / 'TM reset.html').read_text(encoding='utf-8')
+        for marker in ('Enter your User ID, Email, or Phone', 'resendOtpBtn', 'changeAccountBtn', 'reset_proof'):
+            self.assertIn(marker, reset_html)
+
 
 class AnimatedStickerFrameTests(SimpleTestCase):
     def setUp(self):
