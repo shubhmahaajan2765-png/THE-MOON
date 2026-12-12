@@ -6370,7 +6370,7 @@ class ProfileFeedShareAndSpeedTests(SimpleTestCase):
         from contextlib import ExitStack
         with ExitStack() as stack:
             for target, new_obj in [
-                ('core.views.get_object_or_404', lambda cls, **kw: cls.objects.get(**kw)),
+                ('core.views.get_object_or_404', lambda cls_or_qs, **kw: (cls_or_qs.objects if hasattr(cls_or_qs, 'objects') else cls_or_qs).get(**kw)),
                 ('core.views.UserProfile.objects', users_mgr),
                 ('core.views.UserPost.objects', posts_mgr),
                 ('core.views.Group.objects', groups_mgr),
@@ -7111,6 +7111,213 @@ class ResponsiveSizeAndUniqueGroupUiTests(SimpleTestCase):
                 'MoonChatFX',
             ):
                 self.assertContains(gs_res, marker)
+
+
+class ProfileLiveRadioAndSettingsHistoryTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_profile_live_radio_tab_and_settings_unposted_history(self):
+        from contextlib import ExitStack
+        from datetime import timedelta
+        from .models import LiveRadioShowLike, LiveRadioVoiceComment
+        from .views import (
+            archive_unposted_radio_api,
+            live_radio_history_view,
+            post_live_radio_api,
+            profile_view,
+            settings_view,
+        )
+
+        creator = SimpleNamespace(
+            id='507f1f77bcf86cd799439101',
+            pk='507f1f77bcf86cd799439101',
+            user_id='radio_creator',
+            first_name='Radio',
+            last_name='Creator',
+            profile_picture=None,
+            is_private=False,
+            who_can_read='everyone',
+            who_can_radio='all_over',
+            who_can_like='everyone',
+            who_can_comment='everyone',
+            who_can_share='everyone',
+            blocked_users=_MemRadioQS([]),
+            website_link='',
+        )
+        other_user = SimpleNamespace(
+            id='507f1f77bcf86cd799439102',
+            pk='507f1f77bcf86cd799439102',
+            user_id='other_listener',
+            first_name='Other',
+            last_name='Listener',
+            profile_picture=None,
+            is_private=False,
+            who_can_read='everyone',
+            who_can_radio='all_over',
+            blocked_users=_MemRadioQS([]),
+        )
+        now = timezone.now()
+        rooms_store = [
+            _FakeRadioObject(
+                [],
+                id='507f1f77bcf86cd799439201',
+                pk='507f1f77bcf86cd799439201',
+                host=creator,
+                title='Creator Live Broadcast',
+                description='Streaming now',
+                status=LiveRadioRoom.STATUS_LIVE,
+                blocked_user_ids=[],
+                created_at=now - timedelta(minutes=5),
+                ended_at=None,
+                posted_at=None,
+            ),
+            _FakeRadioObject(
+                [],
+                id='507f1f77bcf86cd799439202',
+                pk='507f1f77bcf86cd799439202',
+                host=creator,
+                title='Creator Posted Show',
+                description='Published episode',
+                status=LiveRadioRoom.STATUS_POSTED,
+                blocked_user_ids=[],
+                created_at=now - timedelta(hours=2),
+                ended_at=now - timedelta(hours=1),
+                posted_at=now - timedelta(hours=1),
+            ),
+            _FakeRadioObject(
+                [],
+                id='507f1f77bcf86cd799439203',
+                pk='507f1f77bcf86cd799439203',
+                host=creator,
+                title='Finished Unposted Room',
+                description='Closed without posting',
+                status=LiveRadioRoom.STATUS_ENDED,
+                blocked_user_ids=[],
+                created_at=now - timedelta(hours=3),
+                ended_at=now - timedelta(hours=2),
+                posted_at=None,
+            ),
+            _FakeRadioObject(
+                [],
+                id='507f1f77bcf86cd799439204',
+                pk='507f1f77bcf86cd799439204',
+                host=creator,
+                title='To Be Archived Room',
+                description='User clicked do not post',
+                status=LiveRadioRoom.STATUS_ENDED,
+                blocked_user_ids=[],
+                created_at=now - timedelta(hours=4),
+                ended_at=now - timedelta(hours=3),
+                posted_at=None,
+            ),
+        ]
+        for r in rooms_store:
+            r._store = rooms_store
+
+        segments_store = [
+            _FakeRadioObject(
+                [],
+                id='507f1f77bcf86cd799439301',
+                pk='507f1f77bcf86cd799439301',
+                room=rooms_store[3],
+                speaker=creator,
+                seq=1,
+                segment_type=LiveRadioSegment.TYPE_AUDIO,
+                audio_file=SimpleNamespace(url='/media/radio_segments/unposted.webm'),
+                message_text='',
+                duration_seconds=12.0,
+                created_at=now - timedelta(hours=3),
+            ),
+        ]
+        rooms_mgr = _MemRadioManager(rooms_store, lambda oid: {'pk': str(oid)}, LiveRadioRoom)
+        segments_mgr = _MemRadioManager(segments_store, lambda oid: {'pk': str(oid)}, LiveRadioSegment)
+        users_mgr = _MemRadioManager([creator, other_user], lambda oid: {'pk': str(oid)}, UserProfile)
+        empty_mgr = _MemRadioManager([], lambda oid: {})
+
+        with ExitStack() as stack:
+            for target, new_obj in [
+                ('core.views.get_object_or_404', lambda cls_or_qs, **kw: (cls_or_qs.objects if hasattr(cls_or_qs, 'objects') else cls_or_qs).get(**kw)),
+                ('core.views.UserProfile.objects', users_mgr),
+                ('core.views.LiveRadioRoom.objects', rooms_mgr),
+                ('core.views.LiveRadioSegment.objects', segments_mgr),
+                ('core.views.LiveRadioParticipant.objects', _MemRadioManager([], lambda o: {}, LiveRadioParticipant)),
+                ('core.views.LiveRadioShowLike.objects', _MemRadioManager([], lambda o: {}, LiveRadioShowLike)),
+                ('core.views.LiveRadioVoiceComment.objects', _MemRadioManager([], lambda o: {}, LiveRadioVoiceComment)),
+                ('core.views.UserPost.objects', empty_mgr),
+                ('core.views.Product.objects', empty_mgr),
+                ('core.views.QA_Session.objects', empty_mgr),
+                ('core.views.VoiceNote.objects', empty_mgr),
+                ('core.views.follower_following.objects', empty_mgr),
+                ('core.views.TrackRequest.objects', empty_mgr),
+                ('core.views.MemoryFolder.objects', empty_mgr),
+                ('core.views.StoryMemory.objects', empty_mgr),
+                ('core.views.Group.objects', empty_mgr),
+                ('core.views.Message.objects', empty_mgr),
+            ]:
+                stack.enter_context(patch(target, new_obj))
+
+            # 1. Non-host forbidden from archiving room
+            bad_arch = self.factory.post('/radio/archive/507f1f77bcf86cd799439204/')
+            bad_arch.session = _FakeSession({'user_id': 'other_listener'})
+            self.assertEqual(archive_unposted_radio_api(bad_arch, '507f1f77bcf86cd799439204').status_code, 403)
+
+            # 2. Host saves unposted room to Settings History (keeps room & audio segments)
+            arch_req = self.factory.post('/radio/archive/507f1f77bcf86cd799439204/')
+            arch_req.session = _FakeSession({'user_id': 'radio_creator'})
+            arch_res = archive_unposted_radio_api(arch_req, '507f1f77bcf86cd799439204')
+            self.assertEqual(arch_res.status_code, 200)
+            self.assertEqual(json.loads(arch_res.content)['room']['status'], LiveRadioRoom.STATUS_SAVED_HISTORY)
+
+            # 3. Profile page has LIVE RADIO tab showing only creator's live + posted shows
+            prof_req = self.factory.get('/tm_profile/?tab=live_radio')
+            prof_req.session = _FakeSession({'user_id': 'radio_creator'})
+            prof_res = profile_view(prof_req)
+            self.assertEqual(prof_res.status_code, 200)
+            self.assertContains(prof_res, 'LIVE RADIO')
+            self.assertContains(prof_res, 'id="content-live_radio"')
+            self.assertContains(prof_res, 'Creator Live Broadcast')
+            self.assertContains(prof_res, 'Creator Posted Show')
+            self.assertNotContains(prof_res, 'Finished Unposted Room')
+            self.assertNotContains(prof_res, 'To Be Archived Room')
+
+            # 4. Settings menu contains Live Radio History box
+            set_req = self.factory.get('/settings/')
+            set_req.session = _FakeSession({'user_id': 'radio_creator'})
+            set_res = settings_view(set_req)
+            self.assertEqual(set_res.status_code, 200)
+            self.assertContains(set_res, 'Live Radio History')
+            self.assertContains(set_res, '/live_radio_history/')
+
+            # 5. Live Radio History view lists unposted sessions & audio clips, not posted/live ones
+            hist_req = self.factory.get('/live_radio_history/')
+            hist_req.session = _FakeSession({'user_id': 'radio_creator'})
+            hist_res = live_radio_history_view(hist_req)
+            self.assertEqual(hist_res.status_code, 200)
+            self.assertContains(hist_res, 'Finished Unposted Room')
+            self.assertContains(hist_res, 'To Be Archived Room')
+            self.assertContains(hist_res, '/media/radio_segments/unposted.webm')
+            self.assertNotContains(hist_res, 'Creator Live Broadcast')
+            self.assertNotContains(hist_res, 'Creator Posted Show')
+
+            # 6. Posting an unposted history session moves it to Profile LIVE RADIO tab
+            post_req = self.factory.post(
+                '/radio/post/507f1f77bcf86cd799439204/',
+                data=json.dumps({'title': 'Promoted From History'}),
+                content_type='application/json',
+            )
+            post_req.session = _FakeSession({'user_id': 'radio_creator'})
+            self.assertEqual(post_live_radio_api(post_req, '507f1f77bcf86cd799439204').status_code, 200)
+
+            prof_after = profile_view(prof_req)
+            self.assertContains(prof_after, 'Promoted From History')
+            hist_after = live_radio_history_view(hist_req)
+            self.assertNotContains(hist_after, 'Promoted From History')
+
+        import pathlib
+        radio_html = (pathlib.Path(settings.BASE_DIR) / 'templates' / 'core' / 'TM radio.html').read_text(encoding='utf-8')
+        self.assertIn('/radio/archive/', radio_html)
+
 
 
 

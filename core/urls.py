@@ -101,6 +101,7 @@ urlpatterns = [
     path('radio/speak/<str:room_id>/', views.speak_live_radio_api, name='speak_live_radio'),
     path('radio/block/<str:room_id>/', views.block_live_radio_user_api, name='block_live_radio_user'),
     path('radio/finish/<str:room_id>/', views.finish_live_radio_api, name='finish_live_radio'),
+    path('radio/archive/<str:room_id>/', views.archive_unposted_radio_api, name='archive_unposted_radio'),
     path('radio/post/<str:room_id>/', views.post_live_radio_api, name='post_live_radio'),
     path('radio/delete/<str:room_id>/', views.delete_posted_radio_api, name='delete_posted_radio'),
     path('radio/like/', views.toggle_radio_show_like_api, name='toggle_radio_show_like'),
@@ -127,6 +128,7 @@ urlpatterns = [
     path('privacy_orbit/', views.privacy_orbit_view, name='privacy_orbit_view'),
      # 7 more btn
     path('settings/', views.settings_view, name='settings'),
+    path('live_radio_history/', views.live_radio_history_view, name='live_radio_history'),
     path('account_center/', views.account_center_view, name='account_center'),
     path('your_info/', views.information_permissions_view, name='your_info'),
     path('personal_details/', views.personal_details, name='personal_details'),

@@ -583,6 +583,7 @@ class ProfileCard(MongoModel):
 class LiveRadioRoom(MongoModel):
     STATUS_LIVE = 'live'
     STATUS_ENDED = 'ended'
+    STATUS_SAVED_HISTORY = 'saved_history'
     STATUS_POSTED = 'posted'
 
     host = models.ForeignKey(

@@ -602,7 +602,7 @@
             <label class="subtext" for="postDescInput" style="display:block;margin-top:10px;">Show Description / Highlights</label>
             <textarea id="postDescInput" class="field" maxlength="300" placeholder="What was discussed in this live radio?"></textarea>
             <button id="publishShowBtn" type="button" class="btn btn-purple" style="margin-top: 14px;" onclick="postFinishedRadio()">Post to Start Radio (Purple Mic)</button>
-            <button id="discardShowBtn" type="button" class="btn btn-danger" style="width:100%;margin-top:10px;" onclick="discardFinishedRadio()">Discard &amp; Return to Lobby</button>
+            <button id="discardShowBtn" type="button" class="btn btn-soft" style="width:100%;margin-top:10px;" onclick="discardFinishedRadio()">Don't Post · Save to Settings History</button>
         </div>
     </div>
 
@@ -1386,7 +1386,7 @@
 
             window.discardFinishedRadio = async function () {
                 if (!currentRoom) return enterLobbyView();
-                await apiFetch('/radio/delete/' + encodeURIComponent(currentRoom.id) + '/', {
+                await apiFetch('/radio/archive/' + encodeURIComponent(currentRoom.id) + '/', {
                     method: 'POST',
                 });
                 enterLobbyView();

@@ -1,0 +1,540 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Live Radio History - The Ⲙ∞Ꮑ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --moon-blue: #5FBDFF;
+            --moon-purple: #a855f7;
+            --moon-pink: #ff1493;
+            --moon-green: #00f59b;
+            --moon-danger: #ff4c6a;
+        }
+
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        html, body {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+            overflow-x: clip;
+            background: #000000;
+            color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            padding-bottom: max(40px, env(safe-area-inset-bottom));
+            position: relative;
+        }
+
+        .bg-cosmos {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(60% 42% at 18% 12%, rgba(47, 13, 102, 0.58), transparent 64%),
+                radial-gradient(50% 40% at 88% 82%, rgba(95, 189, 255, 0.14), transparent 64%),
+                #000000;
+        }
+
+        @keyframes neonBeam {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 200% 50%; }
+        }
+
+        @keyframes cardEnter {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes eqDance {
+            0%, 100% { transform: scaleY(0.35); }
+            50% { transform: scaleY(1); }
+        }
+
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 25;
+            padding: max(14px, env(safe-area-inset-top)) 16px 14px;
+            background: rgba(8, 7, 16, 0.94);
+            backdrop-filter: blur(18px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        header::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--moon-purple), var(--moon-blue), var(--moon-pink), transparent);
+            background-size: 200% 100%;
+            animation: neonBeam 5s linear infinite;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .back-btn {
+            width: 38px;
+            height: 38px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            border: 1px solid rgba(95, 189, 255, 0.42);
+            background: rgba(20, 18, 34, 0.9);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        header h1 {
+            font-size: 1.05rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, #fff, var(--moon-blue), #e9d5ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .count-pill {
+            flex-shrink: 0;
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #e9d5ff;
+            background: rgba(168, 85, 247, 0.2);
+            border: 1px solid rgba(168, 85, 247, 0.45);
+        }
+
+        main {
+            position: relative;
+            z-index: 5;
+            width: min(100% - 24px, 640px);
+            margin: 18px auto 0;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .intro-banner {
+            padding: 13px 15px;
+            border-radius: 16px;
+            background: rgba(18, 14, 34, 0.85);
+            border: 1px solid rgba(95, 189, 255, 0.22);
+            font-size: 12.5px;
+            color: #cbd5e1;
+            line-height: 1.45;
+        }
+
+        .history-card {
+            padding: 16px;
+            border-radius: 20px;
+            background: linear-gradient(155deg, rgba(20, 15, 36, 0.94), rgba(8, 8, 14, 0.96));
+            border: 1px solid rgba(168, 85, 247, 0.3);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+            animation: cardEnter 0.32s ease both;
+        }
+
+        .card-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            color: #fde68a;
+            background: rgba(245, 158, 11, 0.16);
+            border: 1px solid rgba(251, 191, 36, 0.42);
+        }
+
+        .date-label {
+            font-size: 11px;
+            color: #94a3b8;
+        }
+
+        .show-title {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #ffffff;
+            margin-bottom: 5px;
+            overflow-wrap: anywhere;
+        }
+
+        .show-desc {
+            font-size: 12.5px;
+            color: #cbd5e1;
+            line-height: 1.42;
+            margin-bottom: 10px;
+        }
+
+        .stats-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-bottom: 12px;
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #bae6fd;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .player-box {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 11px 12px;
+            border-radius: 15px;
+            background: rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(95, 189, 255, 0.24);
+            margin-bottom: 12px;
+        }
+
+        .play-btn {
+            width: 42px;
+            height: 42px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, var(--moon-blue), var(--moon-purple));
+            color: #ffffff;
+            font-size: 14px;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+        }
+
+        .player-meta {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .player-status {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #e2e8f0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .player-sub {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+
+        .eq-bars {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            height: 22px;
+        }
+
+        .eq-bars span {
+            width: 3px;
+            height: 100%;
+            border-radius: 99px;
+            background: var(--moon-blue);
+            transform: scaleY(0.35);
+            transition: transform 0.2s;
+        }
+
+        .player-box.is-playing .eq-bars span {
+            animation: eqDance 0.65s ease-in-out infinite;
+        }
+
+        .player-box.is-playing .eq-bars span:nth-child(2) { animation-delay: 0.15s; background: var(--moon-purple); }
+        .player-box.is-playing .eq-bars span:nth-child(3) { animation-delay: 0.3s; background: var(--moon-pink); }
+        .player-box.is-playing .eq-bars span:nth-child(4) { animation-delay: 0.2s; }
+
+        .card-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .btn-post {
+            flex: 1;
+            min-width: 170px;
+            border: none;
+            border-radius: 13px;
+            padding: 11px 14px;
+            background: linear-gradient(135deg, var(--moon-purple), var(--moon-pink));
+            color: #ffffff;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+        }
+
+        .btn-del {
+            border: 1px solid rgba(255, 76, 106, 0.45);
+            border-radius: 13px;
+            padding: 11px 14px;
+            background: rgba(255, 76, 106, 0.12);
+            color: #fda4af;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 56px 20px;
+            border-radius: 22px;
+            background: rgba(14, 12, 24, 0.85);
+            border: 1px dashed rgba(95, 189, 255, 0.28);
+            color: #94a3b8;
+        }
+
+        .empty-state i {
+            font-size: 32px;
+            color: var(--moon-purple);
+            margin-bottom: 12px;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-cosmos" aria-hidden="true"></div>
+    <form style="display:none">{% csrf_token %}</form>
+
+    <header>
+        <div class="header-left">
+            <button type="button" class="back-btn" onclick="window.location.href='/settings/'" aria-label="Back to Settings">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <h1>Live Radio History</h1>
+        </div>
+        <span class="count-pill" id="historyCountPill">{{ history_shows|length }} Unposted</span>
+    </header>
+
+    <main id="historyList">
+        <div class="intro-banner">
+            <i class="fa-solid fa-tower-broadcast" style="color:var(--moon-blue);margin-right:6px;"></i>
+            Yahan aapke wo saare started live voice radio sessions stored hain jinhe aapne public post nahi kiya. Aap inhe sun sakte hain ya kabhi bhi Profile par post kar sakte hain.
+        </div>
+
+        {% for show in history_shows %}
+        <article class="history-card" id="history-card-{{ show.id }}">
+            <div class="card-top">
+                <span class="status-badge"><i class="fa-solid fa-box-archive"></i> NOT POSTED</span>
+                <span class="date-label">{% if show.ended_at %}{{ show.ended_at|date:"M j, Y · g:i A" }}{% else %}{{ show.created_at|date:"M j, Y · g:i A" }}{% endif %}</span>
+            </div>
+
+            <div class="show-title">{{ show.title }}</div>
+            {% if show.description %}
+            <div class="show-desc">{{ show.description }}</div>
+            {% endif %}
+
+            <div class="stats-chips">
+                <span class="chip"><i class="fa-solid fa-users"></i> {{ show.participant_count }} Listeners</span>
+                <span class="chip"><i class="fa-solid fa-waveform-lines"></i> {{ show.clip_count }} Voice Clips</span>
+                {% for spk in show.speakers %}
+                <span class="chip">@{{ spk }}</span>
+                {% endfor %}
+            </div>
+
+            <div class="player-box" id="history-player-{{ show.id }}" data-clips="{{ show.audio_clips_json|escape }}">
+                <button type="button" class="play-btn" onclick="toggleHistoryPlay('{{ show.id }}', this)" aria-label="Play session">
+                    <i class="fa-solid fa-play"></i>
+                </button>
+                <div class="player-meta">
+                    <div class="player-status" id="history-status-{{ show.id }}">
+                        {% if show.clip_count %}Tap play to listen recorded voice radio{% else %}No audio clips recorded{% endif %}
+                    </div>
+                    <div class="player-sub" id="history-sub-{{ show.id }}">@{{ user.user_id }}</div>
+                </div>
+                <div class="eq-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            </div>
+
+            <div class="card-actions">
+                <button type="button" class="btn-post" onclick="postHistoryRadio('{{ show.id }}', '{{ show.title|escapejs }}', this)">
+                    <i class="fa-solid fa-paper-plane"></i> Post to Profile &amp; Start Radio
+                </button>
+                <button type="button" class="btn-del" onclick="deleteHistoryRadio('{{ show.id }}')" aria-label="Delete session">
+                    <i class="fa-solid fa-trash"></i> Delete
+                </button>
+            </div>
+        </article>
+        {% empty %}
+        <div class="empty-state" id="historyEmptyState">
+            <i class="fa-solid fa-radio"></i>
+            <strong style="color:#fff;display:block;margin-bottom:6px;">No Unposted Live Radio Sessions</strong>
+            <span>Jab aap koi Live Radio start karke post kiye bina end/save karenge, wo yahan store ho jaayega.</span>
+        </div>
+        {% endfor %}
+    </main>
+
+    <script>
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '';
+        let activeAudio = null;
+        let activeShowId = null;
+
+        function stopActiveAudio() {
+            if (activeAudio) {
+                activeAudio.pause();
+                activeAudio.src = '';
+                activeAudio = null;
+            }
+            if (activeShowId) {
+                const box = document.getElementById('history-player-' + activeShowId);
+                if (box) {
+                    box.classList.remove('is-playing');
+                    const icon = box.querySelector('.play-btn i');
+                    if (icon) icon.className = 'fa-solid fa-play';
+                }
+            }
+            activeShowId = null;
+        }
+
+        function toggleHistoryPlay(roomId) {
+            const box = document.getElementById('history-player-' + roomId);
+            if (!box) return;
+            if (activeShowId === roomId) {
+                stopActiveAudio();
+                return;
+            }
+            stopActiveAudio();
+
+            let clips = [];
+            try { clips = JSON.parse(box.dataset.clips || '[]'); } catch (e) { clips = []; }
+            if (!clips.length) {
+                alert('No recorded voice clips found in this live radio session.');
+                return;
+            }
+
+            let idx = 0;
+            activeShowId = roomId;
+            box.classList.add('is-playing');
+            const icon = box.querySelector('.play-btn i');
+            if (icon) icon.className = 'fa-solid fa-pause';
+
+            function playNextClip() {
+                if (activeShowId !== roomId) return;
+                if (idx >= clips.length) {
+                    const statusEl = document.getElementById('history-status-' + roomId);
+                    if (statusEl) statusEl.textContent = 'Finished (' + clips.length + ' clips)';
+                    stopActiveAudio();
+                    return;
+                }
+                const clip = clips[idx];
+                const statusEl = document.getElementById('history-status-' + roomId);
+                const subEl = document.getElementById('history-sub-' + roomId);
+                if (statusEl) statusEl.textContent = 'Playing clip ' + (idx + 1) + ' of ' + clips.length;
+                if (subEl) subEl.textContent = '@' + (clip.speaker_id || 'speaker');
+
+                activeAudio = new Audio(clip.audio_url);
+                activeAudio.onended = () => { idx += 1; playNextClip(); };
+                activeAudio.onerror = () => { idx += 1; playNextClip(); };
+                activeAudio.play().catch(() => { stopActiveAudio(); });
+            }
+
+            playNextClip();
+        }
+
+        async function postHistoryRadio(roomId, title, btn) {
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Posting...';
+            }
+            try {
+                const res = await fetch('/radio/post/' + encodeURIComponent(roomId) + '/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                    body: JSON.stringify({ title: title || '' })
+                });
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    alert(data.message || 'Unable to post this live radio.');
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Post to Profile & Start Radio';
+                    }
+                    return;
+                }
+                window.location.href = '/tm_profile/?tab=live_radio';
+            } catch (err) {
+                alert('Network error while posting.');
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Post to Profile & Start Radio';
+                }
+            }
+        }
+
+        async function deleteHistoryRadio(roomId) {
+            if (!(await moonConfirm('Permanently delete this live radio from history?'))) return;
+            if (activeShowId === roomId) stopActiveAudio();
+            const res = await fetch('/radio/delete/' + encodeURIComponent(roomId) + '/', {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrfToken }
+            });
+            const data = await res.json();
+            if (!res.ok || data.status !== 'success') {
+                alert(data.message || 'Could not delete session.');
+                return;
+            }
+            const card = document.getElementById('history-card-' + roomId);
+            if (card) card.remove();
+            const remaining = document.querySelectorAll('.history-card').length;
+            const pill = document.getElementById('historyCountPill');
+            if (pill) pill.textContent = remaining + ' Unposted';
+            if (remaining === 0) {
+                document.getElementById('historyList').insertAdjacentHTML(
+                    'beforeend',
+                    '<div class="empty-state"><i class="fa-solid fa-radio"></i><strong style="color:#fff;display:block;margin-bottom:6px;">No Unposted Live Radio Sessions</strong><span>Jab aap koi Live Radio start karke post kiye bina end/save karenge, wo yahan store ho jaayega.</span></div>'
+                );
+            }
+        }
+    </script>
+</body>
+</html>

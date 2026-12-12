@@ -2588,6 +2588,14 @@ def profile_view(request, u_id=None):
     else:
         memory_stories = []
 
+    profile_live_radios = _load_profile_live_radios(
+        me,
+        target_user,
+        is_own_profile,
+        can_view_content,
+        access_cache if not is_own_profile else {},
+    )
+
     context = {
         'is_blocked': is_blocked_by_me,
         'user': target_user,
@@ -2597,6 +2605,8 @@ def profile_view(request, u_id=None):
         'market_products': market_products,
         'user_qa_sessions': user_qa_sessions,
         'voice_notes': voice_notes,
+        'profile_live_radios': profile_live_radios,
+        'initial_tab': (request.GET.get('tab') or '').strip(),
         'post_count': p_count,
         'followers_count': f_count,
         'following_count': fg_count,
@@ -5540,6 +5550,15 @@ def _build_live_lobby_payload(viewer):
     }
 
 
+def _sort_dt_timestamp(dt):
+    if not dt:
+        return 0.0
+    try:
+        return float(dt.timestamp())
+    except Exception:
+        return 0.0
+
+
 def _serialize_radio_show_card(room, me, access_cache, like_counts, liked_room_ids, comment_counts):
     segments = list(
         LiveRadioSegment.objects.filter(room=room).select_related('speaker').order_by('seq')
@@ -5566,10 +5585,13 @@ def _serialize_radio_show_card(room, me, access_cache, like_counts, liked_room_i
         'id': rid,
         'title': room.title,
         'description': room.description or '',
+        'status': room.status,
         'host': room.host,
         'host_avatar': _avatar_url_for_profile(room.host),
         'is_host': room.host.user_id == me.user_id,
         'is_live': room.status == LiveRadioRoom.STATUS_LIVE,
+        'created_at': room.created_at,
+        'ended_at': room.ended_at,
         'posted_at': room.posted_at or room.created_at,
         'participant_count': max(participant_count, len(speaker_ids), 1),
         'clip_count': len(audio_clips),
@@ -5584,6 +5606,75 @@ def _serialize_radio_show_card(room, me, access_cache, like_counts, liked_room_i
         'can_share': _can_access_owner_setting(me, room.host, 'who_can_share', cache=access_cache),
         'live_join_url': f'/radio/?room={rid}',
     }
+
+
+def _serialize_radio_shows_batch(rooms, me, access_cache=None):
+    if not rooms:
+        return []
+    cache = access_cache if access_cache is not None else {}
+    valid_room_oids = []
+    for room in rooms:
+        try:
+            valid_room_oids.append(ObjectId(str(room.id)))
+        except (InvalidId, TypeError, ValueError):
+            pass
+
+    like_counts = {}
+    liked_room_ids = set()
+    comment_counts = {}
+    me_uid = getattr(me, 'user_id', None)
+    me_pk = getattr(me, 'pk', None)
+    if valid_room_oids:
+        try:
+            for like in LiveRadioShowLike.objects.filter(room_id__in=valid_room_oids):
+                rid = str(getattr(like, 'room_id', getattr(getattr(like, 'room', None), 'id', '')))
+                if not rid:
+                    continue
+                like_counts[rid] = like_counts.get(rid, 0) + 1
+                like_uid = getattr(like, 'user_id', None)
+                if like_uid == me_pk or getattr(getattr(like, 'user', None), 'user_id', None) == me_uid:
+                    liked_room_ids.add(rid)
+        except Exception:
+            pass
+        try:
+            for vc in LiveRadioVoiceComment.objects.filter(room_id__in=valid_room_oids):
+                rid = str(getattr(vc, 'room_id', getattr(getattr(vc, 'room', None), 'id', '')))
+                if rid:
+                    comment_counts[rid] = comment_counts.get(rid, 0) + 1
+        except Exception:
+            pass
+
+    return [
+        _serialize_radio_show_card(room, me, cache, like_counts, liked_room_ids, comment_counts)
+        for room in rooms
+    ]
+
+
+def _load_profile_live_radios(me, target_user, is_own_profile, can_view_content, access_cache=None):
+    if not can_view_content:
+        return []
+    cache = access_cache if access_cache is not None else {}
+    if not is_own_profile and not _can_access_owner_setting(me, target_user, 'who_can_radio', cache=cache):
+        return []
+    try:
+        rooms = list(
+            LiveRadioRoom.objects.filter(host=target_user)
+            .select_related('host')
+            .order_by('-created_at')[:60]
+        )
+    except Exception:
+        return []
+
+    visible_statuses = {LiveRadioRoom.STATUS_LIVE, LiveRadioRoom.STATUS_POSTED}
+    filtered = [r for r in rooms if getattr(r, 'status', '') in visible_statuses]
+    filtered.sort(
+        key=lambda r: (
+            1 if getattr(r, 'status', '') == LiveRadioRoom.STATUS_LIVE else 0,
+            _sort_dt_timestamp(getattr(r, 'posted_at', None) or getattr(r, 'created_at', None)),
+        ),
+        reverse=True,
+    )
+    return _serialize_radio_shows_batch(filtered, me, cache)
 
 
 def start_radio_view(request):
@@ -5616,44 +5707,8 @@ def start_radio_view(request):
         if _can_access_owner_setting(me, room.host, 'who_can_radio', cache=access_cache)
     ]
 
-    valid_room_oids = []
-    for room in visible_live_rooms + visible_posted_rooms:
-        try:
-            valid_room_oids.append(ObjectId(str(room.id)))
-        except (InvalidId, TypeError, ValueError):
-            pass
-
-    like_counts = {}
-    liked_room_ids = set()
-    comment_counts = {}
-    if valid_room_oids:
-        try:
-            for like in LiveRadioShowLike.objects.filter(room_id__in=valid_room_oids):
-                rid = str(getattr(like, 'room_id', getattr(getattr(like, 'room', None), 'id', '')))
-                if not rid:
-                    continue
-                like_counts[rid] = like_counts.get(rid, 0) + 1
-                like_uid = getattr(like, 'user_id', None)
-                if like_uid == me.pk or getattr(getattr(like, 'user', None), 'user_id', None) == user_id:
-                    liked_room_ids.add(rid)
-        except Exception:
-            pass
-        try:
-            for vc in LiveRadioVoiceComment.objects.filter(room_id__in=valid_room_oids):
-                rid = str(getattr(vc, 'room_id', getattr(getattr(vc, 'room', None), 'id', '')))
-                if rid:
-                    comment_counts[rid] = comment_counts.get(rid, 0) + 1
-        except Exception:
-            pass
-
-    live_shows = [
-        _serialize_radio_show_card(room, me, access_cache, like_counts, liked_room_ids, comment_counts)
-        for room in visible_live_rooms
-    ]
-    posted_shows = [
-        _serialize_radio_show_card(room, me, access_cache, like_counts, liked_room_ids, comment_counts)
-        for room in visible_posted_rooms
-    ]
+    live_shows = _serialize_radio_shows_batch(visible_live_rooms, me, access_cache)
+    posted_shows = _serialize_radio_shows_batch(visible_posted_rooms, me, access_cache)
 
     try:
         my_friends = _get_moon_mates_for_user(me, limit=60, include_public_fallback=False)
@@ -6066,6 +6121,61 @@ def finish_live_radio_api(request, room_id):
         'status': 'success',
         'room': _serialize_radio_room(room, me),
     })
+
+
+@require_POST
+def archive_unposted_radio_api(request, room_id):
+    user_id = request.session.get('user_id')
+    if not user_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+    me = UserProfile.objects.filter(user_id=user_id).first()
+    if not me:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+    room = _get_radio_room_or_404(room_id)
+    if room.host.user_id != me.user_id:
+        return JsonResponse({'status': 'error', 'message': 'Only the host can save this live radio.'}, status=403)
+
+    if room.status != LiveRadioRoom.STATUS_POSTED:
+        room.status = LiveRadioRoom.STATUS_SAVED_HISTORY
+        if room.ended_at is None:
+            room.ended_at = timezone.now()
+        room.save(update_fields=['status', 'ended_at'])
+
+    return JsonResponse({
+        'status': 'success',
+        'history_url': '/live_radio_history/',
+        'room': _serialize_radio_room(room, me),
+    })
+
+
+def live_radio_history_view(request):
+    user_id = request.session.get('user_id')
+    if not user_id:
+        return redirect('tm_enters')
+    me = UserProfile.objects.filter(user_id=user_id).first()
+    if not me:
+        return redirect('tm_enters')
+
+    rooms = list(
+        LiveRadioRoom.objects.filter(host=me)
+        .select_related('host')
+        .order_by('-created_at')[:80]
+    )
+    unposted_statuses = {LiveRadioRoom.STATUS_ENDED, LiveRadioRoom.STATUS_SAVED_HISTORY}
+    unposted_rooms = [r for r in rooms if getattr(r, 'status', '') in unposted_statuses]
+    unposted_rooms.sort(
+        key=lambda r: _sort_dt_timestamp(getattr(r, 'ended_at', None) or getattr(r, 'created_at', None)),
+        reverse=True,
+    )
+    history_shows = _serialize_radio_shows_batch(unposted_rooms, me)
+
+    response = render(request, 'core/TM live radio history.html', {
+        'user': me,
+        'history_shows': history_shows,
+    })
+    response['Cache-Control'] = 'private, no-store'
+    return response
 
 
 @require_POST
