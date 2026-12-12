@@ -100,6 +100,7 @@ urlpatterns = [
     path('radio/state/<str:room_id>/', views.live_radio_state_api, name='live_radio_state'),
     path('radio/speak/<str:room_id>/', views.speak_live_radio_api, name='speak_live_radio'),
     path('radio/block/<str:room_id>/', views.block_live_radio_user_api, name='block_live_radio_user'),
+    path('radio/permissions/<str:room_id>/', views.update_live_radio_permissions_api, name='update_live_radio_permissions'),
     path('radio/finish/<str:room_id>/', views.finish_live_radio_api, name='finish_live_radio'),
     path('radio/archive/<str:room_id>/', views.archive_unposted_radio_api, name='archive_unposted_radio'),
     path('radio/post/<str:room_id>/', views.post_live_radio_api, name='post_live_radio'),

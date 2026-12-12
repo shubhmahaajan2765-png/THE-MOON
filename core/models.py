@@ -585,6 +585,9 @@ class LiveRadioRoom(MongoModel):
     STATUS_ENDED = 'ended'
     STATUS_SAVED_HISTORY = 'saved_history'
     STATUS_POSTED = 'posted'
+    MIC_EVERYONE = 'everyone'
+    MIC_NONE = 'none'
+    MIC_MANUAL = 'manual'
 
     host = models.ForeignKey(
         UserProfile,
@@ -594,6 +597,9 @@ class LiveRadioRoom(MongoModel):
     title = models.CharField(max_length=120)
     description = models.TextField(blank=True, default='')
     status = models.CharField(max_length=20, default=STATUS_LIVE)
+    mic_policy = models.CharField(max_length=20, default=MIC_EVERYONE)
+    allowed_speaker_ids = models.JSONField(default=list, blank=True)
+    muted_chat_user_ids = models.JSONField(default=list, blank=True)
     blocked_user_ids = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     ended_at = models.DateTimeField(null=True, blank=True)

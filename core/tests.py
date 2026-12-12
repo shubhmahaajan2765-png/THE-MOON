@@ -7320,6 +7320,191 @@ class ProfileLiveRadioAndSettingsHistoryTests(SimpleTestCase):
         self.assertIn('/radio/archive/', radio_html)
 
 
+class LiveRadioPermissionsAndSessionsTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_mic_policy_manual_allow_toggle_and_separate_voice_chat_sessions(self):
+        from contextlib import ExitStack
+        from .views import (
+            join_live_radio_api,
+            live_radio_state_api,
+            radio_view,
+            speak_live_radio_api,
+            start_live_radio_api,
+            update_live_radio_permissions_api,
+        )
+
+        host = SimpleNamespace(
+            id='507f1f77bcf86cd799439501', pk='507f1f77bcf86cd799439501',
+            user_id='call_host', first_name='Host', last_name='User',
+            profile_picture=None, is_private=False, who_can_radio='all_over',
+            blocked_users=_MemRadioQS([]),
+        )
+        guest = SimpleNamespace(
+            id='507f1f77bcf86cd799439502', pk='507f1f77bcf86cd799439502',
+            user_id='call_guest', first_name='Guest', last_name='User',
+            profile_picture=None, is_private=False, who_can_radio='all_over',
+            blocked_users=_MemRadioQS([]),
+        )
+        rooms_store = []
+        parts_store = []
+        segs_store = []
+        rooms_mgr = _MemRadioManager(
+            rooms_store,
+            lambda oid: {
+                '_id': oid, 'id': oid, 'pk': oid,
+                'status': LiveRadioRoom.STATUS_LIVE,
+                'mic_policy': LiveRadioRoom.MIC_EVERYONE,
+                'allowed_speaker_ids': [], 'muted_chat_user_ids': [], 'blocked_user_ids': [],
+                'created_at': timezone.now(), 'ended_at': None, 'posted_at': None,
+            },
+            LiveRadioRoom,
+        )
+        parts_mgr = _MemRadioManager(
+            parts_store,
+            lambda oid: {
+                '_id': oid, 'id': oid, 'pk': oid,
+                'state': LiveRadioParticipant.STATE_JOINED,
+                'joined_at': timezone.now(), 'last_seen_at': timezone.now(),
+            },
+            LiveRadioParticipant,
+        )
+        segs_mgr = _MemRadioManager(
+            segs_store,
+            lambda oid: {
+                '_id': oid, 'id': oid, 'pk': oid,
+                'seq': len(segs_store) + 1, 'audio_file': None,
+                'message_text': '', 'duration_seconds': 0.0, 'created_at': timezone.now(),
+            },
+            LiveRadioSegment,
+        )
+        users_mgr = _MemRadioManager([host, guest], lambda oid: {'pk': str(oid)}, UserProfile)
+
+        with ExitStack() as stack:
+            for target, new_obj in [
+                ('core.views.get_object_or_404', lambda cls_or_qs, **kw: (cls_or_qs.objects if hasattr(cls_or_qs, 'objects') else cls_or_qs).get(**kw)),
+                ('core.views.UserProfile.objects', users_mgr),
+                ('core.views.LiveRadioRoom.objects', rooms_mgr),
+                ('core.views.LiveRadioParticipant.objects', parts_mgr),
+                ('core.views.LiveRadioSegment.objects', segs_mgr),
+                ('core.views.BlockList.objects', _MemRadioManager([], lambda o: {})),
+                ('core.views.follower_following.objects', _MemRadioManager([], lambda o: {})),
+                ('core.views._can_access_owner_setting', lambda *a, **k: True),
+            ]:
+                stack.enter_context(patch(target, new_obj))
+
+            # Render TM radio.html and verify 3 options + calling stream + split Voice/Chat sessions
+            page_req = self.factory.get('/radio/')
+            page_req.session = _FakeSession({'user_id': 'call_host'})
+            page_res = radio_view(page_req)
+            self.assertEqual(page_res.status_code, 200)
+            for marker in (
+                'Allow for Everyone',
+                'Not for Anyone',
+                'Choose Manually',
+                'voiceSessionPanel',
+                'chatSessionPanel',
+                'switchSessionTab',
+                'encodeWavFromPcm',
+                'toggleUserPermission',
+            ):
+                self.assertContains(page_res, marker)
+
+            # Host starts room in "none" (Not for Anyone) mode
+            start_req = self.factory.post(
+                '/radio/start/',
+                data=json.dumps({'title': 'Calling Stage', 'mic_policy': LiveRadioRoom.MIC_NONE}),
+                content_type='application/json',
+            )
+            start_req.session = _FakeSession({'user_id': 'call_host'})
+            start_res = start_live_radio_api(start_req)
+            self.assertEqual(start_res.status_code, 200)
+            room_id = json.loads(start_res.content)['room']['id']
+
+            # Guest joins
+            join_req = self.factory.post(f'/radio/join/{room_id}/')
+            join_req.session = _FakeSession({'user_id': 'call_guest'})
+            join_data = json.loads(join_live_radio_api(join_req, room_id).content)
+            self.assertFalse(join_data['room']['can_speak'])
+            self.assertTrue(join_data['room']['can_chat'])
+
+            # In "none" mode, guest mic blocked (403) while guest chat still allowed (200)
+            clip1 = SimpleUploadedFile('c1.wav', b'RIFF0000WAVE', content_type='audio/wav')
+            deny_mic_req = self.factory.post(f'/radio/speak/{room_id}/', data={'audio': clip1, 'duration': '1.8'})
+            deny_mic_req.session = _FakeSession({'user_id': 'call_guest'})
+            self.assertEqual(speak_live_radio_api(deny_mic_req, room_id).status_code, 403)
+
+            chat_req = self.factory.post(
+                f'/radio/speak/{room_id}/',
+                data=json.dumps({'message_text': 'Can I speak?'}),
+                content_type='application/json',
+            )
+            chat_req.session = _FakeSession({'user_id': 'call_guest'})
+            self.assertEqual(speak_live_radio_api(chat_req, room_id).status_code, 200)
+
+            # Non-host cannot change permissions (403)
+            bad_perm = self.factory.post(
+                f'/radio/permissions/{room_id}/',
+                data=json.dumps({'mic_policy': LiveRadioRoom.MIC_EVERYONE}),
+                content_type='application/json',
+            )
+            bad_perm.session = _FakeSession({'user_id': 'call_guest'})
+            self.assertEqual(update_live_radio_permissions_api(bad_perm, room_id).status_code, 403)
+
+            # Host switches to manual & allows guest mic ON
+            allow_req = self.factory.post(
+                f'/radio/permissions/{room_id}/',
+                data=json.dumps({'mic_policy': LiveRadioRoom.MIC_MANUAL, 'target_user_id': 'call_guest', 'action': 'allow_mic'}),
+                content_type='application/json',
+            )
+            allow_req.session = _FakeSession({'user_id': 'call_host'})
+            allow_res = update_live_radio_permissions_api(allow_req, room_id)
+            self.assertEqual(allow_res.status_code, 200)
+            allow_room = json.loads(allow_res.content)['room']
+            self.assertEqual(allow_room['mic_policy'], LiveRadioRoom.MIC_MANUAL)
+            self.assertEqual(allow_room['voice_session_count'], 2)
+
+            # State shows joined count + guest now has can_speak=True
+            st_req = self.factory.get(f'/radio/state/{room_id}/')
+            st_req.session = _FakeSession({'user_id': 'call_guest'})
+            st_data = json.loads(live_radio_state_api(st_req, room_id).content)
+            self.assertTrue(st_data['room']['can_speak'])
+            guest_row = [p for p in st_data['participants'] if p['user_id'] == 'call_guest'][0]
+            self.assertTrue(guest_row['can_speak'])
+            self.assertTrue(guest_row['is_manual_mic'])
+
+            # Guest streams continuous wav voice clip cleanly (200)
+            clip2 = SimpleUploadedFile('c2.wav', b'RIFF0000WAVE', content_type='audio/wav')
+            ok_mic_req = self.factory.post(f'/radio/speak/{room_id}/', data={'audio': clip2, 'duration': '1.9'})
+            ok_mic_req.session = _FakeSession({'user_id': 'call_guest'})
+            self.assertEqual(speak_live_radio_api(ok_mic_req, room_id).status_code, 200)
+
+            # Host revokes guest mic -> mic rejected (403) again, and host can mute/unmute chat too
+            rev_req = self.factory.post(
+                f'/radio/permissions/{room_id}/',
+                data=json.dumps({'target_user_id': 'call_guest', 'action': 'revoke_mic'}),
+                content_type='application/json',
+            )
+            rev_req.session = _FakeSession({'user_id': 'call_host'})
+            self.assertEqual(update_live_radio_permissions_api(rev_req, room_id).status_code, 200)
+
+            clip3 = SimpleUploadedFile('c3.wav', b'RIFF0000WAVE', content_type='audio/wav')
+            revoked_mic_req = self.factory.post(f'/radio/speak/{room_id}/', data={'audio': clip3, 'duration': '1.8'})
+            revoked_mic_req.session = _FakeSession({'user_id': 'call_guest'})
+            self.assertEqual(speak_live_radio_api(revoked_mic_req, room_id).status_code, 403)
+
+            mute_chat_req = self.factory.post(
+                f'/radio/permissions/{room_id}/',
+                data=json.dumps({'target_user_id': 'call_guest', 'action': 'mute_chat'}),
+                content_type='application/json',
+            )
+            mute_chat_req.session = _FakeSession({'user_id': 'call_host'})
+            self.assertEqual(update_live_radio_permissions_api(mute_chat_req, room_id).status_code, 200)
+            self.assertEqual(speak_live_radio_api(chat_req, room_id).status_code, 403)
+
+
+
 
 
 

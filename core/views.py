@@ -5409,6 +5409,40 @@ def _user_is_radio_blocked(room, user):
     )
 
 
+def _get_room_mic_policy(room):
+    policy = getattr(room, 'mic_policy', LiveRadioRoom.MIC_EVERYONE) or LiveRadioRoom.MIC_EVERYONE
+    if policy not in {LiveRadioRoom.MIC_EVERYONE, LiveRadioRoom.MIC_NONE, LiveRadioRoom.MIC_MANUAL}:
+        return LiveRadioRoom.MIC_EVERYONE
+    return policy
+
+
+def _can_user_speak_in_room(room, user):
+    if not user:
+        return False
+    if user.user_id == room.host.user_id:
+        return True
+    if _user_is_radio_blocked(room, user):
+        return False
+    policy = _get_room_mic_policy(room)
+    if policy == LiveRadioRoom.MIC_EVERYONE:
+        return True
+    if policy == LiveRadioRoom.MIC_NONE:
+        return False
+    allowed = getattr(room, 'allowed_speaker_ids', None) or []
+    return user.user_id in allowed
+
+
+def _can_user_chat_in_room(room, user):
+    if not user:
+        return False
+    if user.user_id == room.host.user_id:
+        return True
+    if _user_is_radio_blocked(room, user):
+        return False
+    muted = getattr(room, 'muted_chat_user_ids', None) or []
+    return user.user_id not in muted
+
+
 def _serialize_radio_room(room, viewer):
     participants = list(
         LiveRadioParticipant.objects.filter(room=room, state=LiveRadioParticipant.STATE_JOINED)
@@ -5418,16 +5452,25 @@ def _serialize_radio_room(room, viewer):
         room=room,
         segment_type=LiveRadioSegment.TYPE_AUDIO,
     ).count()
+    voice_count = sum(1 for p in participants if _can_user_speak_in_room(room, p.user))
+    chat_count = sum(1 for p in participants if _can_user_chat_in_room(room, p.user))
     return {
         'id': str(room.id),
         'title': room.title,
         'description': room.description or '',
         'status': room.status,
+        'mic_policy': _get_room_mic_policy(room),
+        'allowed_speaker_ids': list(getattr(room, 'allowed_speaker_ids', None) or []),
+        'muted_chat_user_ids': list(getattr(room, 'muted_chat_user_ids', None) or []),
         'host_id': room.host.user_id,
         'host_name': f'{room.host.first_name} {room.host.last_name}'.strip() or room.host.user_id,
         'host_avatar': _avatar_url_for_profile(room.host),
         'is_host': bool(viewer and viewer.user_id == room.host.user_id),
+        'can_speak': _can_user_speak_in_room(room, viewer),
+        'can_chat': _can_user_chat_in_room(room, viewer),
         'active_count': len(participants),
+        'voice_session_count': voice_count,
+        'chat_session_count': chat_count,
         'clip_count': clip_count,
         'created_at': room.created_at.isoformat() if room.created_at else '',
         'ended_at': room.ended_at.isoformat() if room.ended_at else '',
@@ -5791,16 +5834,22 @@ def start_live_radio_api(request):
 
     title = ''
     description = ''
+    mic_policy = LiveRadioRoom.MIC_EVERYONE
     if request.content_type and 'application/json' in request.content_type:
         try:
             payload = json.loads(request.body.decode('utf-8'))
             title = str(payload.get('title') or '').strip()
             description = str(payload.get('description') or '').strip()
+            mic_policy = str(payload.get('mic_policy') or LiveRadioRoom.MIC_EVERYONE).strip()
         except (json.JSONDecodeError, UnicodeDecodeError):
             return JsonResponse({'status': 'error', 'message': 'Invalid request payload.'}, status=400)
     else:
         title = (request.POST.get('title') or '').strip()
         description = (request.POST.get('description') or '').strip()
+        mic_policy = (request.POST.get('mic_policy') or LiveRadioRoom.MIC_EVERYONE).strip()
+
+    if mic_policy not in {LiveRadioRoom.MIC_EVERYONE, LiveRadioRoom.MIC_NONE, LiveRadioRoom.MIC_MANUAL}:
+        mic_policy = LiveRadioRoom.MIC_EVERYONE
 
     if not title:
         title = f"@{me.user_id}'s Live Radio"
@@ -5810,6 +5859,9 @@ def start_live_radio_api(request):
         title=title[:120],
         description=description[:500],
         status=LiveRadioRoom.STATUS_LIVE,
+        mic_policy=mic_policy,
+        allowed_speaker_ids=[],
+        muted_chat_user_ids=[],
         blocked_user_ids=[],
     )
     LiveRadioParticipant.objects.create(
@@ -5938,6 +5990,9 @@ def live_radio_state_api(request, room_id):
             'full_name': f'{p.user.first_name} {p.user.last_name}'.strip() or p.user.user_id,
             'avatar': _avatar_url_for_profile(p.user),
             'is_host': p.user.user_id == room.host.user_id,
+            'can_speak': _can_user_speak_in_room(room, p.user),
+            'is_manual_mic': p.user.user_id in (getattr(room, 'allowed_speaker_ids', None) or []),
+            'can_chat': _can_user_chat_in_room(room, p.user),
         }
         for p in LiveRadioParticipant.objects.filter(
             room=room,
@@ -5986,6 +6041,12 @@ def speak_live_radio_api(request, room_id):
 
     audio_file = request.FILES.get('audio')
     if audio_file:
+        if not _can_user_speak_in_room(room, me):
+            return JsonResponse({
+                'status': 'error',
+                'mic_allowed': False,
+                'message': f'Host @{room.host.user_id} has turned off your mic permission.',
+            }, status=403)
         ext = os.path.splitext(audio_file.name or '')[1].lower()
         ctype = (getattr(audio_file, 'content_type', '') or '').lower()
         if not ctype.startswith('audio/') and ext not in {'.m4a', '.webm', '.ogg', '.mp3', '.wav', '.aac'}:
@@ -6018,6 +6079,13 @@ def speak_live_radio_api(request, room_id):
 
     if not message_text:
         return JsonResponse({'status': 'error', 'message': 'Speak or type a message first.'}, status=400)
+
+    if not _can_user_chat_in_room(room, me):
+        return JsonResponse({
+            'status': 'error',
+            'chat_allowed': False,
+            'message': f'Host @{room.host.user_id} has disabled chat for your account.',
+        }, status=403)
 
     last_seg = LiveRadioSegment.objects.filter(room=room).order_by('-seq').first()
     next_seq = (last_seg.seq + 1) if last_seg else 1
@@ -6088,6 +6156,86 @@ def block_live_radio_user_api(request, room_id):
             participant.save(update_fields=['state'])
 
     return JsonResponse({'status': 'success', 'blocked_user_ids': blocked})
+
+
+@require_POST
+def update_live_radio_permissions_api(request, room_id):
+    user_id = request.session.get('user_id')
+    if not user_id:
+        return JsonResponse({'status': 'error', 'message': 'Login required.'}, status=401)
+    me = UserProfile.objects.filter(user_id=user_id).first()
+    if not me:
+        return JsonResponse({'status': 'error', 'message': 'User not found.'}, status=404)
+
+    room = _get_radio_room_or_404(room_id)
+    if room.host.user_id != me.user_id:
+        return JsonResponse({'status': 'error', 'message': 'Only the host can manage mic and chat permissions.'}, status=403)
+    if room.status != LiveRadioRoom.STATUS_LIVE:
+        return JsonResponse({'status': 'error', 'message': 'This live radio has ended.'}, status=400)
+
+    try:
+        payload = json.loads(request.body.decode('utf-8')) if (request.content_type and 'application/json' in request.content_type) else request.POST
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({'status': 'error', 'message': 'Invalid permission payload.'}, status=400)
+
+    mic_policy = str(payload.get('mic_policy') or '').strip()
+    action = str(payload.get('action') or '').strip().lower()
+    target_user_id = str(payload.get('target_user_id') or '').strip()
+
+    allowed = list(getattr(room, 'allowed_speaker_ids', None) or [])
+    muted_chat = list(getattr(room, 'muted_chat_user_ids', None) or [])
+    system_note = ''
+
+    if mic_policy in {LiveRadioRoom.MIC_EVERYONE, LiveRadioRoom.MIC_NONE, LiveRadioRoom.MIC_MANUAL}:
+        room.mic_policy = mic_policy
+        if mic_policy == LiveRadioRoom.MIC_EVERYONE:
+            system_note = f'Host @{me.user_id} allowed mic for everyone.'
+        elif mic_policy == LiveRadioRoom.MIC_NONE:
+            system_note = f'Host @{me.user_id} turned mic off for listeners.'
+        else:
+            system_note = f'Host @{me.user_id} switched to manual mic selection.'
+
+    if target_user_id and target_user_id != room.host.user_id:
+        if action in {'allow_mic', 'revoke_mic', 'toggle_mic'}:
+            if room.mic_policy != LiveRadioRoom.MIC_MANUAL:
+                room.mic_policy = LiveRadioRoom.MIC_MANUAL
+            currently_allowed = target_user_id in allowed
+            enable_mic = (action == 'allow_mic') or (action == 'toggle_mic' and not currently_allowed)
+            if enable_mic and target_user_id not in allowed:
+                allowed.append(target_user_id)
+                system_note = f'Host allowed @{target_user_id} to speak live.'
+            elif not enable_mic and target_user_id in allowed:
+                allowed.remove(target_user_id)
+                system_note = f'Host turned off mic for @{target_user_id}.'
+        elif action in {'allow_chat', 'mute_chat', 'toggle_chat'}:
+            currently_muted = target_user_id in muted_chat
+            allow_chat = (action == 'allow_chat') or (action == 'toggle_chat' and currently_muted)
+            if allow_chat and target_user_id in muted_chat:
+                muted_chat.remove(target_user_id)
+                system_note = f'Host allowed chat for @{target_user_id}.'
+            elif not allow_chat and target_user_id not in muted_chat:
+                muted_chat.append(target_user_id)
+                system_note = f'Host muted chat for @{target_user_id}.'
+
+    room.allowed_speaker_ids = allowed
+    room.muted_chat_user_ids = muted_chat
+    room.save(update_fields=['mic_policy', 'allowed_speaker_ids', 'muted_chat_user_ids'])
+
+    if system_note:
+        last_seg = LiveRadioSegment.objects.filter(room=room).order_by('-seq').first()
+        next_seq = (last_seg.seq + 1) if last_seg else 1
+        LiveRadioSegment.objects.create(
+            room=room,
+            speaker=me,
+            seq=next_seq,
+            segment_type=LiveRadioSegment.TYPE_SYSTEM,
+            message_text=system_note,
+        )
+
+    return JsonResponse({
+        'status': 'success',
+        'room': _serialize_radio_room(room, me),
+    })
 
 
 @require_POST
