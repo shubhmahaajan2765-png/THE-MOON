@@ -31,6 +31,10 @@
 		min-height: 100vh; 
 		width: 100%;
 		overflow-x: hidden;
+		padding-bottom: max(160px, calc(145px + env(safe-area-inset-bottom)));
+	}
+	.main-content {
+		padding-bottom: 24px;
 	}
 
 	button:focus, .nav-btn:focus, .action-btn:focus {
@@ -211,6 +215,7 @@
 		background: rgba(255,76,76,0.14); border: 1px solid rgba(255,76,76,0.42); color: #fda4af;
 	}
 	.tab-item.active { color: var(--moon-blue); border-bottom: 2px solid var(--moon-blue); }
+	.tab-content { padding-bottom: 28px; }
 
 	.grid-wrapper { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; width: 100%; }
 	.grid-item { aspect-ratio: 1 / 1; background: #111; overflow: hidden; cursor: pointer; transition: transform 0.12s ease, opacity 0.12s ease; }

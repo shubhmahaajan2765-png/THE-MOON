@@ -7276,6 +7276,7 @@ class ProfileLiveRadioAndSettingsHistoryTests(SimpleTestCase):
             self.assertEqual(prof_res.status_code, 200)
             self.assertContains(prof_res, 'LIVE RADIO')
             self.assertContains(prof_res, 'id="content-live_radio"')
+            self.assertContains(prof_res, 'padding-bottom: max(160px, calc(145px + env(safe-area-inset-bottom)));')
             self.assertContains(prof_res, 'Creator Live Broadcast')
             self.assertContains(prof_res, 'Creator Posted Show')
             self.assertNotContains(prof_res, 'Finished Unposted Room')
